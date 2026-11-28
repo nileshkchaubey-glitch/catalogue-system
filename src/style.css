@@ -1211,3 +1211,10 @@ p[role="alert"] {
 .fast-entry-row label { min-width:0; }
 .fast-entry-row input,.fast-entry-row select { width:100%; min-width:0; }
 @media(max-width:650px){.fast-entry-row{grid-template-columns:1fr 1fr; border-bottom:1px solid #dce2df; padding-bottom:12px;} .fast-entry-row button{grid-column:1/-1; justify-self:end;}}
+
+.rate-grid-row { display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:10px; align-items:end; padding:8px 0; border-bottom:1px solid #dce2df; }
+.rate-grid-row > div { min-width:0; overflow-wrap:anywhere; }
+.rate-grid-row small { display:block; }
+.rate-grid-row label { min-width:0; }
+.rate-grid-row input { width:100%; min-width:0; }
+@media(max-width:650px){.rate-grid-row{grid-template-columns:1fr 1fr;} .rate-grid-row>div{grid-column:1/-1;}}

@@ -3,6 +3,7 @@ import type { SheetData } from "write-excel-file/browser";
 import type { Workspace } from "./model";
 import { excelReferenceRows, previewCatalogueExcel, productExcelRows, productsSheet } from "./catalogue-excel";
 import type { ExcelPreview } from "./catalogue-excel";
+import { previewCataloguePaste } from "./features/product-entry/catalogue-paste";
 
 const maxFileBytes = 5 * 1024 * 1024;
 const previewLimit = 12;
@@ -46,6 +47,7 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
   close: () => void;
 }) {
   const [preview, setPreview] = useState<ExcelPreview | null>(null);
+  const [paste, setPaste] = useState("");
   const [issue, setIssue] = useState("");
   const [busy, setBusy] = useState<"read" | "download" | "save" | null>(null);
   const issueRef = useRef<HTMLParagraphElement>(null);
@@ -96,6 +98,14 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
     }
   }
 
+  function inspectPaste() {
+    setPreview(null); setIssue("");
+    try {
+      setPreview(previewCataloguePaste(workspace,paste,new Date().toISOString()));
+      requestAnimationFrame(()=>previewRef.current?.focus());
+    } catch(error) { showIssue((error as Error).message); }
+  }
+
   async function confirm() {
     if (!preview?.products.length || busy) return;
     setBusy("save");
@@ -126,6 +136,11 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
         }} />
       </label>
       <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 2,000 rows per file.</p>
+      <details className="fold"><summary>Paste multiple products from Excel</summary>
+        <p className="muted">For new items, paste six columns: Product name, Category, Variant, Unit, Purchase price, Selling price. For updates, copy all eight columns from the exported Products sheet, including both IDs. Include blank cells. Plain tab-separated rows only.</p>
+        <label>Product rows<textarea rows={5} value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setPreview(null);setIssue("");}}/></label>
+        <button type="button" className="secondary" disabled={!!busy||!paste.trim()} onClick={inspectPaste}>Review pasted products</button>
+      </details>
       {busy && <p role="status">{busy === "save" ? "Saving import…" : busy === "read" ? "Reading workbook…" : "Preparing download…"}</p>}
       {issue && <p className="excel-issue" ref={issueRef} tabIndex={-1} role="alert">{issue}</p>}
       {preview && (

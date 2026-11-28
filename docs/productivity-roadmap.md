@@ -65,3 +65,36 @@ Run a production build, focused unit tests for changed logic and one browser
 smoke covering the new flow. Run database integration only when database,
 auth or storage contracts actually change. No repetitive full Supabase gates
 for this UI-only slice. Test with synthetic records only.
+
+## Second implementation slice — 2026-11-29 IST
+
+- Rates > Rate Grid: paginated, searchable variant-level purchase and selling
+  price editing with explicit review and confirmation. Blank prices preserve
+  existing values; unchanged prices preserve exact representation. Only actual
+  selling changes append price history. Existing workspace CAS remains active.
+- Catalogue Excel > Paste multiple products: six-column new-product rows or
+  eight-column exported rows with stable IDs. Existing parser/validation and
+  review flow are reused; imported new variants remain unverified.
+- Product library deduplication now uses a Set instead of repeated findIndex
+  scans; preserves display order and reduces algorithmic complexity.
+- Product-only relational projection maps families, variants, gallery,
+  collection memberships and price events into owner-scoped typed rows.
+  Tested round-trip retains IDs, exact legacy decimal strings, empty rates and
+  explicit order; rejects orphan/cross-owner rows and lossy source fields.
+  Taxonomy IDs, persistence, per-record revision APIs and actual SQL migration
+  remain pending. Projection is not connected to the live save path.
+
+### Payload baseline (synthetic serialization only)
+
+Five variants per product, short synthetic names, one rate-history entry per
+variant, no customers or media: 100 variants = 19,765 bytes, 1,000 = 198,125
+bytes, 5,000 = 993,325 bytes. An illustrative single-rate patch including a
+record ID and expected revision is 86 bytes. These are measured JSON sizes,
+not network timings or an implemented per-record API. Compression, headers,
+DB execution, real history, media references and response sizes are excluded.
+
+Validation: 10 focused Excel/entry/rate tests passed; production build passed;
+one Chromium end-to-end paste and rate preview/confirmation test passed after
+correcting a fixture assumption. Two projection unit tests and final TypeScript
+check passed. No full database gate repeated, because no database or gateway
+contract was changed. No hosted data/production/main changes.

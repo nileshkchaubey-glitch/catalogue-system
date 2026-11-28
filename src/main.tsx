@@ -44,6 +44,7 @@ import { QuotationForm } from "./quotations";
 import { BulkPricingForm } from "./bulk-pricing";
 import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
+import { RateGridForm } from "./features/pricing/RateGridForm";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family }
@@ -54,7 +55,8 @@ type Modal =
   | { kind: "draft"; customerId: string }
   | { kind: "bulk"; variantIds: string[] }
   | { kind: "excel" }
-  | { kind: "fast-entry" };
+  | { kind: "fast-entry" }
+  | { kind: "rate-grid"; variantIds:string[] };
 const navigation = [
   { name: "Products", Icon: LibraryBig },
   { name: "Rates", Icon: Tags },
@@ -230,13 +232,12 @@ function App({ profile, signOut, checkSession }: {
         [p.name, p.variant, p.category, productDepartment(p.category)].join(" "),
       ),
   );
-  const displayProducts =
-    tab === "Rates"
-      ? filtered
-      : filtered.filter(
-          (p, i, rows) =>
-            rows.findIndex((x) => x.familyId === p.familyId) === i,
-        );
+  const displayedFamilies = new Set<string>();
+  const displayProducts = tab === "Rates" ? filtered : filtered.filter(p => {
+    if (displayedFamilies.has(p.familyId)) return false;
+    displayedFamilies.add(p.familyId);
+    return true;
+  });
   const folderNames = isLibrary
     ? orderedDepartments
     : isDepartment
@@ -352,6 +353,8 @@ function App({ profile, signOut, checkSession }: {
             {tab === "Products" && (
               <button className="secondary" disabled={!revision} onClick={() => open({ kind: "fast-entry" })}>Fast Entry</button>
             )}
+            {tab === "Rates" && <button className="secondary" disabled={!revision||!filtered.length}
+              onClick={()=>open({kind:"rate-grid",variantIds:filtered.map(p=>p.id)})}>Rate Grid</button>}
             {tab === "Rates" ? (
               <button
                 className="primary"
@@ -681,7 +684,8 @@ function App({ profile, signOut, checkSession }: {
                         ? "Bulk markup"
                         : modal.kind === "excel"
                           ? "Catalogue Excel"
-                          : modal.kind === "fast-entry" ? "Fast Product Entry" : "Customer quotation"
+                          : modal.kind === "fast-entry" ? "Fast Product Entry"
+                          : modal.kind === "rate-grid" ? "Bulk Rate Grid" : "Customer quotation"
           }
           close={() => void closeDialog()}
         >
@@ -823,6 +827,8 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "bulk" && (
             <BulkPricingForm workspace={data} variantIds={modal.variantIds} save={save} close={() => D(null)} />
           )}
+          {modal.kind === "rate-grid" && <RateGridForm workspace={data} variantIds={modal.variantIds} formRef={productForm}
+            save={save} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
           {modal.kind === "fast-entry" && (
             <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
               initialCategory={scope === "category" && productDepartment(filter) ? filter :
