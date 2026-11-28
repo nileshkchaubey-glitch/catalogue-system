@@ -153,3 +153,24 @@ The focused runner-local fixture extends the existing staging fixture to
 check rate revision conflicts, owner-scoped records, exact decimals, atomic
 audit/no-op, stale source rejection, pagination and immutable baseline.
 No production migrations or data writes are authorized by this test.
+
+## Fifth slice — transactional product family rehearsal
+
+The existing private rate workspace now contains normalized mutable family,
+variant metadata, gallery and membership rows alongside rate state and audit.
+One idempotent open initializes these tables from the verified stage.
+Product create and metadata edit use a family revision, a source lock,
+owner-scoped foreign keys, bounded/validated variant commands and atomic
+reordering. Initial new-variant prices use the same audited rate transaction.
+Existing variant prices cannot be overwritten by the metadata command; the
+separate record-revision rate path must be used. Existing variant IDs and
+history are retained; deletion requires a future archive workflow. New
+variants remain drafts; changed descriptive metadata invalidates prior
+verification. Rate pages use working metadata, including newly created
+products. Gallery references are syntax checked for new values, but byte
+ownership/availability must be verified by the future authenticated gateway.
+No public RPC, raw client grants, production cutover or hosted migration.
+The focused PostgreSQL fixture covers create, edit, no-op, revision conflict,
+duplicate names, invalid price rollback, price audit, preservation of the
+legacy stage/source, and isolation. Live API wiring and actual Supabase
+integration still remain; this design cannot be directly deployed.

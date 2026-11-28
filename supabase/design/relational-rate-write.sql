@@ -7,12 +7,45 @@ create table catalogue_relational_stage.rate_workspaces (
   primary key(owner_id,source_revision),
   foreign key(owner_id,source_revision) references catalogue_relational_stage.generations
 );
+-- Mutable product metadata uses the same rate workspace, not another
+-- independently activated store. The original stage stays unchanged.
+create table catalogue_relational_stage.working_families (
+  owner_id uuid not null,source_revision uuid not null,id text not null,
+  name text not null,category text not null,cover_photo text not null,
+  position integer not null check(position>=0),family_revision uuid not null default gen_random_uuid(),
+  primary key(owner_id,source_revision,id),
+  unique(owner_id,source_revision,position),
+  foreign key(owner_id,source_revision) references catalogue_relational_stage.rate_workspaces,
+  foreign key(owner_id,source_revision,category) references catalogue_relational_stage.categories
+);
+create table catalogue_relational_stage.working_variants (
+  owner_id uuid not null,source_revision uuid not null,id text not null,family_id text not null,
+  name text not null,unit text not null,ready boolean not null,override_photo text not null,
+  position integer not null check(position>=0),
+  primary key(owner_id,source_revision,id),
+  unique(owner_id,source_revision,family_id,position) deferrable initially immediate,
+  foreign key(owner_id,source_revision,family_id) references catalogue_relational_stage.working_families,
+  check(unit in ('Piece','Pack','Box','Carton','Roll','Set'))
+);
+create table catalogue_relational_stage.working_gallery (
+  owner_id uuid not null,source_revision uuid not null,family_id text not null,position integer not null check(position>=0),photo text not null,
+  primary key(owner_id,source_revision,family_id,position),
+  unique(owner_id,source_revision,family_id,photo),
+  foreign key(owner_id,source_revision,family_id) references catalogue_relational_stage.working_families
+);
+create table catalogue_relational_stage.working_memberships (
+  owner_id uuid not null,source_revision uuid not null,family_id text not null,position integer not null check(position>=0),collection text not null,
+  primary key(owner_id,source_revision,family_id,position),
+  unique(owner_id,source_revision,family_id,collection),
+  foreign key(owner_id,source_revision,family_id) references catalogue_relational_stage.working_families,
+  foreign key(owner_id,source_revision,collection) references catalogue_relational_stage.collections
+);
 create table catalogue_relational_stage.rate_state (
   owner_id uuid not null, source_revision uuid not null, variant_id text not null,
   purchase_text text not null, rate_text text not null, record_revision uuid not null,
   primary key(owner_id,source_revision,variant_id),
   foreign key(owner_id,source_revision) references catalogue_relational_stage.rate_workspaces,
-  foreign key(owner_id,source_revision,variant_id) references catalogue_relational_stage.variants,
+  foreign key(owner_id,source_revision,variant_id) references catalogue_relational_stage.working_variants,
   check(purchase_text='' or (purchase_text ~ '^[0-9]{1,8}([.][0-9]{1,2})?$' and nullif(purchase_text,'')::numeric>0)),
   check(rate_text='' or (rate_text ~ '^[0-9]{1,8}([.][0-9]{1,2})?$' and nullif(rate_text,'')::numeric>0))
 );
@@ -30,7 +63,7 @@ create table catalogue_relational_stage.rate_edits (
 do $$
 declare t text;
 begin
-  foreach t in array array['rate_workspaces','rate_state','rate_edits'] loop
+  foreach t in array array['rate_workspaces','rate_state','rate_edits','working_families','working_variants','working_gallery','working_memberships'] loop
     execute format('alter table catalogue_relational_stage.%I enable row level security',t);
     execute format('revoke all on catalogue_relational_stage.%I from public,anon,authenticated,service_role',t);
   end loop;
@@ -69,6 +102,14 @@ begin
   insert into catalogue_relational_stage.rate_workspaces(owner_id,source_revision)
   values(p_owner,p_source) on conflict do nothing;
   if not found then return false; end if;
+  insert into catalogue_relational_stage.working_families(owner_id,source_revision,id,name,category,cover_photo,position)
+  select owner_id,source_revision,id,name,category,cover_photo,position from catalogue_relational_stage.families where owner_id=p_owner and source_revision=p_source;
+  insert into catalogue_relational_stage.working_variants(owner_id,source_revision,id,family_id,name,unit,ready,override_photo,position)
+  select owner_id,source_revision,id,family_id,name,unit,ready,override_photo,position from catalogue_relational_stage.variants where owner_id=p_owner and source_revision=p_source;
+  insert into catalogue_relational_stage.working_gallery
+  select owner_id,source_revision,family_id,position,photo from catalogue_relational_stage.gallery where owner_id=p_owner and source_revision=p_source;
+  insert into catalogue_relational_stage.working_memberships
+  select owner_id,source_revision,family_id,position,collection from catalogue_relational_stage.memberships where owner_id=p_owner and source_revision=p_source;
   insert into catalogue_relational_stage.rate_state(owner_id,source_revision,variant_id,purchase_text,rate_text,record_revision)
   select owner_id,source_revision,id,purchase_text,rate_text,record_revision from catalogue_relational_stage.variants
   where owner_id=p_owner and source_revision=p_source;
@@ -145,8 +186,8 @@ begin
     select s.variant_id id,s.record_revision revision,s.purchase_text purchase,s.rate_text rate,
       f.name product,v.name variant,v.unit,f.category
     from catalogue_relational_stage.rate_state s
-    join catalogue_relational_stage.variants v on (v.owner_id,v.source_revision,v.id)=(s.owner_id,s.source_revision,s.variant_id)
-    join catalogue_relational_stage.families f on (f.owner_id,f.source_revision,f.id)=(v.owner_id,v.source_revision,v.family_id)
+    join catalogue_relational_stage.working_variants v on (v.owner_id,v.source_revision,v.id)=(s.owner_id,s.source_revision,s.variant_id)
+    join catalogue_relational_stage.working_families f on (f.owner_id,f.source_revision,f.id)=(v.owner_id,v.source_revision,v.family_id)
     where s.owner_id=p_owner and s.source_revision=p_source
       and (p_after is null or s.variant_id>p_after)
       and strpos(lower(concat_ws(' ',f.name,v.name,v.unit,f.category)),lower(coalesce(p_query,'')))>0
