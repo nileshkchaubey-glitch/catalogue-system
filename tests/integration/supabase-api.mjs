@@ -9,6 +9,8 @@ import { Miniflare, Log, LogLevel } from "miniflare";
 import { launchChromium, waitFor } from "../browser/chromium.mjs";
 import { photo } from "../browser/local-fixture.mjs";
 import { applyBulkMarkup, buildBulkPreview } from "../../shared/quote-pricing.mjs";
+import { recordChanges } from "../../shared/workspace-records.mjs";
+import { acceptRelationalRecords } from "./real-record-acceptance.mjs";
 import { localCommand, migrationFailure, migrationPsqlArgs } from "./supabase-migration-diagnostics.mjs";
 import { preparePinnedRuntime, verifyPinnedRuntime, RuntimeFailure } from "./supabase-runtime.mjs";
 
@@ -19,6 +21,8 @@ const migrationFiles = [
   "20261127000100_catalogue_foundation.sql",
   "20261127000200_catalogue_workspace_bridge.sql",
   "20261127000300_catalogue_worker_write_boundary.sql",
+  "20261128194321_catalogue_relational_repository.sql",
+  "20261128195112_catalogue_buyer_shares.sql",
 ];
 const localOrigin = "http://127.0.0.1:54321";
 const revisionPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -294,6 +298,43 @@ async function browserSmoke(origin, userA, userB, winningCustomer) {
           await visible(page, heading("Customers"), "customer list");
           if (seesOwnerA) await visible(page, visibleText(winningCustomer), "persisted owner's customer");
           else check(!await page.visible(visibleText(winningCustomer)), "The other owner's customer was visible.");
+          await page.click(button("Products"));
+          await visible(page, button("Fast Entry"), "Fast Entry enabled");
+          await page.click(button("Fast Entry"));
+          const entryName = "[...document.querySelectorAll('dialog label')].find(e => e.textContent.trim().startsWith('Product name'))?.querySelector('input')";
+          const productName = viewport.mobile ? "Synthetic mobile entry" : "Synthetic desktop entry";
+          await visible(page, entryName, "Fast Entry name");
+          await page.focus(entryName);
+          await page.type(productName);
+          await page.click(button("Save Draft"));
+          await waitFor(async () => !await page.visible("document.querySelector('dialog[open]')"), "record draft saved", 10000);
+          await page.click(button("Rates"));
+          await visible(page, button("Rate Grid"), "Rate Grid available");
+          await page.click(button("Rate Grid"));
+          const newRate = `document.querySelector('[aria-label^="New rate for ${productName}"]')`;
+          await visible(page, newRate, "new product in Rate Grid");
+          await page.focus(newRate); await page.type("7.25");
+          await page.click(button("Review rates"));
+          await visible(page, button("Confirm rates"), "rate review");
+          await page.click(button("Confirm rates"));
+          await waitFor(async () => !await page.visible("document.querySelector('dialog[open]')"), "record rate saved", 10000);
+          const saved = await page.evaluate(`fetch('/api/workspace').then(r => r.json()).then(doc => doc.families.find(item => item.name === ${JSON.stringify(productName)})?.variants[0].rate)`);
+          assert.equal(saved, "7.25");
+          await page.click(button("Share links"));
+          await visible(page, button("Prepare link"), "buyer share panel");
+          await page.click(button("Prepare link"));
+          const buyerLink = "[...document.querySelectorAll('dialog input')].find(e => e.value.includes('/share#'))";
+          await visible(page, buyerLink, "prepared buyer link");
+          const url = await page.evaluate(`(${buyerLink}).value`);
+          const buyer = await browser.newPage(origin, viewport);
+          try {
+            await buyer.navigate(new URL(url).hash ? "/share" + new URL(url).hash : "/share");
+            await visible(buyer, button("Open catalogue or quotation"), "anonymous buyer handoff");
+            await buyer.click(button("Open catalogue or quotation"));
+            await visible(buyer, heading("Full catalog"), "anonymous buyer snapshot");
+            check(!await buyer.visible(visibleText(productName)), "A draft appeared in a buyer snapshot.");
+          } finally { await buyer.close(); }
+          await page.key("Escape");
           await page.click(button("Sign out"));
           // The heading appears while DELETE /api/session is still in flight.
           // The form is rendered only after SessionBoundary finishes sign-out.
@@ -336,6 +377,11 @@ async function integrate(settings) {
     assert.equal(query("select count(*) from storage.buckets where id = 'catalogue-media' and name = id and not public and file_size_limit = 5242880 and allowed_mime_types = array['image/jpeg','image/png','image/webp']"), "1");
   });
 
+  await step("record repository, rate audit, quote integrity and rollback SQL fixture", () => {
+    const fixture = readFileSync(new URL("./record-repository.sql", import.meta.url), "utf8");
+    query(fixture);
+  });
+
   query("notify pgrst, 'reload schema';");
   const writeKey = randomBytes(32).toString("hex");
   let userA, userB, unprovisioned;
@@ -346,7 +392,7 @@ async function integrate(settings) {
     query("insert into catalogue_private.workspace_write_key (key_sha256) values (decode('" + sha256(writeKey) + "', 'hex'));");
   });
 
-  const worker = new Miniflare({
+  const workerOptions = {
     modules: true, scriptPath: "dist/server/index.js", compatibilityDate: "2026-05-01",
     host: "127.0.0.1", port: 0, log: new Log(LogLevel.NONE),
     bindings: {
@@ -354,7 +400,8 @@ async function integrate(settings) {
       SUPABASE_PUBLISHABLE_KEY: settings.publishable,
       CATALOGUE_WORKSPACE_WRITE_KEY: writeKey,
     },
-  });
+  };
+  const worker = new Miniflare(workerOptions);
   try {
     checkpoint = "start packaged Worker runtime";
     const origin = (await worker.ready).origin;
@@ -656,8 +703,16 @@ async function integrate(settings) {
       }
     });
 
-    checkpoint = "start Chromium";
-    await browserSmoke(origin, userA, userB, current.customers[0].name);
+    const candidate = new Miniflare({ ...workerOptions, bindings: { ...workerOptions.bindings, CATALOGUE_RELATIONAL_ENABLED: "true" } });
+    try {
+      const recordOrigin = (await candidate.ready).origin;
+      const recordsApp = (path, options) => call(recordOrigin, path, options);
+      await acceptRelationalRecords({ step, recordOrigin, app: recordsApp, api, login, sessionCookies, expectStatus,
+        expectNoRows, jsonRequest, active, userA, userB, bob, profileA, profileB, current, writeKey, query,
+        photoRoute, legacyWrite: rpc, recordChanges, newOwner: () => createUser(settings, "Owner C", true) });
+      checkpoint = "start Chromium";
+      await browserSmoke(recordOrigin, userA, userB, current.customers[0].name);
+    } finally { await candidate.dispose(); }
   } finally {
     await worker.dispose();
   }

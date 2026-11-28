@@ -16,7 +16,7 @@ function run(executable, args, timeout = 30000) {
     cwd: root, env, timeout, encoding: "utf8",
     maxBuffer: 8 * 1024 * 1024, windowsHide: true,
   });
-  return { ok: result.status === 0 && !result.error, stdout: result.stdout ?? "" };
+  return { ok: result.status === 0 && !result.error, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 function requireOk(condition, message) {
   if (!condition) throw new Error(message);
@@ -50,8 +50,9 @@ function stage(name, args, timeout) {
   const result = run(process.execPath, [gateScript, ...args], timeout);
   // The existing gate emits allowlisted status and diagnostic lines.
   for (const line of result.stdout.split(/\r?\n/)) {
-    if (/^(PASS |START )/.test(line)) console.log(line);
+    if (/^(PASS |START |Record API concurrent write and read fixture measured \d+ ms \(local runner, synthetic data\)\.)/.test(line)) console.log(line);
   }
+  for (const line of result.stderr.split(/\r?\n/)) if (/^FAIL /.test(line)) console.error(line);
   requireOk(result.ok, name + " failed; no raw output is published.");
 }
 function acceptance() {

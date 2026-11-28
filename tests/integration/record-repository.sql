@@ -17,7 +17,7 @@ insert into catalogue_private.workspace_write_key(key_sha256)
 do $$
 begin
   if has_function_privilege('anon','public.read_catalogue_records_document()','execute')
-    or has_function_privilege('anon','public.page_catalogue_records(text,text,integer,boolean)','execute')
+    or has_function_privilege('anon','public.page_catalogue_records(text,text,integer,boolean,text)','execute')
     or has_function_privilege('service_role','public.write_catalogue_records(uuid,jsonb,jsonb)','execute')
     or has_function_privilege('authenticated','catalogue_private.rollback_record_workspace(uuid,uuid)','execute')
     or has_table_privilege('authenticated','catalogue_private.relational_records','select')
@@ -39,6 +39,7 @@ declare
   variant uuid;
   family uuid;
   readback jsonb;
+  share jsonb;
 begin
   perform set_config('request.headers','{}',true);
   begin
@@ -88,6 +89,12 @@ begin
     jsonb_build_object('kind','variant','expected',readback #>> '{items,0,revision}')));
   assert rev is not null;
   assert public.page_catalogue_records('variant','variant-a',1,false) #>> '{items,0,id}' = 'variant-b';
+  share := public.manage_catalogue_buyer_shares('prepare', jsonb_build_object('revision',rev,'days',1,
+    'digest',encode(sha256(convert_to(repeat('b',64),'UTF8')),'hex'),
+    'payload','{"title":"Synthetic sample","items":[{"name":"Synthetic item"}]}'::jsonb));
+  assert share ->> 'id' is not null;
+  assert public.manage_catalogue_buyer_shares('list','{}') #> '{0,openedAt}' = 'null';
+  assert public.manage_catalogue_buyer_shares('sent',share) ->> 'sentAt' is not null;
 end;
 $$;
 
@@ -96,6 +103,14 @@ do $$
 begin
   assert public.read_catalogue_records_document() -> 'document' = 'null';
   assert public.page_catalogue_records('variant',null,100,false) -> 'items' = '[]';
+end;
+$$;
+
+set local role anon;
+do $$
+begin
+  assert public.open_catalogue_buyer_share(repeat('b',64)) ->> 'title' = 'Synthetic sample';
+  assert public.open_catalogue_buyer_share(repeat('c',64)) is null;
 end;
 $$;
 
@@ -116,6 +131,7 @@ begin
   assert recovered is not null;
   assert exists(select 1 from public.catalogue_workspaces w where w.owner_id = owner and w.revision = recovered and w.document = active_document);
   assert not exists(select 1 from catalogue_private.relational_heads where owner_id = owner and active);
+  assert public.open_catalogue_buyer_share(repeat('b',64)) is null;
 end;
 $$;
 rollback;
