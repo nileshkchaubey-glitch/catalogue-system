@@ -40,7 +40,7 @@ create function catalogue_relational_stage.save_working_family(
 declare
   fid text; prior catalogue_relational_stage.working_families%rowtype;
   old_variant catalogue_relational_stage.working_variants%rowtype;
-  v jsonb; i bigint; photo text; prior_photo text; next_position integer; rate_rev uuid;
+  v jsonb; i bigint; gallery_photo text; prior_photo text; next_position integer; rate_rev uuid;
   is_new boolean; variant_exists boolean; family_changed boolean; next_ready boolean;
   prior_json jsonb; proposed_metadata jsonb; actual_metadata jsonb;
 begin
@@ -82,10 +82,10 @@ begin
     or exists(select 1 from jsonb_array_elements(p_product->'collections') x where jsonb_typeof(x)<>'string')
     or (select count(*) from jsonb_array_elements(p_product->'collections'))<>(select count(distinct x) from jsonb_array_elements(p_product->'collections') x)
     then raise exception 'Invalid gallery or collections' using errcode='22023';end if;
-  for photo in select jsonb_array_elements_text(p_product->'gallery') loop
+  for gallery_photo in select jsonb_array_elements_text(p_product->'gallery') loop
     select g.photo into prior_photo from catalogue_relational_stage.working_gallery g
-      where (g.owner_id,g.source_revision,g.family_id,g.photo)=(p_owner,p_source,fid,photo);
-    if not catalogue_relational_stage.checked_product_photo(photo,prior_photo)
+      where (g.owner_id,g.source_revision,g.family_id,g.photo)=(p_owner,p_source,fid,gallery_photo);
+    if not catalogue_relational_stage.checked_product_photo(gallery_photo,prior_photo)
       then raise exception 'Invalid gallery reference' using errcode='22023';end if;
   end loop;
   if exists(select 1 from jsonb_array_elements_text(p_product->'collections') x(name)
