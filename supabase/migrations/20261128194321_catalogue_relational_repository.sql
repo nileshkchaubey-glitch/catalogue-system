@@ -209,6 +209,7 @@ declare
   next_record_revision uuid;
   incoming_value jsonb;
   before_history jsonb;
+  appended_history integer;
   snapshot_change jsonb;
   snapshot_value jsonb;
   quote_draft jsonb;
@@ -310,6 +311,15 @@ begin
         where h.value is distinct from incoming_value -> 'history' -> (h.n - 1)::integer
       ) then
         raise exception 'Rate history is append-only' using errcode = '23514';
+      end if;
+      appended_history := jsonb_array_length(incoming_value -> 'history') - jsonb_array_length(before_history);
+      if prior.revision is not null and (case
+        when prior.value ->> 'rate' is not distinct from incoming_value ->> 'rate' then appended_history <> 0
+        else appended_history not between 1 and 2 or
+          incoming_value -> 'history' -> -1 ->> 'rate' is distinct from incoming_value ->> 'rate' or
+          appended_history = 2 and incoming_value -> 'history' -> -2 ->> 'rate' is distinct from prior.value ->> 'rate'
+        end) then
+        raise exception 'Rate history must match the recorded selling change' using errcode = '23514';
       end if;
     end if;
     insert into catalogue_private.relational_records (owner_id, kind, id, parent_id, position, value, revision)

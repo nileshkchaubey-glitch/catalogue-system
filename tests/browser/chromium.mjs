@@ -194,10 +194,12 @@ async function newPage(debug, origin, { width, height, mobile = false }) {
   }
   async function navigate(path = "/") {
     const previous = await evaluate("performance.timeOrigin");
-    await send("Page.navigate", { url: origin + path });
+    const target = new URL(path, origin);
+    if (target.origin !== origin) throw Error("Expected a local browser route");
+    await send("Page.navigate", { url: target.href });
     await waitFor(async () => {
       try {
-        return await evaluate("location.pathname === " + JSON.stringify(path) +
+        return await evaluate("location.href === " + JSON.stringify(target.href) +
           " && document.readyState === 'complete' && performance.timeOrigin !== " + previous);
       } catch (error) {
         if (!error.message.includes("context")) throw error;

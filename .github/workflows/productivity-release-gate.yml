@@ -13,7 +13,7 @@ jobs:
     if: >-
       github.repository == 'nileshkchaubey-glitch/catalogue-system' &&
       toJSON(github.event.repository.private) == 'false' &&
-      github.event.before == '2c3777a1bf3229061c0120d21459801bc616b95d' &&
+      github.event.before == '2fc36f90490e280e4f92f636a6852074c24a4eec' &&
       !github.event.created && !github.event.deleted && !github.event.forced &&
       github.run_attempt == 1
     runs-on: ubuntu-24.04

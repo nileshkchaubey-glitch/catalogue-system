@@ -72,6 +72,11 @@ begin
   exception when check_violation then null;
   end;
   assert public.read_catalogue_records_document() -> 'document' = workspace;
+  begin
+    perform public.write_catalogue_records(rev,null,jsonb_set(changes,'{0,value,history}',workspace #> '{families,0,variants,0,history}'));
+    raise exception 'A rate changed without a matching history entry';
+  exception when check_violation then null;
+  end;
   rev := public.write_catalogue_records(rev,null, changes);
   assert rev is not null;
   assert public.read_catalogue_records_document() #>> '{document,families,0,variants,0,rate}' = '9.50';

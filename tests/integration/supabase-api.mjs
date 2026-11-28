@@ -268,8 +268,9 @@ function expectedQuote() {
 const button = (label) => "[...document.querySelectorAll('button')].find(e => e.textContent.trim() === " + JSON.stringify(label) + " && e.getClientRects().length && !e.disabled)";
 const heading = (label) => "document.querySelector('h1')?.textContent.trim() === " + JSON.stringify(label);
 const visibleText = (label) => "document.body?.innerText.includes(" + JSON.stringify(label) + ")";
-function visible(page, expression, label) {
-  return waitFor(() => page.visible(expression), label, 10000);
+async function visible(page, expression, label) {
+  try { return await waitFor(() => page.visible(expression), label, 10000); }
+  catch { throw new GateFailure("Browser did not reach " + label + "."); }
 }
 
 async function browserSmoke(origin, userA, userB, winningCustomer) {
@@ -328,7 +329,8 @@ async function browserSmoke(origin, userA, userB, winningCustomer) {
           const url = await page.evaluate(`(${buyerLink}).value`);
           const buyer = await browser.newPage(origin, viewport);
           try {
-            await buyer.navigate(new URL(url).hash ? "/share" + new URL(url).hash : "/share");
+            try { await buyer.navigate("/share" + new URL(url).hash); }
+            catch { throw new GateFailure("Could not open the buyer route in Chromium."); }
             await visible(buyer, button("Open catalogue or quotation"), "anonymous buyer handoff");
             await buyer.click(button("Open catalogue or quotation"));
             await visible(buyer, heading("Full catalog"), "anonymous buyer snapshot");
