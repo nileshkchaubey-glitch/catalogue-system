@@ -98,3 +98,30 @@ one Chromium end-to-end paste and rate preview/confirmation test passed after
 correcting a fixture assumption. Two projection unit tests and final TypeScript
 check passed. No full database gate repeated, because no database or gateway
 contract was changed. No hosted data/production/main changes.
+
+## Third slice — private normalized staging design
+
+Source SQL is deliberately under supabase/design, outside the migration
+directory. It introduces nine private, owner-and-source-revision scoped
+relational tables, composite foreign keys, positions, indexes, exact legacy
+decimal text plus generated numeric amounts, variant revision IDs, and
+appendable price event rows. The operator-only, SECURITY INVOKER stage routine
+locks the exact source workspace, writes a new generation atomically,
+reconstructs taxonomy/products as JSONB, and refuses any lossy or conflicting
+projection. A retry is accepted only if the existing generation still matches
+the source. Customers, quotations, media bytes and active workspace are never
+written. No client access, public RPC, trigger, hosted migration, or cutover.
+
+The isolated SQL fixture exercises the actual relational DDL and stage
+routine using synthetic PostgreSQL roles/tables, two owners with reused
+product IDs, legacy prices, explicit and absent department order, stale
+source rejection, no direct client grant, cross-generation FK rejection and
+rollback of unknown product fields. A single standard public runner test is
+required for this newly introduced SQL. This is NOT a full Supabase integration
+gate and does not certify production readiness. Run the pinned Supabase
+integration with a generated versioned migration and proper gateway changes
+before any hosted application. Do not activate this draft schema directly.
+
+Next: add normalized write transactions with record-revision checks and
+append-only rate history, a reviewed cutover strategy, and paginated API
+read/write contracts. This slice only validates the private staging boundary.
