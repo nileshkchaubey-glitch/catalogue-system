@@ -168,6 +168,11 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
   return {
     relational,
     verifyPhoto,
+    async rateBasis(ids) {
+      const response = await catalogueRpc(supabase, token, "read_catalogue_rate_basis", { variant_ids: ids });
+      if (!response.ok) throw Error("Rate records unavailable");
+      return response.json();
+    },
     async saveRecords(expected, initial, changes) {
       if (!relational || !validWorkspaceWriteKey(workspaceWriteKey) || (expected !== null && !uuid(expected)))
         throw Error("Invalid record write configuration");
@@ -177,7 +182,7 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
         if (payload?.code === "40001") return null;
-        if (payload?.code === "23514") return { invalid: true };
+        if (["23503", "23505", "23514", "22P02"].includes(payload?.code)) return { invalid: true };
         throw Error("Record write failed");
       }
       const revision = await response.json();

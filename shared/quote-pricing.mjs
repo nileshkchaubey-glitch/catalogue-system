@@ -1,3 +1,5 @@
+import { sameValue } from "./workspace-records.mjs";
+
 const identifier = /^[a-zA-Z0-9-]{1,64}$/;
 const amount = /^\d{1,8}(\.\d{1,2})?$/;
 const quantity = /^[1-9]\d{0,5}$/;
@@ -33,17 +35,6 @@ export function markedUp(cost, percent) {
   const cents = (hundredths(cost) * (10000n + hundredths(percent)) + 5000n) / 10000n;
   const result = decimal(cents);
   return validPrice(result) ? result : "";
-}
-
-// Postgres JSONB can return object keys in a different order from JavaScript.
-function sameValue(a, b) {
-  if (a === b) return true;
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every(
-    (key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]),
-  );
 }
 
 function workspaceVariants(workspace) {
@@ -133,7 +124,6 @@ export function buildQuoteSnapshot(workspace, draft, confirmedAt) {
     total: decimal(total),
   };
 }
-
 export function validQuoteTransition(previous, next) {
   if (!validQuoteWorkspace(next)) return false;
   const { quoteSnapshots: priorSnapshots = [], quoteDrafts: priorDrafts = [], ...priorCatalogue } = previous;

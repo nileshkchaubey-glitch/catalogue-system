@@ -1,7 +1,8 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
-import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
-import { jpegBytes, readBody, sha256Hex } from "./supabase.mjs";
+import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
+import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
+import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
 const eligibleName = (s) =>
@@ -121,6 +122,9 @@ export function valid(doc) {
               v.unit,
             ) &&
             typeof v.ready === "boolean" &&
+            (v.sku === undefined || typeof v.sku === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(v.sku)) &&
+            (v.piecesPerUnit === undefined || v.unit !== "Piece" && Number.isInteger(v.piecesPerUnit) &&
+              v.piecesPerUnit >= 1 && v.piecesPerUnit <= 999999) &&
             photo(v.overridePhoto) &&
             (!v.ready || v.overridePhoto || f.photo) &&
             rate(v.rate) && rate(v.purchase) &&
@@ -136,6 +140,7 @@ export function valid(doc) {
   return (
     unique(doc.families.map((f) => f.id)) &&
     unique(doc.families.flatMap((f) => f.variants.map((v) => v.id))) &&
+    unique(doc.families.flatMap(f => f.variants.filter(v => v.sku).map(v => v.sku.toLowerCase()))) &&
     doc.customers.every(
       (c) =>
         c &&
@@ -147,7 +152,7 @@ export function valid(doc) {
     ) &&
     unique(doc.customers.map((c) => c.id)) &&
     unique(doc.customers.map((c) => c.phone)) &&
-    validQuoteWorkspace(doc)
+    validQuoteWorkspace(doc) && validPrivateProductivity(doc)
   );
 }
 export function buyerProducts(doc, group) {
@@ -199,8 +204,9 @@ async function persistPhotos(doc, bucket) {
 }
 
 function photoReferences(doc) {
-  return new Set(doc.families.flatMap(family => [family.photo, ...family.gallery,
-    ...family.variants.map(variant => variant.overridePhoto)]).filter(Boolean));
+  const recovery = doc.entryRecovery?.entry;
+  return new Set([...doc.families.flatMap(family => [family.photo, ...family.gallery,
+    ...family.variants.map(variant => variant.overridePhoto)]), ...(recovery ? [recovery.photo, ...recovery.gallery] : [])].filter(Boolean));
 }
 
 async function verifyPhotoReferences(previous, next, bucket, active) {
@@ -213,6 +219,43 @@ async function verifyPhotoReferences(previous, next, bucket, active) {
     if (verified.includes(false)) return false;
   }
   return true;
+}
+
+async function saveRatePatch(bucket, revision, changes) {
+  if (!Array.isArray(changes) || !changes.length || changes.length > 1000) return null;
+  if (!changes.every(change => change?.kind === "variant" && !change.remove &&
+    id(change.id) && change.value?.id === change.id && (change.expected === undefined || uuid(change.expected))))
+    return error("Invalid rate changes.", 422);
+  const ids = changes.map(change => change.id);
+  if (!unique(ids)) return error("Choose distinct variants.", 422);
+  const basis = await bucket.rateBasis(ids);
+  if (!basis) return null;
+  if (basis.revision !== revision) return error("The workspace changed. Refresh before saving.", 409);
+  const prior = new Map(basis.items.map(row => [row.id, row]));
+  const accepted = [];
+  for (const { id, parent, position, value, expected } of changes) {
+    const row = prior.get(id);
+    if (!row || (expected !== undefined && expected !== row.revision))
+      return error("A variant changed. Review the rates again.", 409);
+    const { rate: nextRate, purchase, history, ...details } = value;
+    const { rate: lastRate, purchase: lastPurchase, history: lastHistory, ...lastDetails } = row.value;
+    if (parent !== row.parent || position !== row.position || !sameValue(details, lastDetails) ||
+        !rate(nextRate) || !rate(purchase) || !Array.isArray(history) ||
+        !lastHistory.every((entry, index) => sameValue(entry, history[index])))
+      return error("Review the changed rates and their history.", 422);
+    const appended = history.slice(lastHistory.length);
+    if (nextRate === lastRate ? appended.length !== 0 :
+      appended.length === 0 || appended.length > 2 || appended.at(-1)?.rate !== nextRate ||
+      (appended.length === 2 && appended[0]?.rate !== lastRate) ||
+      appended.some(entry => !entry || !Number.isFinite(Date.parse(entry.at)) || !rate(entry.rate)))
+      return error("Review the appended selling-rate history.", 422);
+    if (lastRate !== nextRate || lastPurchase !== purchase) accepted.push({ kind: "variant", id, parent, position, value, expected: row.revision });
+  }
+  if (!accepted.length) return Response.json({ revision, changes: [] });
+  const saved = await bucket.saveRecords(revision, null, accepted);
+  if (saved?.invalid) return error("The rates could not be reconciled.", 422);
+  if (!saved) return error("Another device saved changes. Review the rates again.", 409);
+  return Response.json({ revision: saved.etag, changes: accepted.map(({ expected, ...change }) => change) });
 }
 
 export async function handleAPI(request, bucket) {
@@ -298,6 +341,10 @@ export async function handleAPI(request, bucket) {
     );
   if (!patch && !valid(payload))
     return error("Check product details, distinct size names, photos and collection selections.", 422);
+  if (patch && payload?.intent === "rates") {
+    const saved = await saveRatePatch(bucket, revision, payload.changes);
+    if (saved) return saved;
+  }
   const current = await bucket.get(KEY);
   if ((current?.etag || "new") !== revision)
     return error("The workspace changed. Refresh before saving.", 409);
@@ -306,6 +353,9 @@ export async function handleAPI(request, bucket) {
   if (patch) {
     try {
       doc = applyRecordChanges(previous, payload?.changes);
+      if (payload.changes.some(change => change.expected !== undefined && change.expected !== null &&
+        !uuid(change.expected)))
+        return error("Invalid record revision.", 422);
     } catch (issue) {
       return error(issue.message, 422);
     }

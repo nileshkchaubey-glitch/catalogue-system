@@ -1,5 +1,7 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import type { QuoteDraft, QuoteSnapshot } from "../shared/quote-pricing.mjs";
+import type { ExtractionJob } from "./features/product-entry/extraction-contract";
+import type { ProductEntry, SellingUnit } from "./features/product-entry/entry";
 export const departments: Record<string, string[]> = taxonomy.departments;
 export const categories = Object.values(departments).flat();
 // JSONB preserves arrays, not object insertion order. Old workspaces have
@@ -20,6 +22,8 @@ export type Variant = {
   ready: boolean;
   rate: string;
   history: { at: string; rate: string }[];
+  sku?: string;
+  piecesPerUnit?: number;
 };
 export type Family = {
   id: string;
@@ -62,6 +66,9 @@ export type Workspace = {
   collections: string[];
   quoteDrafts?: QuoteDraft[];
   quoteSnapshots?: QuoteSnapshot[];
+  entryPresets?: { category: string; unit: SellingUnit; sizes: string[] }[];
+  entryRecovery?: { entry: ProductEntry; savedAt: string };
+  extractionJobs?: ExtractionJob[];
 };
 export const empty: Workspace = {
   schema: 3,

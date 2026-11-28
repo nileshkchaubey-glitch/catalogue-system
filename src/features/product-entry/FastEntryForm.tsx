@@ -16,6 +16,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   const [busy, setBusy] = useState(false), [issue, setIssue] = useState(""), [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false), [paste, setPaste] = useState("");
   const [source, setSource] = useState(""), [reuse, setReuse] = useState(false);
+  const [remember, setRemember] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const saving = useRef(false);
   const patch = (next: Partial<ProductEntry>) => { setDraft(old => ({ ...old, ...next })); setDirty(true); setIssue(""); };
@@ -23,13 +24,35 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     setDraft(old => ({ ...old, rows: old.rows.map(r => r.id === id ? { ...r, ...next } : r) }));
     setDirty(true); setIssue("");
   };
+  const preset = workspace.entryPresets?.find(item => item.category === draft.category);
+  function applyPreset() {
+    if (!preset) return;
+    setUnit(preset.unit);
+    if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate)
+      rowPatch(draft.rows[0].id, { unit: preset.unit });
+  }
+  async function keepForLater() {
+    if (busy || saving.current) return;
+    saving.current = true; setBusy(true); setIssue("");
+    try {
+      if (paste.trim()) throw Error("Apply or clear the pasted rows before keeping this entry.");
+      await onSave({ ...workspace, entryRecovery: { entry: draft, savedAt: new Date().toISOString() } }, "Private entry saved for later.");
+      close();
+    } catch (error) { setIssue((error as Error).message); }
+    finally { saving.current = false; setBusy(false); }
+  }
   async function save(next: boolean) {
     if (busy || saving.current) return;
     setIssue(""); setNotice("");
     if (paste.trim()) { setIssue("Apply or clear the pasted rows before saving."); return; }
     saving.current = true; setBusy(true);
     try {
-      await onSave(prepareNewProduct(workspace, draft, new Date().toISOString()), "Product saved as draft.");
+      const result = prepareNewProduct(workspace, draft, new Date().toISOString());
+      if (workspace.entryRecovery?.entry.rows.some(r => draft.rows.some(row => row.id === r.id))) delete result.entryRecovery;
+      if (remember) result.entryPresets = [...(workspace.entryPresets ?? []).filter(p => p.category !== draft.category), {
+        category: draft.category, unit, sizes: [...new Set(draft.rows.map(r => r.variant.trim()).filter(Boolean))].slice(0, 40),
+      }];
+      await onSave(result, "Product saved as draft.");
       if (!next) { close(); return; }
       setDraft(newEntry(draft.category, draft.collections, unit));
       setPaste(""); setSource(""); setReuse(false); setDirty(false);
@@ -63,6 +86,12 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     <p className="muted">Enter all sizes together. New items remain private drafts until verified in the product editor.</p>
     <small className="state-pill" role="status">{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
     <fieldset disabled={busy} className="fields">
+      {workspace.entryRecovery && <button type="button" className="secondary" onClick={async () => {
+        const recovered = workspace.entryRecovery?.entry;
+        if (!recovered || (dirty && !await confirmAction("Replace the current entry with the saved private entry?"))) return;
+        if (!departmentOf(workspace.departments, recovered.category)) { setIssue("The saved category is unavailable."); return; }
+        setDraft(recovered); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
+      }}>Restore saved private entry</button>}
       <details className="fold"><summary>Duplicate a product template</summary>
         <label>Existing product<select value={source} onChange={e => setSource(e.target.value)}>
           <option value="">Choose product</option>{workspace.families.map(f => <option key={f.id} value={f.id}>{f.name} · {f.category}</option>)}
@@ -88,6 +117,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </details>
       <section className="sizebox">
         <h3>Variant grid</h3>
+        {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
+          <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
         <label>Default selling unit<select value={unit} onChange={e => {
           const selected = e.target.value as SellingUnit;
           setUnit(selected);
@@ -96,7 +127,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
         <div className="fast-entry-grid" role="group" aria-label="Variant rows">
           {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id}>
-            <label>Size {i+1}<input maxLength={100} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label>Size {i+1}<input maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label>Unit<select value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
             <label>Cost (INR)<input inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
             <label>Rate (INR)<input inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
@@ -104,6 +135,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           </div>)}
         </div>
         <button type="button" className="secondary" disabled={draft.rows.length>=200} onClick={() => patch({ rows:[...draft.rows,newRow(unit)] })}>Add size</button>
+        <label className="check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
           <label>Size, Unit, Purchase, Selling (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
@@ -112,6 +144,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     </fieldset>
     {issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
     <footer><button type="button" className="secondary" disabled={busy} onClick={() => { if (!dirty && !paste.trim()) close(); else void confirmAction("Discard unsaved product entry?").then(ok=>{if(ok)close();}); }}>Cancel</button>
+      <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => void keepForLater()}>Keep for later</button>
       <button type="submit" className="secondary" disabled={busy}>Save Draft</button>
       <button type="button" className="primary" disabled={busy} onClick={() => void save(true)}>{busy?"Working…":"Save & Next"}</button></footer>
   </form>;

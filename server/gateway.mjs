@@ -1,5 +1,6 @@
 import { handleAPI, valid } from "./worker.mjs";
 import { catalogueRpc, ownerProfile, supabaseClient, supabaseWorkspace, validWorkspaceWriteKey } from "./supabase.mjs";
+import { manageBuyerShare, openBuyerShare } from "./buyer-shares.mjs";
 
 const access = "catalogue_access";
 const refresh = "catalogue_refresh";
@@ -130,10 +131,13 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   const url = new URL(request.url);
   const relational = env.CATALOGUE_RELATIONAL_ENABLED === "true";
   const recordPage = relational && url.pathname === "/api/records";
+  const mediaList = relational && url.pathname === "/api/media";
+  const publicShare = relational && url.pathname === "/api/shared";
+  const shareManager = relational && url.pathname === "/api/shares";
   if (
     url.pathname !== "/api/session" && url.pathname !== "/api/workspace" &&
     url.pathname !== "/api/buyer" && url.pathname !== "/api/photos" &&
-    !recordPage && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
+    !recordPage && !mediaList && !publicShare && !shareManager && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
   ) return reply("Page unavailable.", 404);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     return reply("HTTPS required.", 403);
@@ -143,28 +147,48 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   try {
     const supabase = supabaseClient(env, fetchUpstream);
     if (url.pathname === "/api/session") return await handleSession(request, url, supabase);
+    if (publicShare) return await openBuyerShare(request, supabase);
     const token = cookie(request, access);
     const result = await ownerProfile(supabase, token);
     if (!result.profile) return rejected(result);
     const workspaceSave = url.pathname === "/api/workspace" &&
       (request.method === "PUT" || (relational && request.method === "PATCH"));
     const photoUpload = url.pathname === "/api/photos" && request.method === "POST";
+    const shareWrite = shareManager && request.method === "POST";
     const expectedProfile = request.headers.get("X-Owner-Profile");
-    if ((workspaceSave || photoUpload || expectedProfile !== null) && expectedProfile !== result.profile.id)
+    if ((workspaceSave || photoUpload || shareWrite || expectedProfile !== null) && expectedProfile !== result.profile.id)
       return reply("The signed-in owner changed. Reload the workspace.", 403);
-    const workspaceWriteKey = workspaceSave ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
-    if (workspaceSave && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
+    const workspaceWriteKey = workspaceSave || shareWrite ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
+    if ((workspaceSave || shareWrite) && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
+    if (shareManager) return await manageBuyerShare(request, supabase, result, token, workspaceWriteKey);
+    if (mediaList) {
+      if (request.method !== "GET") return reply("Method unavailable.", 405);
+      const offset = Number(url.searchParams.get("offset") ?? 0), limit = 24;
+      if (!Number.isInteger(offset) || offset < 0 || offset > 100000) return reply("Invalid image page.", 400);
+      const listing = await supabase("/storage/v1/object/list/catalogue-media", { method: "POST", token,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefix: result.ownerId, limit: limit + 1, offset,
+          sortBy: { column: "name", order: "asc" } }) });
+      if (!listing.ok) throw Error("Image list unavailable");
+      const items = await listing.json();
+      if (!Array.isArray(items)) throw Error("Image list unavailable");
+      const photos = items.slice(0, limit).filter(item => /^[a-f0-9]{64}\.jpg$/.test(item?.name)).map(item =>
+        `/api/photos/${item.name.slice(0, -4)}`);
+      return Response.json({ photos, nextOffset: items.length > limit ? offset + limit : null },
+        { headers: { "Cache-Control": "no-store" } });
+    }
     if (recordPage) {
       if (request.method !== "GET") return reply("Method unavailable.", 405);
       const kind = url.searchParams.get("kind");
       const after = url.searchParams.get("after");
+      const parent = url.searchParams.get("parent");
       const limit = Number(url.searchParams.get("limit") ?? "50");
       const archived = url.searchParams.get("archived") === "true";
-      if (!["family", "variant", "customer", "draft", "snapshot"].includes(kind) ||
+      if (!["family", "variant", "customer", "draft", "snapshot", "extraction"].includes(kind) ||
           (after !== null && !/^[A-Za-z0-9-]{1,64}$/.test(after)) ||
+          (parent !== null && (kind !== "variant" || !/^[A-Za-z0-9-]{1,64}$/.test(parent))) ||
           !Number.isInteger(limit) || limit < 1 || limit > 100) return reply("Invalid record page.", 400);
       const page = await catalogueRpc(supabase, token, "page_catalogue_records", {
-        record_kind: kind, after_id: after, page_size: limit, archived,
+        record_kind: kind, after_id: after, page_size: limit, archived, parent_filter: parent,
       });
       if (!page.ok) throw Error("Record read failed");
       return Response.json(await page.json(), { headers: { "Cache-Control": "no-store" } });

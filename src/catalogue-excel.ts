@@ -106,6 +106,8 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
       const next: Variant = {
         ...(previous ?? { id: crypto.randomUUID(), ready: false, overridePhoto: "", history: [] }),
         variant, unit,
+        ...(previous && previous.unit !== unit ? { piecesPerUnit: undefined } : {}),
+        ...(previous && (previous.unit !== unit || previous.variant !== variant) ? { ready: false } : {}),
         purchase: purchase || previous?.purchase || "",
         rate: rate || previous?.rate || "",
       };

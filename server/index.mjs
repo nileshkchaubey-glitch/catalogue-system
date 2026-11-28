@@ -5,7 +5,7 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith("/api/")) return handleProtectedAPI(request, env);
-    const path = pathname === "/" || pathname === "/buyer" ? "/index.html" : pathname;
+    const path = ["/", "/buyer", "/share"].includes(pathname) ? "/index.html" : pathname;
     const asset = Object.hasOwn(assets, path) ? assets[path] : undefined;
     if (!asset) return new Response("Page unavailable.", { status: 404 });
     return new Response(Uint8Array.from(atob(asset.data), (byte) => byte.charCodeAt(0)), {

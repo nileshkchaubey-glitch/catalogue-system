@@ -14,6 +14,16 @@ export type ExtractionProposalV1 = {
       purchase: ProposedField<string>; selling: ProposedField<string> }>;
   }>;
 };
+
+export type ExtractionJob = {
+  id: string;
+  version: 1;
+  proposal: ExtractionProposalV1;
+  createdAt: string;
+  state: "review" | "applied";
+  appliedAt?: string;
+  appliedFamilyIds?: string[];
+};
 // Accept only an explicit reviewed form of the proposal. Review decisions can
 // override suggestions. No provider gets a direct write or publication path.
 export type ReviewedProduct = {

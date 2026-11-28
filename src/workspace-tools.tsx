@@ -1,0 +1,278 @@
+import { useEffect, useState } from "react";
+import type { Customer, Family, Variant, Workspace } from "./model";
+import { confirmAction } from "./confirm";
+import { uploadImage } from "./model";
+import { parseCustomers } from "./features/customer-import";
+import { ExtractionReview } from "./features/product-entry/ExtractionReview";
+
+type Save = (workspace: Workspace, message: string) => Promise<void>;
+const toggle = (ids: string[], id: string, on: boolean) => on ? [...ids, id] : ids.filter(value => value !== id);
+const message = (error: unknown) => error instanceof Error ? error.message : "Could not complete this operation.";
+
+function ProductSelection({ workspace, chosen, pick }: { workspace: Workspace; chosen: string[]; pick: (ids: string[]) => void }) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const matches = workspace.families.filter(item => `${item.name} ${item.category}`.toLowerCase().includes(search.toLowerCase().trim()));
+  const pageSize = 30;
+  return <fieldset className="sizebox">
+    <legend>Choose products</legend>
+    <label>Find products<input value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
+    <div className="top-actions"><button type="button" className="link" disabled={!matches.length}
+      onClick={() => pick([...new Set([...chosen, ...matches.map(item => item.id)])])}>Select all matches</button>
+      <button type="button" className="link" disabled={!chosen.length} onClick={() => pick([])}>Clear selection</button></div>
+    <p>{chosen.length} selected</p>
+    <div className="checks">{matches.slice(page * pageSize, (page + 1) * pageSize).map(item =>
+      <label className="check" key={item.id}><input type="checkbox" checked={chosen.includes(item.id)}
+        onChange={event => pick(toggle(chosen, item.id, event.target.checked))} />{item.name} · {item.category}</label>)}</div>
+    {matches.length > pageSize && <div className="top-actions">
+      <button type="button" className="secondary" disabled={!page} onClick={() => setPage(page - 1)}>Previous products</button>
+      <button type="button" className="secondary" disabled={(page + 1) * pageSize >= matches.length} onClick={() => setPage(page + 1)}>More products</button>
+    </div>}
+  </fieldset>;
+}
+
+export function CustomerImport({ workspace, save, close }: { workspace: Workspace; save: Save; close: () => void }) {
+  const [text, setText] = useState("");
+  const [review, setReview] = useState<Customer[] | null>(null);
+  const [issue, setIssue] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    if (busy) return;
+    setIssue("");
+    try {
+      if (review) {
+        setBusy(true);
+        await save({ ...workspace, customers: [...workspace.customers, ...review] }, `Imported ${review.length} customers.`);
+        close();
+      } else setReview(parseCustomers(text, workspace));
+    } catch (error) { setIssue(message(error)); }
+    finally { setBusy(false); }
+  }
+  return <form className="fields" onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <p>Paste Name, international phone number, and an optional collection from a spreadsheet. Confirm consent individually before preparing a quotation.</p>
+    {review ? <section className="checks" aria-label="Customers to import">
+      {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}</p>)}
+    </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} value={text} onChange={event => setText(event.target.value)} /></label>}
+    {issue && <p role="alert">{issue}</p>}
+    <footer>{review && <button className="secondary" type="button" disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}
+      <button className="primary" disabled={busy || !text.trim()}>{review ? `Import ${review.length} customers` : "Review import"}</button></footer>
+  </form>;
+}
+
+function Health({ workspace, edit, images }: { workspace: Workspace; edit: (family: Family) => void; images: () => void }) {
+  const checks = [
+    { title: "Missing effective photo", match: (family: Family, variant: Variant) => !family.photo && !variant.overridePhoto },
+    { title: "Unverified sizes", match: (_: Family, variant: Variant) => !variant.ready },
+    { title: "Missing selling rate", match: (_: Family, variant: Variant) => !variant.rate },
+  ];
+  return <div className="fields"><button className="secondary" onClick={images}>Open image manager</button>
+    {checks.map(({ title, match }) => {
+      const affected = workspace.families.filter(family => family.variants.some(variant => match(family, variant)));
+      return <details className="fold" key={title}><summary>{title} ({affected.length} products)</summary>
+        {affected.length === 0 ? <p>No products need attention.</p> : affected.map(family =>
+          <button className="link" key={family.id} onClick={() => edit(family)}>{family.name} · {family.category}</button>)}
+      </details>;
+    })}
+  </div>;
+}
+
+function BulkCollections({ workspace, save }: { workspace: Workspace; save: Save }) {
+  const [group, setGroup] = useState(workspace.collections[0] ?? "");
+  const [mode, setMode] = useState("add");
+  const [chosen, pick] = useState<string[]>([]);
+  const [state, setState] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function apply() {
+    if (busy || !group || !chosen.length) return;
+    if (!await confirmAction(`${mode === "add" ? "Add" : "Remove"} ${chosen.length} selected products ${mode === "add" ? "to" : "from"} ${group}?`)) return;
+    setBusy(true); setState("");
+    try {
+      const selected = new Set(chosen);
+      const families = workspace.families.map(family => !selected.has(family.id) ? family : { ...family,
+        collections: mode === "add" ? [...new Set([...family.collections, group])] : family.collections.filter(item => item !== group) });
+      await save({ ...workspace, families }, "Collection membership updated.");
+      pick([]);
+    } catch (error) { setState(message(error)); }
+    finally { setBusy(false); }
+  }
+  return <form className="fields" onSubmit={event => { event.preventDefault(); void apply(); }}>
+    <div className="pair"><label>Collection<select value={group} onChange={event => setGroup(event.target.value)}>
+      {workspace.collections.map(item => <option key={item}>{item}</option>)}
+    </select></label><label>Operation<select value={mode} onChange={event => setMode(event.target.value)}>
+      <option value="add">Add selected</option><option value="remove">Remove selected</option>
+    </select></label></div>
+    <ProductSelection workspace={workspace} chosen={chosen} pick={pick} />
+    {state && <p role="alert">{state}</p>}
+    <button className="primary" disabled={busy || !group || !chosen.length}>Update collection</button>
+  </form>;
+}
+
+function ImageManager({ workspace, profileId, save }: { workspace: Workspace; profileId: string; save: Save }) {
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [next, setNext] = useState<number | null>(null);
+  const [reload, setReload] = useState(0);
+  const [unassigned, setUnassigned] = useState(false);
+  const [picked, pick] = useState<string[]>([]);
+  const [chosen, choose] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [issue, setIssue] = useState("");
+  const used = new Set(workspace.families.flatMap(family => [family.photo, ...family.gallery, ...family.variants.map(item => item.overridePhoto)]));
+  useEffect(() => {
+    const abort = new AbortController();
+    setLoading(true);
+    void fetch(`/api/media?offset=${offset}`, { headers: { "X-Owner-Profile": profileId }, signal: abort.signal }).then(async response => {
+      if (!response.ok) throw Error("Could not list private images.");
+      const page = await response.json();
+      setPhotos(page.photos); setNext(page.nextOffset);
+    }).catch(error => { if (!abort.signal.aborted) setIssue(message(error)); })
+      .finally(() => { if (!abort.signal.aborted) setLoading(false); });
+    return () => abort.abort();
+  }, [profileId, offset, reload]);
+
+  async function upload(files: File[]) {
+    if (busy || !files.length) return;
+    if (files.length > 12) { setIssue("Choose up to 12 images at a time."); return; }
+    setBusy(true); setIssue("");
+    try {
+      for (const file of files) {
+        const ref = await uploadImage(file, profileId);
+        pick(old => [...new Set([...old, ref])]);
+      }
+    } catch (error) { setIssue(message(error)); }
+    finally { setBusy(false); setOffset(0); setReload(value => value + 1); }
+  }
+
+  async function assign() {
+    if (busy || !picked.length || !chosen.length) return;
+    setBusy(true); setIssue("");
+    try {
+      const targets = new Set(chosen);
+      const families = workspace.families.map(family => {
+        if (!targets.has(family.id)) return family;
+        const photo = family.photo || picked[0];
+        return { ...family, photo, gallery: [...new Set([...family.gallery, ...picked])].filter(value => value !== photo) };
+      });
+      await save({ ...workspace, families }, "Photos assigned to products.");
+      choose([]); pick([]);
+    } catch (error) { setIssue(message(error)); }
+    finally { setBusy(false); }
+  }
+
+  const shown = unassigned ? photos.filter(ref => !used.has(ref)) : photos;
+  return <section className="fields">
+    <label>Add private images<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy}
+      onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} /></label>
+    <label className="check"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)} />Show images unused by active products</label>
+    {loading ? <p role="status">Loading images…</p> : <div className="media-manager-grid">
+      {shown.map((ref, index) => <label key={ref} className="media-manager-item">
+        <img loading="lazy" src={ref} alt={`Private image ${offset + index + 1}`} />
+        <span><input type="checkbox" checked={picked.includes(ref)} onChange={event => pick(toggle(picked, ref, event.target.checked))} />{used.has(ref) ? "In use" : "Unassigned"}</span>
+      </label>)}
+      {!shown.length && <p>No matching images on this page.</p>}
+    </div>}
+    <div className="top-actions"><button className="secondary" disabled={!offset || loading} onClick={() => setOffset(offset - 24)}>Previous images</button>
+      <button className="secondary" disabled={next === null || loading} onClick={() => next !== null && setOffset(next)}>More images</button>
+      <button className="link" disabled={!picked.length} onClick={() => pick([])}>Clear {picked.length} selected images</button></div>
+    <ProductSelection workspace={workspace} chosen={chosen} pick={choose} />
+    {issue && <p role="alert">{issue}</p>}
+    <button className="primary" disabled={busy || !picked.length || !chosen.length} onClick={() => void assign()}>Assign images to {chosen.length} products</button>
+  </section>;
+}
+
+type Archived<T> = { id: string; parent: string | null; position: number; value: T; archiveBatch: string };
+type ArchivedPage<T> = { items: Archived<T>[]; nextCursor: string | null };
+
+async function archivedPage<T>(kind: string, profileId: string, cursor?: string, parent?: string, signal?: AbortSignal): Promise<ArchivedPage<T>> {
+  const query = new URLSearchParams({ kind, archived: "true", limit: "50" });
+  if (cursor) query.set("after", cursor);
+  if (parent) query.set("parent", parent);
+  const response = await fetch(`/api/records?${query}`, { headers: { "X-Owner-Profile": profileId }, signal });
+  if (!response.ok) throw Error("Could not load archived records.");
+  return response.json();
+}
+
+function Archive({ workspace, profileId, save }: { workspace: Workspace; profileId: string; save: Save }) {
+  const [chosen, choose] = useState<string[]>([]);
+  const [families, setFamilies] = useState<ArchivedPage<Omit<Family, "variants">>>({ items: [], nextCursor: null });
+  const [variants, setVariants] = useState<ArchivedPage<Variant>>({ items: [], nextCursor: null });
+  const [page, setPage] = useState<{ family?: string; variant?: string }>({});
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState("");
+  useEffect(() => {
+    const abort = new AbortController();
+    void Promise.all([archivedPage<Omit<Family, "variants">>("family", profileId, page.family, undefined, abort.signal),
+      archivedPage<Variant>("variant", profileId, page.variant, undefined, abort.signal)])
+      .then(([products, sizes]) => { setFamilies(products); setVariants(sizes); })
+      .catch(error => { if (!abort.signal.aborted) setIssue(message(error)); });
+    return () => abort.abort();
+  }, [profileId, page, reload]);
+
+  async function change(action: () => Promise<Workspace>, result: string) {
+    if (busy) return;
+    setBusy(true); setIssue("");
+    try { await save(await action(), result); choose([]); setReload(value => value + 1); }
+    catch (error) { setIssue(message(error)); }
+    finally { setBusy(false); }
+  }
+
+  async function restoreFamily(row: Archived<Omit<Family, "variants">>) {
+    return change(async () => {
+      const restored: Archived<Variant>[] = [];
+      let cursor: string | undefined;
+      do {
+        const results = await archivedPage<Variant>("variant", profileId, cursor, row.id);
+        restored.push(...results.items.filter(item => item.archiveBatch === row.archiveBatch));
+        cursor = results.nextCursor ?? undefined;
+      } while (cursor);
+      if (!restored.length) throw Error("The archived product has no restorable variants.");
+      if (!Object.values(workspace.departments).flat().includes(row.value.category)) throw Error("Restore the product’s category first.");
+      if (row.value.collections.some(collection => !workspace.collections.includes(collection))) throw Error("Restore the product’s original collections first.");
+      const family = { ...row.value, variants: restored.sort((a, b) => a.position - b.position).map(item => item.value) };
+      const products = [...workspace.families];
+      products.splice(row.position, 0, family);
+      return { ...workspace, families: products };
+    }, "Product restored.");
+  }
+
+  return <section className="fields">
+    <ProductSelection workspace={workspace} chosen={chosen} pick={choose} />
+    <button className="secondary" disabled={busy || !chosen.length} onClick={async () => {
+      if (!await confirmAction(`Archive ${chosen.length} selected products?`)) return;
+      const ids = new Set(chosen);
+      await change(async () => ({ ...workspace, families: workspace.families.filter(family => !ids.has(family.id)) }), "Products archived.");
+    }}>Archive selected products</button>
+    <h3>Archived products</h3>
+    {families.items.map(row => <button className="secondary" key={row.id} disabled={busy} onClick={() => void restoreFamily(row)}>Restore {row.value.name}</button>)}
+    {families.nextCursor && <button className="link" onClick={() => setPage({ ...page, family: families.nextCursor! })}>More archived products</button>}
+    <h3>Archived variants</h3>
+    {variants.items.map(row => {
+      const parent = workspace.families.find(family => family.id === row.parent);
+      if (!parent) return null;
+      return <button className="secondary" key={row.id} disabled={busy} onClick={() => void change(async () => {
+        const sizes = [...parent.variants];
+        sizes.splice(row.position, 0, row.value);
+        return { ...workspace, families: workspace.families.map(family => family.id === parent.id ? { ...family, variants: sizes } : family) };
+      }, "Variant restored.")}>Restore {parent.name} · {row.value.variant || row.value.unit}</button>;
+    })}
+    {variants.nextCursor && <button className="link" onClick={() => setPage({ ...page, variant: variants.nextCursor! })}>More archived variants</button>}
+    {(page.family || page.variant) && <button className="link" onClick={() => setPage({})}>Back to first archive page</button>}
+    {issue && <p role="alert">{issue}</p>}
+  </section>;
+}
+
+export function WorkspaceTools({ workspace, profileId, save, edit, records }: { workspace: Workspace; profileId: string;
+  save: Save; edit: (family: Family) => void; records: boolean }) {
+  const [tool, setTool] = useState("Catalogue health");
+  const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review"] : [])];
+  return <div className="fields">
+    <label>Tool<select value={tool} onChange={event => setTool(event.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+    {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
+    {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} />}
+    {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} />}
+    {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} />}
+    {tool === "Extraction review" && <ExtractionReview workspace={workspace} save={save} />}
+  </div>;
+}

@@ -17,7 +17,7 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
     const ids=new Set(variantIds);
     return base.families.flatMap(variantsOf).filter(p=>ids.has(p.id));
   },[base,variantIds]);
-  const visible=candidates.filter(p=>[p.name,p.variant,p.category,p.unit].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
+  const visible=candidates.filter(p=>[p.name,p.variant,p.category,p.unit,p.sku].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
   const pages=Math.max(1,Math.ceil(visible.length/pageSize));
   const editCount=Object.values(edits).filter(e=>e.purchase.trim()||e.rate.trim()).length;
   function patch(id:string,field:"purchase"|"rate",value:string) {
@@ -40,7 +40,7 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
       <p>{visible.length} matching variants · {editCount} edited</p>
       <div className="fast-entry-grid">
       {visible.slice(page*pageSize,(page+1)*pageSize).map(p=><div className="rate-grid-row" key={p.id}>
-        <div><strong>{p.name} {p.variant}</strong><small>{p.category} · {p.unit}</small></div>
+        <div><strong>{p.name} {p.variant}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
         <label>New cost (INR)<input aria-label={"New cost for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
         <label>New rate (INR)<input aria-label={"New rate for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
       </div>)}

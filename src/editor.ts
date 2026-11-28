@@ -25,6 +25,11 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
                 ? "Add a photo for the verified size."
                 : "";
     if (error) return { error, variantId: item.id };
+    if (item.sku && !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(item.sku))
+      return { error: "Use up to 64 letters, numbers, dots, slashes, dashes or underscores for the SKU.", variantId: item.id };
+    if (item.piecesPerUnit !== undefined && (item.unit === "Piece" || !Number.isInteger(item.piecesPerUnit) ||
+        item.piecesPerUnit < 1 || item.piecesPerUnit > 999999))
+      return { error: "Enter the verified number of pieces per selling unit, from 1 to 999999.", variantId: item.id };
     sizes.add(size);
   }
 
@@ -33,12 +38,13 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
       ...family,
       name,
       variants: family.variants.map((item) => {
-        const previous = original?.variants.find(({ id }) => id === item.id)?.rate ?? "";
+        const prior = original?.variants.find(({ id }) => id === item.id);
+        const previous = prior?.rate ?? "";
         const rate = normalizeRate(item.rate, previous);
         return {
           ...item,
           variant: item.variant.trim(),
-          purchase: item.purchase ? Number(item.purchase).toFixed(2) : "",
+          purchase: normalizeRate(item.purchase, prior?.purchase ?? ""),
           rate,
           history: rate === previous ? item.history : [...item.history, { at, rate }],
         };

@@ -46,6 +46,8 @@ import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
 import { RateGridForm } from "./features/pricing/RateGridForm";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
+import { BuyerShares, SharedCatalogue } from "./buyer-shares";
+import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family }
@@ -57,6 +59,9 @@ type Modal =
   | { kind: "bulk"; variantIds: string[] }
   | { kind: "excel" }
   | { kind: "fast-entry" }
+  | { kind: "shares" }
+  | { kind: "tools" }
+  | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
 const navigation = [
   { name: "Products", Icon: LibraryBig },
@@ -169,7 +174,7 @@ function App({ profile, signOut, checkSession }: {
     ) return;
     D(null);
   }
-  async function save(next: Workspace, msg: string) {
+  async function save(next: Workspace, msg: string, intent?: "rates") {
     if (writes.current) throw Error("A save is already in progress.");
     if (formRevision.current !== version.current)
       throw Error(
@@ -186,7 +191,7 @@ function App({ profile, signOut, checkSession }: {
           "X-Owner-Profile": profile.id,
           "X-Revision": formRevision.current,
         },
-        body: JSON.stringify(records ? { changes: recordChanges(data, next) } : next),
+        body: JSON.stringify(records ? { changes: recordChanges(data, next), intent } : next),
       });
       const result = await r.json();
       if (r.status === 401 || r.status === 403) await checkSession();
@@ -200,6 +205,7 @@ function App({ profile, signOut, checkSession }: {
       writes.current = false;
     }
   }
+  const saveRates = (next: Workspace, msg: string) => save(next, msg, "rates");
   const navigate = (t: string) => {
     T(t);
     Q("");
@@ -233,7 +239,7 @@ function App({ profile, signOut, checkSession }: {
             ? productDepartment(p.category) === filter
             : p.category === filter)) &&
       matches(
-        [p.name, p.variant, p.category, productDepartment(p.category)].join(" "),
+        [p.name, p.variant, p.category, p.sku, productDepartment(p.category)].join(" "),
       ),
   );
   const displayedFamilies = new Set<string>();
@@ -303,6 +309,9 @@ function App({ profile, signOut, checkSession }: {
             <a className="secondary" href={buyerLink("Full catalog")}>
               <Eye size={17} /> Buyer preview
             </a>
+            {revision && recordTransport.current && <button className="secondary" onClick={() => open({ kind: "shares" })}>
+              Share links
+            </button>}
             <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
           </div>
         </header>
@@ -357,6 +366,8 @@ function App({ profile, signOut, checkSession }: {
             {tab === "Products" && (
               <button className="secondary" disabled={!revision} onClick={() => open({ kind: "fast-entry" })}>Fast Entry</button>
             )}
+            {tab === "Products" && <button className="secondary" disabled={!revision} onClick={() => open({ kind: "tools" })}>Catalogue tools</button>}
+            {tab === "Customers" && <button className="secondary" disabled={!revision} onClick={() => open({ kind: "customer-import" })}>Import customers</button>}
             {tab === "Rates" && <button className="secondary" disabled={!revision||!filtered.length}
               onClick={()=>open({kind:"rate-grid",variantIds:filtered.map(p=>p.id)})}>Rate Grid</button>}
             {tab === "Rates" ? (
@@ -689,6 +700,9 @@ function App({ profile, signOut, checkSession }: {
                         : modal.kind === "excel"
                           ? "Catalogue Excel"
                           : modal.kind === "fast-entry" ? "Fast Product Entry"
+                          : modal.kind === "shares" ? "Buyer share links"
+                          : modal.kind === "tools" ? "Catalogue tools"
+                          : modal.kind === "customer-import" ? "Customer import"
                           : modal.kind === "rate-grid" ? "Bulk Rate Grid" : "Customer quotation"
           }
           close={() => void closeDialog()}
@@ -714,6 +728,14 @@ function App({ profile, signOut, checkSession }: {
               }
               cancel={() => void closeDialog()}
               onSave={async (family, nextDepartments, collections, departmentOrder) => {
+                const usedSkus = new Set(data.families.filter(item => item.id !== family.id)
+                  .flatMap(item => item.variants).flatMap(item => item.sku ? [item.sku.toLowerCase()] : []));
+                for (const variant of family.variants) {
+                  if (!variant.sku) continue;
+                  const key = variant.sku.toLowerCase();
+                  if (usedSkus.has(key)) throw Error(`The SKU ${variant.sku} is already in use.`);
+                  usedSkus.add(key);
+                }
                 await save(
                   {
                     ...data,
@@ -797,7 +819,7 @@ function App({ profile, signOut, checkSession }: {
               p={modal.p}
               close={() => D(null)}
               onSave={(rate) =>
-                save(
+                saveRates(
                   {
                     ...data,
                     families: data.families.map((f) =>
@@ -829,10 +851,10 @@ function App({ profile, signOut, checkSession }: {
             <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} />
           )}
           {modal.kind === "bulk" && (
-            <BulkPricingForm workspace={data} variantIds={modal.variantIds} save={save} close={() => D(null)} />
+            <BulkPricingForm workspace={data} variantIds={modal.variantIds} save={saveRates} close={() => D(null)} />
           )}
           {modal.kind === "rate-grid" && <RateGridForm workspace={data} variantIds={modal.variantIds} formRef={productForm}
-            save={save} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
+            save={saveRates} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
           {modal.kind === "fast-entry" && (
             <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
               initialCategory={scope === "category" && productDepartment(filter) ? filter :
@@ -843,6 +865,10 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "excel" && (
             <CatalogueExcelDialog workspace={data} save={save} close={() => D(null)} />
           )}
+          {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} />}
+          {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}
+          {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save}
+            records={recordTransport.current} edit={family => open({ kind: "product", family })} />}
         </Dialog>
       )}
     </div>
@@ -1042,7 +1068,7 @@ function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession:
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <SessionBoundary>
+  location.pathname === "/share" ? <SharedCatalogue /> : <SessionBoundary>
     {(session) => location.pathname === "/buyer"
       ? <Buyer key={session.profile.id} {...session} />
       : <App key={session.profile.id} {...session} />}

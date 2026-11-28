@@ -10,6 +10,7 @@ import {
 import type { QuoteDraft, QuoteLine, QuoteSnapshot } from "../shared/quote-pricing.mjs";
 import { money } from "./model";
 import type { Workspace } from "./model";
+import { confirmAction } from "./confirm";
 
 function newDraft(customerId: string): QuoteDraft {
   return { id: crypto.randomUUID(), customerId, lines: [] };
@@ -155,6 +156,17 @@ export function QuotationForm({ workspace, customerId, save }: {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function reuseQuotation() {
+    if (!openedQuote || busy) return;
+    const available = openedQuote.lines.filter(line => productsById.has(line.variantId));
+    if (!available.length) { setIssue("None of the products from this quotation are currently verified."); return; }
+    if (draft.lines.length && !await confirmAction("Replace the current draft lines with this quotation’s available products?")) return;
+    setDraft({ ...draft, lines: available.map(line => ({ variantId: line.variantId, quantity: line.quantity, rateOverride: line.rate })) });
+    backToDraft();
+    setNotice(available.length === openedQuote.lines.length ? "Quotation copied into the draft. Review its rates and quantities." :
+      "Available products copied into the draft. Review its rates and quantities.");
+  }
+
   if (!customer) return <div className="draft"><p role="alert">This customer is unavailable.</p></div>;
 
   if (review) return (
@@ -186,6 +198,7 @@ export function QuotationForm({ workspace, customerId, save }: {
       )}
       <footer>
         <button type="button" className="secondary" disabled={busy} onClick={backToDraft}>Back to draft</button>
+        {openedQuote && <button type="button" className="secondary" disabled={busy} onClick={() => void reuseQuotation()}>Reuse in draft</button>}
         {preview && (
           <button className="primary" disabled={busy || !consent || !quoteRecipientAllowed(workspace, preview)}>
             {busy ? "Saving…" : "Confirm quotation"}

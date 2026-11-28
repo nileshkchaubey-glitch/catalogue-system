@@ -10,24 +10,31 @@ create table catalogue_private.relational_heads (
 
 create table catalogue_private.relational_records (
   owner_id uuid not null references catalogue_private.relational_heads(owner_id) on delete restrict,
-  kind text not null check (kind in ('settings', 'family', 'variant', 'customer', 'draft', 'snapshot')),
+  kind text not null check (kind in ('settings', 'family', 'variant', 'customer', 'draft', 'snapshot', 'extraction')),
   id text not null check (id ~ '^[A-Za-z0-9-]{1,64}$'),
   parent_id text,
   parent_kind text generated always as (case when kind = 'variant' then 'family' end) stored,
   position integer not null check (position between 0 and 1000000),
   value jsonb not null check (jsonb_typeof(value) = 'object'),
+  purchase_amount numeric(10,2) generated always as (case when kind = 'variant' then nullif(value ->> 'purchase','')::numeric end) stored,
+  selling_amount numeric(10,2) generated always as (case when kind = 'variant' then nullif(value ->> 'rate','')::numeric end) stored,
   revision uuid not null default gen_random_uuid(),
   archived_at timestamptz,
+  archive_batch uuid,
   primary key (owner_id, kind, id),
   foreign key (owner_id, parent_kind, parent_id)
     references catalogue_private.relational_records(owner_id, kind, id) deferrable initially deferred,
   check ((kind = 'variant') = (parent_id is not null)),
+  check (kind <> 'variant' or (purchase_amount is null or purchase_amount > 0) and (selling_amount is null or selling_amount > 0)),
   check (case when kind = 'settings' then id = 'workspace' and position = 0
     else (value ->> 'id' = id) is true end)
 );
 create index relational_active_family_order
   on catalogue_private.relational_records(owner_id, parent_id, position)
   where kind = 'variant' and archived_at is null;
+create unique index relational_active_variant_sku
+  on catalogue_private.relational_records(owner_id, lower(value ->> 'sku'))
+  where kind = 'variant' and archived_at is null and value ? 'sku';
 
 create table catalogue_private.relational_rate_audit (
   owner_id uuid not null references catalogue_private.relational_heads(owner_id) on delete restrict,
@@ -97,8 +104,8 @@ create function catalogue_private.workspace_rows(doc jsonb)
 returns table (kind text, id text, parent_id text, ordinal integer, value jsonb)
 language sql immutable security invoker set search_path = '' as $$
   select 'settings', 'workspace', null, 0, jsonb_build_object(
-    'settings', doc - array['families', 'customers', 'quoteDrafts', 'quoteSnapshots'],
-    'hasDrafts', doc ? 'quoteDrafts', 'hasSnapshots', doc ? 'quoteSnapshots')
+    'settings', doc - array['families', 'customers', 'quoteDrafts', 'quoteSnapshots', 'extractionJobs'],
+    'hasDrafts', doc ? 'quoteDrafts', 'hasSnapshots', doc ? 'quoteSnapshots', 'hasExtraction', doc ? 'extractionJobs')
   union all
   select 'family', f.value ->> 'id', null, (f.n - 1)::integer, f.value - 'variants'
     from jsonb_array_elements(doc -> 'families') with ordinality as f(value, n)
@@ -108,7 +115,8 @@ language sql immutable security invoker set search_path = '' as $$
     cross join lateral jsonb_array_elements(f.value -> 'variants') with ordinality as v(value, n)
   union all
   select section.kind, x.value ->> 'id', null, (x.n - 1)::integer, x.value
-    from (values ('customer', 'customers'), ('draft', 'quoteDrafts'), ('snapshot', 'quoteSnapshots')) as section(kind, field)
+    from (values ('customer', 'customers'), ('draft', 'quoteDrafts'), ('snapshot', 'quoteSnapshots'),
+      ('extraction', 'extractionJobs')) as section(kind, field)
     cross join lateral jsonb_array_elements(doc -> section.field) with ordinality as x(value, n);
 $$;
 
@@ -126,7 +134,7 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
   ), sections as (
     select kind, jsonb_agg(value order by position, id) as items
     from catalogue_private.relational_records
-    where owner_id = owner and kind in ('customer', 'draft', 'snapshot') and archived_at is null group by kind
+    where owner_id = owner and kind in ('customer', 'draft', 'snapshot', 'extraction') and archived_at is null group by kind
   )
   select (s.value -> 'settings') || jsonb_build_object(
     'families', coalesce((select items from families), '[]'::jsonb),
@@ -135,6 +143,8 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
       'quoteDrafts', coalesce((select items from sections where kind = 'draft'), '[]'::jsonb)) else '{}'::jsonb end
     || case when s.value -> 'hasSnapshots' = 'true'::jsonb then jsonb_build_object(
       'quoteSnapshots', coalesce((select items from sections where kind = 'snapshot'), '[]'::jsonb)) else '{}'::jsonb end
+    || case when s.value -> 'hasExtraction' = 'true'::jsonb then jsonb_build_object(
+      'extractionJobs', coalesce((select items from sections where kind = 'extraction'), '[]'::jsonb)) else '{}'::jsonb end
   from catalogue_private.relational_records s where s.owner_id = owner and s.kind = 'settings';
 $$;
 revoke all on function catalogue_private.workspace_rows(jsonb), catalogue_private.reconstruct_workspace(uuid)
@@ -199,6 +209,10 @@ declare
   next_record_revision uuid;
   incoming_value jsonb;
   before_history jsonb;
+  snapshot_change jsonb;
+  snapshot_value jsonb;
+  quote_draft jsonb;
+  customer jsonb;
 begin
   if jsonb_typeof(changes) is distinct from 'array' or jsonb_array_length(changes) > 15000 then
     raise exception 'Invalid workspace changes' using errcode = '22023';
@@ -221,12 +235,32 @@ begin
     insert into catalogue_private.relational_records (owner_id, kind, id, parent_id, position, value)
       select owner, r.kind, r.id, r.parent_id, r.ordinal, r.value from catalogue_private.workspace_rows(prior_document) r
       on conflict (owner_id, kind, id) do update set parent_id = excluded.parent_id, position = excluded.position,
-        value = excluded.value, revision = excluded.revision, archived_at = null;
+        value = excluded.value, revision = excluded.revision, archived_at = null, archive_batch = null;
     if catalogue_private.reconstruct_workspace(owner) is distinct from prior_document then
       raise exception 'Workspace record reconciliation failed' using errcode = '23514';
     end if;
   elsif expected_revision is distinct from current_revision then
     return null;
+  end if;
+
+  -- Confirmation consumes exactly its saved draft and cannot be part of a
+  -- product or customer update. Worker validation also recalculates its totals.
+  select item into snapshot_change from jsonb_array_elements(changes) item where item ->> 'kind' = 'snapshot';
+  if snapshot_change is not null then
+    snapshot_value := snapshot_change -> 'value';
+    select value into quote_draft from catalogue_private.relational_records
+      where owner_id = owner and kind = 'draft' and id = snapshot_change ->> 'id' and archived_at is null;
+    select value into customer from catalogue_private.relational_records
+      where owner_id = owner and kind = 'customer' and id = quote_draft ->> 'customerId' and archived_at is null;
+    if (snapshot_value ->> 'customerId' = quote_draft ->> 'customerId' and customer -> 'consent' = 'true'::jsonb
+        and snapshot_value -> 'customerPhone' = customer -> 'phone' and snapshot_value -> 'customerName' = customer -> 'name') is not true
+      or (select count(*) from jsonb_array_elements(changes) item where item ->> 'kind' = 'snapshot') <> 1
+      or (select count(*) from jsonb_array_elements(changes) item where item ->> 'kind' = 'draft'
+        and item ->> 'id' = snapshot_change ->> 'id' and item -> 'remove' = 'true'::jsonb) <> 1
+      or (snapshot_change ->> 'position')::integer is distinct from (select count(*) from catalogue_private.relational_records
+        where owner_id = owner and kind = 'snapshot' and archived_at is null)
+      or exists (select 1 from jsonb_array_elements(changes) item where item ->> 'kind' not in ('draft', 'snapshot', 'settings'))
+    then raise exception 'Quote confirmation requires the saved consenting customer and draft' using errcode = '23514'; end if;
   end if;
 
   for change in select value from jsonb_array_elements(changes) loop
@@ -241,12 +275,23 @@ begin
     if record_kind = 'snapshot' and prior.revision is not null then
       raise exception 'Quote snapshots are immutable' using errcode = '23514';
     end if;
+    if record_kind = 'settings' and (snapshot_change is not null and (incoming_value -> 'settings'
+        is distinct from prior.value -> 'settings' or incoming_value -> 'hasSnapshots' is distinct from 'true'::jsonb)
+      or incoming_value -> 'hasSnapshots' is distinct from 'true'::jsonb and exists (
+        select 1 from catalogue_private.relational_records where owner_id = owner and kind = 'snapshot')) then
+      raise exception 'Quote confirmation must preserve catalogue data' using errcode = '23514';
+    end if;
+    if snapshot_change is not null and record_kind = 'draft' and record_id <> snapshot_change ->> 'id'
+      and incoming_value is distinct from prior.value then
+      raise exception 'Quote confirmation must preserve other drafts' using errcode = '23514';
+    end if;
     next_record_revision := gen_random_uuid();
     if change -> 'remove' = 'true'::jsonb then
       if prior.revision is null or prior.archived_at is not null or record_kind in ('settings', 'snapshot') then
         raise exception 'Cannot archive record' using errcode = '23514';
       end if;
-      update catalogue_private.relational_records set archived_at = statement_timestamp(), revision = next_record_revision
+      update catalogue_private.relational_records set archived_at = statement_timestamp(), revision = next_record_revision,
+        archive_batch = next_revision
         where owner_id = owner and kind = record_kind and id = record_id;
       if record_kind = 'variant' then
         update catalogue_private.relational_records set revision = next_revision
@@ -271,7 +316,7 @@ begin
       values (owner, record_kind, record_id, change ->> 'parent', (change ->> 'position')::integer,
         incoming_value, next_record_revision)
       on conflict (owner_id, kind, id) do update set position = excluded.position, value = excluded.value,
-        revision = excluded.revision, archived_at = null;
+        revision = excluded.revision, archived_at = null, archive_batch = null;
     if record_kind = 'variant' and (prior.value ->> 'purchase' is distinct from incoming_value ->> 'purchase'
         or prior.value ->> 'rate' is distinct from incoming_value ->> 'rate') then
       insert into catalogue_private.relational_rate_audit
@@ -290,22 +335,25 @@ begin
 end;
 $$;
 
-create function catalogue_private.page_workspace_records(record_kind text, after_id text, page_size integer, archived boolean)
+create function catalogue_private.page_workspace_records(record_kind text, after_id text, page_size integer, archived boolean,
+  parent_filter text)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   owner uuid := catalogue_private.require_record_owner(false);
   result jsonb;
 begin
-  if record_kind is null or record_kind not in ('family', 'variant', 'customer', 'draft', 'snapshot') or
+  if record_kind is null or record_kind not in ('family', 'variant', 'customer', 'draft', 'snapshot', 'extraction') or
     (after_id is not null and after_id !~ '^[A-Za-z0-9-]{1,64}$') or
+    (parent_filter is not null and (record_kind <> 'variant' or parent_filter !~ '^[A-Za-z0-9-]{1,64}$')) or
     page_size is null or page_size not between 1 and 100 or archived is null then
     raise exception 'Invalid record page' using errcode = '22023';
   end if;
   with page as (
-    select id, parent_id as parent, revision, position, value
+    select id, parent_id as parent, revision, position, value, archive_batch as "archiveBatch"
     from catalogue_private.relational_records
     where owner_id = owner and kind = record_kind and (archived_at is not null) = archived
       and exists (select 1 from catalogue_private.relational_heads where owner_id = owner and active)
+      and (parent_filter is null or parent_id = parent_filter)
       and (after_id is null or id > after_id)
     order by id limit (page_size + 1)
   ), shown as (select * from page order by id limit page_size)
@@ -316,18 +364,43 @@ begin
 end;
 $$;
 
+-- A rate-only command can validate its edited variants without decoding the
+-- rest of the catalogue. The read receipt and write use the same root CAS.
+create function catalogue_private.rate_command_basis(variant_ids text[])
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  owner uuid := catalogue_private.require_record_owner(false);
+  current_revision uuid;
+  records jsonb;
+begin
+  if coalesce(cardinality(variant_ids), 0) not between 1 and 1000 or exists (
+    select 1 from unnest(variant_ids) id where id is null or id !~ '^[A-Za-z0-9-]{1,64}$'
+  ) then raise exception 'Invalid rate command' using errcode = '22023'; end if;
+  select revision into current_revision from catalogue_private.relational_heads where owner_id = owner and active;
+  if not found then return null; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'parent',parent_id,'revision',revision,
+    'position',position,'value',value)), '[]'::jsonb) into records
+    from catalogue_private.relational_records where owner_id = owner and kind = 'variant'
+      and archived_at is null and id = any(variant_ids);
+  return jsonb_build_object('revision', current_revision, 'items', records);
+end;
+$$;
+
 -- Keep private definer functions owned by the narrow, RLS-subject writer.
 grant create on schema catalogue_private to catalogue_workspace_writer;
 alter function catalogue_private.read_record_workspace() owner to catalogue_workspace_writer;
 alter function catalogue_private.write_record_workspace(uuid, jsonb, jsonb) owner to catalogue_workspace_writer;
-alter function catalogue_private.page_workspace_records(text, text, integer, boolean) owner to catalogue_workspace_writer;
+alter function catalogue_private.page_workspace_records(text, text, integer, boolean, text) owner to catalogue_workspace_writer;
+alter function catalogue_private.rate_command_basis(text[]) owner to catalogue_workspace_writer;
 revoke create on schema catalogue_private from catalogue_workspace_writer;
 revoke all on function catalogue_private.read_record_workspace(),
   catalogue_private.write_record_workspace(uuid, jsonb, jsonb),
-  catalogue_private.page_workspace_records(text, text, integer, boolean) from public, anon, authenticated, service_role;
+  catalogue_private.page_workspace_records(text, text, integer, boolean, text),
+  catalogue_private.rate_command_basis(text[]) from public, anon, authenticated, service_role;
 grant execute on function catalogue_private.read_record_workspace(),
   catalogue_private.write_record_workspace(uuid, jsonb, jsonb),
-  catalogue_private.page_workspace_records(text, text, integer, boolean) to authenticated;
+  catalogue_private.page_workspace_records(text, text, integer, boolean, text),
+  catalogue_private.rate_command_basis(text[]) to authenticated;
 
 create function public.read_catalogue_records_document()
 returns jsonb language sql stable security invoker set search_path = '' as $$
@@ -337,14 +410,20 @@ create function public.write_catalogue_records(expected_revision uuid, initial_d
 returns uuid language sql volatile security invoker set search_path = '' as $$
   select catalogue_private.write_record_workspace(expected_revision, initial_document, changes);
 $$;
-create function public.page_catalogue_records(record_kind text, after_id text, page_size integer, archived boolean)
+create function public.page_catalogue_records(record_kind text, after_id text, page_size integer, archived boolean,
+  parent_filter text default null)
 returns jsonb language sql stable security invoker set search_path = '' as $$
-  select catalogue_private.page_workspace_records(record_kind, after_id, page_size, archived);
+  select catalogue_private.page_workspace_records(record_kind, after_id, page_size, archived, parent_filter);
+$$;
+create function public.read_catalogue_rate_basis(variant_ids text[])
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select catalogue_private.rate_command_basis(variant_ids);
 $$;
 revoke all on function public.read_catalogue_records_document(), public.write_catalogue_records(uuid, jsonb, jsonb),
-  public.page_catalogue_records(text, text, integer, boolean) from public, anon, authenticated, service_role;
+  public.page_catalogue_records(text, text, integer, boolean, text), public.read_catalogue_rate_basis(text[])
+  from public, anon, authenticated, service_role;
 grant execute on function public.read_catalogue_records_document(), public.write_catalogue_records(uuid, jsonb, jsonb),
-  public.page_catalogue_records(text, text, integer, boolean) to authenticated;
+  public.page_catalogue_records(text, text, integer, boolean, text), public.read_catalogue_rate_basis(text[]) to authenticated;
 
 -- Frozen legacy rows remain available to the rollback operator only. A legacy
 -- client cannot read a stale document and mistake it for its working catalogue.

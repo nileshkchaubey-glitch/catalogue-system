@@ -335,13 +335,21 @@ export function FamilyForm({
               Selling unit
               <select
                 value={v.unit}
-                onChange={(e) => patchVariant(v.id, { unit: e.target.value })}
+                onChange={(e) => patchVariant(v.id, { unit: e.target.value, piecesPerUnit: undefined, ready: false })}
               >
                 {["Piece", "Pack", "Box", "Carton", "Roll", "Set"].map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
             </label>
+          </div>
+          <div className="pair">
+            <label>SKU <small>Optional</small><input maxLength={64} value={v.sku ?? ""}
+              onChange={event => patchVariant(v.id, { sku: event.target.value || undefined })} /></label>
+            {v.unit !== "Piece" && <label>Verified pieces per {v.unit.toLowerCase()} <small>Optional</small>
+              <input type="number" min={1} max={999999} step={1} value={v.piecesPerUnit ?? ""}
+                onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
+            </label>}
           </div>
           <label>
             Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
@@ -415,7 +423,7 @@ export function FamilyForm({
             disabled={f.variants.length === 1}
             title={f.variants.length === 1 ? "An item needs at least one variant" : undefined}
             onClick={async () => {
-              if (!(await confirmAction("Remove this variant and its rate history from this item when you save?"))) return;
+              if (!(await confirmAction("Remove this variant from the active product when you save?"))) return;
               const variants = f.variants.filter((item) => item.id !== v.id);
               set({ ...f, variants });
               select(variants[0].id);

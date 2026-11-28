@@ -1,11 +1,12 @@
 // The existing editor works with a workspace. Storage works with one row per
 // entity, with variant rows linked to their family. Only changed rows travel.
 const collections = [
-  ["customer", "customers"], ["draft", "quoteDrafts"], ["snapshot", "quoteSnapshots"],
+  ["customer", "customers"], ["draft", "quoteDrafts"], ["snapshot", "quoteSnapshots"], ["extraction", "extractionJobs"],
 ];
 const key = ({ kind, id }) => `${kind}:${id}`;
 const identifier = /^[A-Za-z0-9-]{1,64}$/;
 const kinds = new Set(["settings", "family", "variant", ...collections.map(([kind]) => kind)]);
+const reservedSettings = ["families", ...collections.map(([, field]) => field)];
 
 export function sameValue(a, b) {
   if (a === b) return true;
@@ -21,9 +22,10 @@ function record(kind, value, position, parent = null) {
 }
 
 export function workspaceRecords(workspace) {
-  const { families, customers, quoteDrafts, quoteSnapshots, ...settings } = workspace;
+  const { families, customers, quoteDrafts, quoteSnapshots, extractionJobs, ...settings } = workspace;
   const records = [{ kind: "settings", id: "workspace", parent: null, position: 0,
-    value: { settings, hasDrafts: quoteDrafts !== undefined, hasSnapshots: quoteSnapshots !== undefined } }];
+    value: { settings, hasDrafts: quoteDrafts !== undefined, hasSnapshots: quoteSnapshots !== undefined,
+      hasExtraction: extractionJobs !== undefined } }];
   families.forEach(({ variants, ...family }, position) => {
     records.push(record("family", family, position));
     variants.forEach((variant, order) => records.push(record("variant", variant, order, family.id)));
@@ -31,6 +33,7 @@ export function workspaceRecords(workspace) {
   customers.forEach((customer, position) => records.push(record("customer", customer, position)));
   quoteDrafts?.forEach((draft, position) => records.push(record("draft", draft, position)));
   quoteSnapshots?.forEach((snapshot, position) => records.push(record("snapshot", snapshot, position)));
+  extractionJobs?.forEach((job, position) => records.push(record("extraction", job, position)));
   return records;
 }
 
@@ -67,15 +70,17 @@ export function applyRecordChanges(workspace, changes) {
         (kind === "variant" ? typeof parent !== "string" || !identifier.test(parent) : parent !== null) ||
         (kind === "settings" ? id !== "workspace" || position !== 0 ||
           !value.settings || typeof value.settings !== "object" || Array.isArray(value.settings) ||
-          ["families", "customers", "quoteDrafts", "quoteSnapshots"].some(field => Object.hasOwn(value.settings, field)) ||
-          typeof value.hasDrafts !== "boolean" || typeof value.hasSnapshots !== "boolean" : value.id !== id))
+          reservedSettings.some(field => Object.hasOwn(value.settings, field)) ||
+          typeof value.hasDrafts !== "boolean" || typeof value.hasSnapshots !== "boolean" ||
+          typeof value.hasExtraction !== "boolean" : value.id !== id))
       throw Error("Invalid record fields.");
     if (kind === "variant" && records.has(rowKey) && records.get(rowKey).parent !== parent)
       throw Error("A variant must stay with its original product.");
     records.set(rowKey, { kind, id, parent, position, value });
   }
 
-  const { hasDrafts, hasSnapshots, settings } = records.get("settings:workspace").value;
+  const { hasDrafts, hasSnapshots, hasExtraction, settings } = records.get("settings:workspace").value;
+  const present = { customer: true, draft: hasDrafts, snapshot: hasSnapshots, extraction: hasExtraction };
   const ordered = [...records.values()].sort((a, b) => a.position - b.position);
   const groups = new Map();
   for (const row of ordered) {
@@ -89,7 +94,7 @@ export function applyRecordChanges(workspace, changes) {
   const doc = { ...settings, families: (groups.get("family") ?? []).map(family =>
     ({ ...family, variants: groups.get(`family:${family.id}`) ?? [] })), customers: [] };
   for (const [kind, field] of collections) {
-    if (kind === "customer" || groups.has(kind) || (kind === "draft" ? hasDrafts : hasSnapshots))
+    if (present[kind] || groups.has(kind))
       doc[field] = groups.get(kind) ?? [];
   }
   return doc;
