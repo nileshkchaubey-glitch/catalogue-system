@@ -2,6 +2,9 @@
 
 Status: release preparation, NOT approved for production or data cutover.
 The previously deployed Sites/R2 catalogue remains independent and unchanged.
+The [productivity release candidate](productivity-release-candidate.md) records
+the later branch, migration and acceptance evidence. The checkpoints below
+describe the earlier hosted foundation and release prerequisites.
 
 ## Owner decision — fresh-start release (28 November 2026)
 

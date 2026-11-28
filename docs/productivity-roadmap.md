@@ -1,6 +1,10 @@
 # Catalogue Studio productivity and relational evolution
 
-Status: first implementation slice, no hosted changes.
+The [verified productivity release candidate](productivity-release-candidate.md)
+continues the five checkpoints below and records isolated acceptance and the
+remaining owner release approvals.
+
+Initial slice status: local development.
 Baseline: e1e4ca8dbc12b734e84d71898ef76f5b3e718976 (Excel and gallery).
 
 ## Delivered in this slice
