@@ -125,3 +125,31 @@ before any hosted application. Do not activate this draft schema directly.
 Next: add normalized write transactions with record-revision checks and
 append-only rate history, a reviewed cutover strategy, and paginated API
 read/write contracts. This slice only validates the private staging boundary.
+
+## Fourth slice — record-level rate transaction rehearsal
+
+A separate private rate workspace overlays a verified immutable stage.
+Opening it is idempotent, never changes the existing workspace and never
+overwrites a previous working copy. Each variant has its own revision.
+A narrow purchase/rate update locks only that variant for writing, checks
+the exact source and record revisions, validates decimal strings, preserves
+unchanged/unknown values and appends old/new prices atomically. Equivalent
+decimal values do not create history or a new revision. Audit updates,
+deletes and truncates are denied by a trigger. No raw client grants exist.
+A bounded keyset page returns at most 100 variants with literal name/size/
+category/unit search and current revision, ready for a future owner API.
+The legacy workspace and reconciled stage remain unchanged. Source changes
+invalidate rehearsal operations rather than silently creating divergence.
+
+These routines are operator-only SECURITY INVOKER in an unexposed design
+schema, not a public RPC or activated production write path. Trusted operator
+scope is explicit; no end-user authorization is delegated to caller-supplied
+owner IDs. Before production, bind owner scope to the active authenticated
+session, implement the gateway write capability and atomic cutover of the
+authoritative store. Product-family create/edit, bulk transactional updates,
+live browser wiring and full Supabase gate still remain.
+
+The focused runner-local fixture extends the existing staging fixture to
+check rate revision conflicts, owner-scoped records, exact decimals, atomic
+audit/no-op, stale source rejection, pagination and immutable baseline.
+No production migrations or data writes are authorized by this test.
