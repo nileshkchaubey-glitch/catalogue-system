@@ -1,5 +1,5 @@
 import { handleAPI, valid } from "./worker.mjs";
-import { ownerProfile, supabaseClient, supabaseWorkspace, validWorkspaceWriteKey } from "./supabase.mjs";
+import { catalogueRpc, ownerProfile, supabaseClient, supabaseWorkspace, validWorkspaceWriteKey } from "./supabase.mjs";
 
 const access = "catalogue_access";
 const refresh = "catalogue_refresh";
@@ -128,10 +128,12 @@ async function handleSession(request, url, supabase) {
 
 export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   const url = new URL(request.url);
+  const relational = env.CATALOGUE_RELATIONAL_ENABLED === "true";
+  const recordPage = relational && url.pathname === "/api/records";
   if (
     url.pathname !== "/api/session" && url.pathname !== "/api/workspace" &&
     url.pathname !== "/api/buyer" && url.pathname !== "/api/photos" &&
-    !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
+    !recordPage && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
   ) return reply("Page unavailable.", 404);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     return reply("HTTPS required.", 403);
@@ -144,14 +146,30 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
     const token = cookie(request, access);
     const result = await ownerProfile(supabase, token);
     if (!result.profile) return rejected(result);
-    const workspaceSave = url.pathname === "/api/workspace" && request.method === "PUT";
+    const workspaceSave = url.pathname === "/api/workspace" &&
+      (request.method === "PUT" || (relational && request.method === "PATCH"));
     const photoUpload = url.pathname === "/api/photos" && request.method === "POST";
     const expectedProfile = request.headers.get("X-Owner-Profile");
     if ((workspaceSave || photoUpload || expectedProfile !== null) && expectedProfile !== result.profile.id)
       return reply("The signed-in owner changed. Reload the workspace.", 403);
     const workspaceWriteKey = workspaceSave ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
     if (workspaceSave && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
-    const response = await handleAPI(request, supabaseWorkspace(supabase, result, token, valid, workspaceWriteKey));
+    if (recordPage) {
+      if (request.method !== "GET") return reply("Method unavailable.", 405);
+      const kind = url.searchParams.get("kind");
+      const after = url.searchParams.get("after");
+      const limit = Number(url.searchParams.get("limit") ?? "50");
+      const archived = url.searchParams.get("archived") === "true";
+      if (!["family", "variant", "customer", "draft", "snapshot"].includes(kind) ||
+          (after !== null && !/^[A-Za-z0-9-]{1,64}$/.test(after)) ||
+          !Number.isInteger(limit) || limit < 1 || limit > 100) return reply("Invalid record page.", 400);
+      const page = await catalogueRpc(supabase, token, "page_catalogue_records", {
+        record_kind: kind, after_id: after, page_size: limit, archived,
+      });
+      if (!page.ok) throw Error("Record read failed");
+      return Response.json(await page.json(), { headers: { "Cache-Control": "no-store" } });
+    }
+    const response = await handleAPI(request, supabaseWorkspace(supabase, result, token, valid, workspaceWriteKey, relational));
     // Private images and owner data must not survive logout or an account switch in HTTP caches.
     response.headers.set("Cache-Control", "no-store");
     return response;

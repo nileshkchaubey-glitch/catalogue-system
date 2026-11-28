@@ -74,11 +74,62 @@ const workspacePath = "/rest/v1/catalogue_workspaces";
 const saveWorkspacePath = "/rest/v1/rpc/save_catalogue_workspace";
 const photoDigest = /^catalog-studio\/photos\/([a-f0-9]{64})$/;
 
-// Translate storage operations used by the schema 3 editor. The adapter has no R2 binding.
-export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspaceWriteKey) {
-  const ownerFilter = `owner_id=eq.${ownerId}`;
+export const sha256Hex = async (bytes) => Array.from(
+  new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+  byte => byte.toString(16).padStart(2, "0"),
+).join("");
 
-  async function workspace() {
+export async function readBody(body, limit) {
+  if (!body) return new Uint8Array();
+  const reader = body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+export const jpegBytes = (bytes) => bytes?.length >= 4 && bytes[0] === 255 && bytes[1] === 216 &&
+  bytes.at(-2) === 255 && bytes.at(-1) === 217;
+
+export async function catalogueRpc(supabase, token, name, body, writeKey) {
+  const headers = { "Content-Type": "application/json" };
+  if (writeKey) headers["X-Catalogue-Workspace-Write-Key"] = writeKey;
+  return supabase(`/rest/v1/rpc/${name}`, { method: "POST", token, headers, body: JSON.stringify(body) });
+}
+
+export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspaceWriteKey, relational = false) {
+  const ownerFilter = `owner_id=eq.${ownerId}`;
+  let current;
+
+  async function fetchWorkspace() {
+    if (relational) {
+      const response = await catalogueRpc(supabase, token, "read_catalogue_records_document", {});
+      if (!response.ok) throw Error("Workspace read failed");
+      const { document, revision, active } = await response.json();
+      if (active === false && document === null && revision === null) return null;
+      if (typeof active !== "boolean" || !uuid(revision) || !valid(document))
+        throw Error("Unexpected workspace record");
+      return { etag: revision, active, json: async () => document };
+    }
     const response = await supabase(`${workspacePath}?select=owner_id,revision,document&${ownerFilter}&limit=2`, { token });
     if (!response.ok) throw Error("Workspace read failed");
     const rows = await response.json();
@@ -89,6 +140,8 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
       throw Error("Unexpected workspace record");
     return { etag: revision, json: async () => document };
   }
+
+  const workspace = () => current ??= fetchWorkspace();
 
   async function getPhoto(digest) {
     const response = await supabase(`/storage/v1/object/authenticated/catalogue-media/${ownerId}/${digest}.jpg`, { token });
@@ -105,7 +158,33 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
     return { body: response.body };
   }
 
+  async function verifyPhoto(digest) {
+    const photo = await getPhoto(digest);
+    if (!photo) return false;
+    const bytes = await readBody(photo.body, 5 * 1024 * 1024);
+    return jpegBytes(bytes) && await sha256Hex(bytes) === digest;
+  }
+
   return {
+    relational,
+    verifyPhoto,
+    async saveRecords(expected, initial, changes) {
+      if (!relational || !validWorkspaceWriteKey(workspaceWriteKey) || (expected !== null && !uuid(expected)))
+        throw Error("Invalid record write configuration");
+      const response = await catalogueRpc(supabase, token, "write_catalogue_records", {
+        expected_revision: expected, initial_document: initial, changes,
+      }, workspaceWriteKey);
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        if (payload?.code === "40001") return null;
+        if (payload?.code === "23514") return { invalid: true };
+        throw Error("Record write failed");
+      }
+      const revision = await response.json();
+      if (revision === null) return null;
+      if (!uuid(revision) || revision === expected) throw Error("Record write not confirmed");
+      return { etag: revision };
+    },
     head: workspace,
     async get(key) {
       const photo = photoDigest.exec(key);
@@ -114,6 +193,8 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
     async put(key, data, options) {
       const photo = photoDigest.exec(key);
       if (photo) {
+        if (relational && (!jpegBytes(data) || await sha256Hex(data) !== photo[1]))
+          throw Error("Invalid JPEG bytes");
         const response = await supabase(`/storage/v1/object/catalogue-media/${ownerId}/${photo[1]}.jpg`, {
           method: "POST",
           token,
@@ -122,6 +203,10 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
         });
         if (response.ok) return;
         if (response.status === 409 || response.status === 400) {
+          if (relational) {
+            if (await verifyPhoto(photo[1])) return;
+            throw Error("Stored JPEG bytes could not be verified");
+          }
           const existing = await getPhoto(photo[1]);
           if (existing) {
             await existing.body?.cancel();

@@ -1,5 +1,7 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
+import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
+import { jpegBytes, readBody, sha256Hex } from "./supabase.mjs";
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
 const eligibleName = (s) =>
@@ -195,13 +197,33 @@ async function persistPhotos(doc, bucket) {
       v.overridePhoto = await store(v.overridePhoto);
   }
 }
+
+function photoReferences(doc) {
+  return new Set(doc.families.flatMap(family => [family.photo, ...family.gallery,
+    ...family.variants.map(variant => variant.overridePhoto)]).filter(Boolean));
+}
+
+async function verifyPhotoReferences(previous, next, bucket, active) {
+  const known = active ? photoReferences(previous) : new Set();
+  const toVerify = [...new Set([...photoReferences(previous), ...photoReferences(next)])]
+    .filter(ref => !known.has(ref));
+  for (let index = 0; index < toVerify.length; index += 4) {
+    const verified = await Promise.all(toVerify.slice(index, index + 4).map(ref =>
+      urlPattern.test(ref) && bucket.verifyPhoto(ref.slice(-64))));
+    if (verified.includes(false)) return false;
+  }
+  return true;
+}
+
 export async function handleAPI(request, bucket) {
   const url = new URL(request.url);
   if(url.pathname==="/api/photos"&&request.method==="POST"){
    if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")!=="image/jpeg")return error("Invalid photo request.",403);
    if(Number(request.headers.get("Content-Length"))>2*1024*1024)return error("Photo too large.",413);
-   const bytes=new Uint8Array(await request.arrayBuffer());if(bytes.length>2*1024*1024||bytes[0]!==255||bytes[1]!==216)return error("Choose a JPEG photo.",422);
-   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+   const bytes=await readBody(request.body, 2*1024*1024);
+   if(!bytes)return error("Photo too large.",413);
+   if(bytes[0]!==255||bytes[1]!==216||(bucket.relational&&!jpegBytes(bytes)))return error("Choose a JPEG photo.",422);
+   const digest=await sha256Hex(bytes);
    await bucket.put("catalog-studio/photos/"+digest,bytes,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"image/jpeg"}});
    return Response.json({photo:"/api/photos/"+digest});
   }
@@ -245,11 +267,13 @@ export async function handleAPI(request, bucket) {
         headers: {
           "Cache-Control": "no-store",
           "X-Revision": object?.etag || "new",
+          ...(bucket.relational && { "X-Workspace-Transport": "records" }),
         },
       },
     );
   }
-  if (request.method !== "PUT" || url.pathname !== "/api/workspace")
+  const patch = bucket.relational && request.method === "PATCH";
+  if ((!patch && request.method !== "PUT") || url.pathname !== "/api/workspace")
     return error("Method unavailable.", 405);
   if (
     request.headers.get("Origin") !== url.origin ||
@@ -258,34 +282,58 @@ export async function handleAPI(request, bucket) {
     return error("Request unavailable.", 403);
   const revision = request.headers.get("X-Revision");
   if (!revision) return error("Refresh before saving.", 428);
-  const body = await request.text();
-  if (new TextEncoder().encode(body).length > 12 * 1024 * 1024)
+  const body = await readBody(request.body, 12 * 1024 * 1024);
+  if (!body)
     return error("Save fewer new photos at once.", 413);
-  let doc;
+  let payload;
   try {
-    doc = JSON.parse(body);
+    payload = JSON.parse(new TextDecoder().decode(body));
   } catch {
     return error("Invalid record.", 400);
   }
-  if (doc?.schema !== 3)
+  if (!patch && payload?.schema !== 3)
     return error(
       "Refresh the app to open the updated catalog before saving.",
       409,
     );
-  if (!valid(doc))
-    return error(
-      "Check product details, distinct size names, photos and collection selections.",
-      422,
-    );
+  if (!patch && !valid(payload))
+    return error("Check product details, distinct size names, photos and collection selections.", 422);
   const current = await bucket.get(KEY);
   if ((current?.etag || "new") !== revision)
     return error("The workspace changed. Refresh before saving.", 409);
   const previous = current ? upgrade(await current.json()) : upgrade({ products: [], customers: [] });
+  let doc = payload;
+  if (patch) {
+    try {
+      doc = applyRecordChanges(previous, payload?.changes);
+    } catch (issue) {
+      return error(issue.message, 422);
+    }
+  }
+  if (patch && !valid(doc))
+    return error(
+      "Check product details, distinct size names, photos and collection selections.",
+      422,
+    );
   if (!validQuoteTransition(previous, doc))
     return error("Refresh and review the saved quotation draft before confirming.", 422);
   // Confirmation preserves the stored catalogue, including its existing media references.
   if ((doc.quoteSnapshots?.length ?? 0) === (previous.quoteSnapshots?.length ?? 0))
     await persistPhotos(doc, bucket);
+  if (bucket.relational) {
+    if (!await verifyPhotoReferences(previous, doc, bucket, current?.active))
+      return error("A photo is missing, damaged, or unavailable to this owner.", 422);
+    const changes = recordChanges(previous, doc);
+    const expected = new Map((patch ? payload.changes : []).filter(change => Object.hasOwn(change, "expected"))
+      .map(row => [`${row.kind}:${row.id}`, row.expected]));
+    const result = await bucket.saveRecords(current?.etag ?? null, current ? null : previous,
+      changes.map(row => expected.has(`${row.kind}:${row.id}`)
+        ? { ...row, expected: expected.get(`${row.kind}:${row.id}`) } : row));
+    if (result?.invalid) return error("The record could not be reconciled. Review its history and try again.", 422);
+    if (!result) return error("Another device saved changes. Reopen the form with the latest data.", 409);
+    return Response.json(patch ? { revision: result.etag, changes } : { revision: result.etag, workspace: doc },
+      { headers: { "Cache-Control": "no-store" } });
+  }
   const result = await bucket.put(KEY, JSON.stringify(doc), {
     onlyIf:
       revision === "new"

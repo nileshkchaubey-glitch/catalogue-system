@@ -45,6 +45,7 @@ import { BulkPricingForm } from "./bulk-pricing";
 import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
 import { RateGridForm } from "./features/pricing/RateGridForm";
+import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family }
@@ -110,6 +111,7 @@ function App({ profile, signOut, checkSession }: {
   const productForm = useRef<HTMLFormElement>(null);
   const products = data.families.flatMap(variantsOf);
   const version = useRef("");
+  const recordTransport = useRef(false);
   const formRevision = useRef("");
   const writes = useRef(false);
   const generation = useRef(0);
@@ -129,6 +131,7 @@ function App({ profile, signOut, checkSession }: {
       const next = await r.json();
       if (ticket !== generation.current || writes.current) return;
       version.current = r.headers.get("X-Revision") || "";
+      recordTransport.current = r.headers.get("X-Workspace-Transport") === "records";
       R(version.current);
       S(next);
       E("");
@@ -175,19 +178,20 @@ function App({ profile, signOut, checkSession }: {
     writes.current = true;
     generation.current++;
     try {
+      const records = recordTransport.current;
       const r = await fetch("/api/workspace", {
-        method: "PUT",
+        method: records ? "PATCH" : "PUT",
         headers: {
           "Content-Type": "application/json",
           "X-Owner-Profile": profile.id,
           "X-Revision": formRevision.current,
         },
-        body: JSON.stringify(next),
+        body: JSON.stringify(records ? { changes: recordChanges(data, next) } : next),
       });
       const result = await r.json();
       if (r.status === 401 || r.status === 403) await checkSession();
       if (!r.ok) throw Error(result.error || "Could not save changes.");
-      S(result.workspace);
+      S(records ? applyRecordChanges(data, result.changes) : result.workspace);
       version.current = result.revision;
       formRevision.current = result.revision;
       R(result.revision);
