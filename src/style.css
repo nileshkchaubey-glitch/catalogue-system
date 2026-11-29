@@ -1325,3 +1325,16 @@ p[role="alert"] {
 }
 .readiness[data-ready="true"] { background: #e5f4e9; color: #205e36; }
 .mark-ready { min-height: 44px; }
+
+.team-help {
+  display: grid;
+  gap: 14px;
+  padding: 18px 26px 24px 46px;
+  margin: 0;
+}
+.team-help p { margin-top: 3px; }
+dialog > header > .iconbtn { width: 44px; height: 44px; }
+@media (max-width: 620px) {
+  .top-actions { gap: 6px; }
+  .top-actions > .secondary { padding-inline: 8px; }
+}

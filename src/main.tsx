@@ -22,6 +22,7 @@ import {
   RefreshCw,
   ShoppingBasket,
   Check,
+  CircleHelp,
 } from "lucide-react";
 import {
   departmentOf,
@@ -62,6 +63,7 @@ type Modal =
   | { kind: "excel" }
   | { kind: "fast-entry" }
   | { kind: "shares" }
+  | { kind: "help" }
   | { kind: "tools" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
@@ -274,7 +276,7 @@ function App({ profile, signOut, checkSession }: {
       run: () => open({ kind: "fast-entry" }) },
     { title: labels.guide.rate, action: labels.guide.setRate, done: products.some(product => product.id && !!product.rate && validPrice(product.rate)),
       disabled: !products.length, run: () => open({ kind: "rate-grid", variantIds: products.map(product => product.id) }) },
-    { title: labels.addCustomer, action: labels.addCustomer, done: data.customers.some(customer =>
+    { title: labels.guide.customer, action: labels.addCustomer, done: data.customers.some(customer =>
       customer.id && customer.name.trim() && /^\d{8,15}$/.test(customer.phone)),
       run: () => open({ kind: "customer" }) },
     { title: labels.guide.link, action: labels.shares.prepare, done: shareActivity.state === "loaded" && shareActivity.shares.some(hasActiveShare),
@@ -341,6 +343,9 @@ function App({ profile, signOut, checkSession }: {
             }}>
               {labels.shareLinks}
             </button>}
+            <button type="button" className="secondary" onClick={() => open({ kind: "help" })}>
+              <CircleHelp size={17} aria-hidden="true" /> {labels.help.title}
+            </button>
             <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
           </div>
         </header>
@@ -765,6 +770,7 @@ function App({ profile, signOut, checkSession }: {
                         : modal.kind === "excel"
                           ? labels.catalogueExcel
                           : modal.kind === "fast-entry" ? "Fast Product Entry"
+                          : modal.kind === "help" ? labels.help.title
                           : modal.kind === "shares" ? labels.shareLinksTitle
                           : modal.kind === "tools" ? labels.tools
                           : modal.kind === "customer-import" ? labels.importCustomers
@@ -930,6 +936,18 @@ function App({ profile, signOut, checkSession }: {
           )}
           {modal.kind === "excel" && (
             <CatalogueExcelDialog workspace={data} save={save} close={() => D(null)} />
+          )}
+          {modal.kind === "help" && (
+            <ol className="team-help">
+              {[
+                [labels.guide.product, labels.help.product],
+                [labels.guide.rate, labels.help.rate],
+                [labels.guide.customer, labels.help.customer],
+                [labels.guide.link, labels.help.link],
+              ].map(([title, detail]) => (
+                <li key={title}><strong>{title}</strong><p>{detail}</p></li>
+              ))}
+            </ol>
           )}
           {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} />}
           {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}

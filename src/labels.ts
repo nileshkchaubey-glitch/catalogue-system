@@ -24,8 +24,16 @@ export const labels = {
     product: "Add your first product",
     addFirstProduct: "Add first product",
     rate: "Set a selling rate",
+    customer: "Add a customer",
     setRate: "Set rate",
     link: "Prepare a customer link",
+  },
+  help: {
+    title: "Help",
+    product: "Choose New product and save the product and its sizes as a draft.",
+    rate: "Open Rates and choose Update rates to enter the selling rate.",
+    customer: "Open Customers and choose Add customer to save a contact.",
+    link: "Review the sizes and photos in the product editor and mark them Ready. Open Send, choose what to share and an expiry, then prepare and copy the link into your message.",
   },
   empty: {
     products: "No products yet. Add your first product to start your catalogue.",
