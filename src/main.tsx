@@ -50,6 +50,8 @@ import { applyRecordChanges, recordChanges } from "../shared/workspace-records.m
 import { BuyerShares, SharedCatalogue, useBuyerShareActivity } from "./buyer-shares";
 import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import { validPrice } from "./pricing";
+import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
+import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family; readyVariantId?: string }
@@ -112,6 +114,8 @@ function App({ profile, signOut, checkSession }: {
     [query, Q] = useState(""),
     [listMode, M] = useState(false),
     [modal, D] = useState<Modal | null>(null);
+  const [browseMode, setBrowseMode] = useState<"products" | "collections" | "departments">("products");
+  const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
   const [data, S] = useState<Workspace>(empty),
     [revision, R] = useState(""),
     [issue, E] = useState(""),
@@ -245,11 +249,22 @@ function App({ profile, signOut, checkSession }: {
     T(t);
     Q("");
     F("");
+    setBrowseMode("products");
+    setBrowseFilters({});
     window.scrollTo(0, 0);
   };
   const viewFilter = (v: string, kind: typeof scope = "collection") => {
     setScope(kind);
     T(labels.products);
+    if (kind === "collection") {
+      setBrowseMode("products");
+      setBrowseFilters({collection:v});
+      F("");
+      Q("");
+      window.scrollTo(0, 0);
+      return;
+    }
+    setBrowseMode("departments");
     focusFolderHeading.current = filter !== v || scope !== kind || tab !== labels.products;
     F(v);
     Q("");
@@ -267,6 +282,14 @@ function App({ profile, signOut, checkSession }: {
   const searchTerm = search.toLowerCase();
   const matches = (s: string) => s.toLowerCase().includes(searchTerm);
   const isLibrary = tab === labels.products && !filter;
+  const visualProducts = tab === labels.products && browseMode !== "departments";
+  const browseCategory = browseFilters.category && productDepartment(browseFilters.category) ? browseFilters.category :
+    browseFilters.department ? departments[browseFilters.department]?.[0] : undefined;
+  const entryCategory = visualProducts && browseCategory ? browseCategory :
+    scope === "category" && productDepartment(filter) ? filter :
+      (scope === "department" && departments[filter]?.[0]) || departments[orderedDepartments[0]]?.[0] || "";
+  const entryCollection = visualProducts && browseFilters.collection && data.collections.includes(browseFilters.collection) ? browseFilters.collection :
+    scope === "collection" && data.collections.includes(filter) ? filter : undefined;
   const isDepartment = tab === labels.products && scope === "department" && !!filter;
   const filtered = products.filter(
     (p) =>
@@ -417,14 +440,14 @@ function App({ profile, signOut, checkSession }: {
               )}
               <h1 ref={workspaceHeading} tabIndex={-1}>
                 {tab === labels.products
-                  ? filter || "Product library"
+                  ? filter || (visualProducts ? "Products" : "Product library")
                   : tab === labels.rates
                     ? "Product rates"
                     : "Customers"}
               </h1>
               <p>
                 {isLibrary
-                  ? "Browse your departments or search for a product."
+                  ? visualProducts ? "Find, view and update your catalogue." : "Browse your departments or search for a product."
                   : tab === labels.rates
                     ? "Review and update purchase costs and selling rates by size."
                     : tab === labels.customers
@@ -494,7 +517,19 @@ function App({ profile, signOut, checkSession }: {
               </ol>
             </section>
           )}
-          <div className={isLibrary ? "columns" : "onecol"}>
+          {tab === labels.products && <nav className="catalogue-switch" aria-label="Catalogue sections">
+            {(["products","collections","departments"] as const).map(mode => <button key={mode} type="button" aria-pressed={browseMode === mode} onClick={() => {
+              setBrowseMode(mode); setBrowseFilters({}); F(""); Q("");
+            }}>{mode === "products" ? "Products" : mode === "collections" ? "Collections" : "Departments"}</button>)}
+          </nav>}
+          {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} mode={browseMode === "collections" ? "collections" : "products"}
+            filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
+            edit={(family,readyVariantId) => open({kind:"product",family,readyVariantId})}
+            rates={family => open({kind:"rate-grid",variantIds:family.variants.map(v=>v.id)})}
+            newProduct={() => open({kind:"fast-entry"})} createCollection={() => open({kind:"collection"})}
+            manageCollection={name => open({kind:"collection",current:name})}
+            openCollection={name => {setBrowseMode("products"); setBrowseFilters({collection:name}); Q("");}} />}
+          {!visualProducts && <div className={isLibrary ? "columns" : "onecol"}>
             <section className="panel directory">
               <header className="panelhead">
                 <div>
@@ -748,7 +783,7 @@ function App({ profile, signOut, checkSession }: {
                 </section>
               </aside>
             )}
-          </div>
+          </div>}
         </main>}
       </div>
       {status && (
@@ -799,18 +834,9 @@ function App({ profile, signOut, checkSession }: {
               readyVariantId={modal.readyVariantId}
               tree={departments}
               order={orderedDepartments}
-              category={
-                scope === "category" && productDepartment(filter)
-                  ? filter
-                  : (scope === "department" && departments[filter]?.[0]) ||
-                    departments[orderedDepartments[0]]?.[0] || ""
-              }
+              category={entryCategory}
               groups={data.collections}
-              selectedCollection={
-                scope === "collection" && data.collections.includes(filter)
-                  ? filter
-                  : undefined
-              }
+              selectedCollection={entryCollection}
               cancel={() => void closeDialog()}
               onSave={async (family, nextDepartments, collections, departmentOrder) => {
                 const usedSkus = new Set(data.families.filter(item => item.id !== family.id)
@@ -942,9 +968,8 @@ function App({ profile, signOut, checkSession }: {
             save={saveRates} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
           {modal.kind === "fast-entry" && (
             <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
-              initialCategory={scope === "category" && productDepartment(filter) ? filter :
-                (scope === "department" && departments[filter]?.[0]) || departments[orderedDepartments[0]]?.[0] || ""}
-              initialCollection={scope === "collection" && data.collections.includes(filter) ? filter : undefined}
+              initialCategory={entryCategory}
+              initialCollection={entryCollection}
               onSave={save} close={() => D(null)} />
           )}
           {modal.kind === "excel" && (

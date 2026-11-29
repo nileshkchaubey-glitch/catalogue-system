@@ -297,6 +297,11 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   const workspace = app.rows.get(owners.desktop.id).document;
   const category = workspace.families[0].category;
   const department = Object.keys(workspace.departments).find(name => workspace.departments[name].includes(category));
+  assert.ok(await page.visible(element(".catalogue-products .catalogue-card")), "all products visible without entering a folder");
+  await page.click(button("Collections", ".catalogue-switch"));
+  assert.ok(await page.visible(element(".catalogue-collections")), "visual collection browser");
+  await page.click(button("Products", ".catalogue-switch"));
+  await page.click(button("Departments", ".catalogue-switch"));
   const folder = name => '[...document.querySelectorAll(".folder")].find(e => e.querySelector("b").textContent === ' + JSON.stringify(name) + ')';
   await page.click(element("[aria-label='Grid view']"));
   await page.click(folder(department));

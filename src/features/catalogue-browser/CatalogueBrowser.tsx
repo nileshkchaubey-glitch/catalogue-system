@@ -1,0 +1,95 @@
+import { useState } from "react";
+import type { Ref } from "react";
+import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
+import type { Family, Workspace } from "../../model";
+import { departmentNames, money } from "../../model";
+import { CategoryIcon, MoreMenu } from "../../ui";
+import { labels } from "../../labels";
+import { catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "./view.mjs";
+import type { CatalogueFilters, CatalogueReadiness } from "./view.mjs";
+
+type Props = {
+  workspace: Workspace; loaded: boolean; mode: "products" | "collections";
+  filters: CatalogueFilters; changeFilters: (filters: CatalogueFilters) => void;
+  query: string; setQuery: (value: string) => void; searchRef: Ref<HTMLInputElement>;
+  edit: (family: Family, readyVariantId?: string) => void;
+  rates: (family: Family) => void; newProduct: () => void;
+  createCollection: () => void; manageCollection: (name: string) => void;
+  openCollection: (name: string) => void;
+};
+const states = {draft: labels.readiness.draft, partial: labels.readiness.mixed, ready: labels.readiness.ready};
+function Rates({family}: {family: Family}) {
+  const summary = rateSummary(family);
+  return <div className="catalogue-rates">
+    {summary.ranges.length ? summary.ranges.map(range => <div key={range.unit}>
+      <strong>{money(range.low)}{Number(range.low) !== Number(range.high) ? " – " + money(range.high) : ""}</strong>
+      <small> / {range.unit}</small>
+    </div>) : <small>Rate pending</small>}
+    {summary.missing > 0 && summary.ranges.length > 0 && <small>{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
+  </div>;
+}
+export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilters, query, setQuery, searchRef, edit, rates, newProduct, createCollection, manageCollection, openCollection}: Props) {
+  const [view, setView] = useState<"auto" | "grid" | "list">("auto");
+  const families = catalogueView(workspace, {...filters, query});
+  const tiles = collectionTiles(workspace).filter(tile => tile.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const departments = departmentNames(workspace.departments, workspace.departmentOrder);
+  const categories = filters.department ? workspace.departments[filters.department] ?? [] : departments.flatMap(name => workspace.departments[name] ?? []);
+  const filtered = !!(query.trim() || filters.department || filters.category || filters.collection || filters.readiness);
+  const clear = () => {changeFilters({}); setQuery("");};
+  return <section className="catalogue-browser" aria-label={mode === "products" ? "Product catalogue" : "Collections"}>
+    <div className="catalogue-toolbar">
+      <div className="searchpad">
+        <div className="search"><Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Search products, sizes, SKU..." : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
+      </div>
+      {mode === "products" ? <>
+        <div className="catalogue-filters">
+          <label>Department<select aria-label="Filter by department" value={filters.department ?? ""} onChange={event => changeFilters({...filters, department:event.target.value, category:""})}><option value="">All departments</option>{departments.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label>Category<select aria-label="Filter by category" value={filters.category ?? ""} onChange={event => changeFilters({...filters,category:event.target.value})}><option value="">All categories</option>{categories.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label>Collection<select aria-label="Filter by collection" value={filters.collection ?? ""} onChange={event => changeFilters({...filters,collection:event.target.value})}><option value="">All collections</option>{workspace.collections.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label>Status<select aria-label="Filter by status" value={filters.readiness ?? ""} onChange={event => changeFilters({...filters,readiness:event.target.value as CatalogueReadiness | ""})}><option value="">All statuses</option><option value="ready">Ready</option><option value="partial">Partly ready</option><option value="draft">Draft</option></select></label>
+          <label>Sort by<select aria-label="Sort products" value={filters.sort ?? "name-asc"} onChange={event => changeFilters({...filters, sort:event.target.value as CatalogueFilters["sort"]})}><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="category">Category</option></select></label>
+        </div>
+        <div className="catalogue-toolbar-end">
+          <small aria-live="polite">{families.length} of {workspace.families.length} products</small>
+          <button className="link" type="button" disabled={!filtered} onClick={clear}>Clear filters</button>
+          <div className="catalogue-view-toggle" aria-label="Product view">
+            <button className="secondary" type="button" aria-label="Row view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} aria-hidden="true" /></button>
+            <button className="secondary" type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /></button>
+          </div>
+        </div>
+      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections</small><button type="button" className="secondary" disabled={!loaded} onClick={createCollection}>Create collection</button></div>}
+    </div>
+    {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
+      {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
+      {families.length ? <div className="rows catalogue-products" data-view={view}>
+        {families.map(family => {
+          const state = productReadiness(family), photo = productPhoto(family);
+          const draft = family.variants.find(variant => !variant.ready);
+          return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id}>
+            <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family)}>
+              {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
+            </button>
+            <div className="catalogue-card-body">
+              <span className="readiness" data-state={state} data-ready={state === "ready"}>{states[state]}</span>
+              <h3>{family.name}</h3>
+              <small>{family.category} · {family.variants.length} {family.variants.length === 1 ? "size" : "sizes"}</small>
+              <Rates family={family} />
+              <div className="catalogue-card-actions">
+                <button className="iconbtn" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family)}><Pencil size={17} aria-hidden="true" /></button>
+                {draft && <button type="button" className="secondary mark-ready" onClick={() => edit(family, draft.id)}>{labels.readiness.mark}</button>}
+                <MoreMenu actions={[{label:"Edit details",run:() => edit(family)},{label:"Update product rates",run:() => rates(family)}]} />
+              </div>
+            </div>
+          </article>;
+        })}
+      </div> : <div className="empty panel"><Package size={36} aria-hidden="true" /><p>{workspace.families.length ? "No products match these filters." : labels.empty.products}</p>
+        <button type="button" className="secondary" onClick={workspace.families.length ? clear : newProduct}>{workspace.families.length ? "Clear filters" : labels.empty.addProduct}</button></div>}
+    </> : tiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
+      <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name}>
+        <div className="collection-mosaic" aria-hidden="true">{Array.from({length:4}, (_, index) => tile.photos[index] ? <img key={index} src={tile.photos[index]} alt="" loading="lazy" /> : <span key={index}><ImageIcon size={20}/></span>)}</div>
+        <b>{tile.name}</b><small>{tile.count} {tile.count === 1 ? "product" : "products"}</small>
+      </button>
+      <button type="button" className="link" onClick={() => manageCollection(tile.name)}>Manage collection</button>
+    </article>)}</div> : <div className="empty panel"><Package size={32} aria-hidden="true" /><p>{query.trim() ? "No collections match this search." : "No collections yet."}</p><button type="button" className="secondary" onClick={query.trim() ? () => setQuery("") : createCollection}>{query.trim() ? "Clear search" : "Create collection"}</button></div>}
+  </section>;
+}
