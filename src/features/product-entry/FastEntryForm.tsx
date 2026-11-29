@@ -1,4 +1,5 @@
 import { labels } from "../../labels";
+import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
@@ -29,7 +30,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   function applyPreset() {
     if (!preset) return;
     setUnit(preset.unit);
-    if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate)
+    if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate && !draft.rows[0].mrp)
       rowPatch(draft.rows[0].id, { unit: preset.unit });
   }
   async function keepForLater() {
@@ -73,7 +74,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   async function applyPaste() {
     try {
       const rows = parseVariantPaste(paste, unit);
-      if (draft.rows.some(r => r.variant || r.purchase || r.rate) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
+      if (draft.rows.some(r => r.variant || r.purchase || r.rate || r.mrp) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
       patch({ rows }); setPaste("");
     } catch (error) { setIssue(error instanceof Error ? error.message : "Invalid paste."); }
   }
@@ -121,7 +122,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         <label>Default selling unit<select value={unit} onChange={e => {
           const selected = e.target.value as SellingUnit;
           setUnit(selected);
-          if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate)
+          if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate && !draft.rows[0].mrp)
             rowPatch(draft.rows[0].id, {unit:selected});
         }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
         <div className="fast-entry-grid" role="group" aria-label="Variant rows">
@@ -130,13 +131,15 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             <label>Unit<select value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
             <label>Purchase cost<input inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
             <label>Selling rate<input inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label>MRP <small>Optional</small><input inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
+            {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
             <button type="button" className="link" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}>Remove</button>
           </div>)}
         </div>
         <button type="button" className="secondary" disabled={draft.rows.length>=200} onClick={() => patch({ rows:[...draft.rows,newRow(unit)] })}>Add size</button>
         <label className="check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
-          <label>Size, Unit, Purchase, Selling (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
+          <label>Size, Unit, Purchase, Selling, optional MRP (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
         </details>
       </section>

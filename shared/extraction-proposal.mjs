@@ -46,7 +46,7 @@ export function validPrivateProductivity(doc) {
       !draft.collections.every(value => text(value, 100)) || !ref(draft.photo) || !Array.isArray(draft.gallery) ||
       draft.gallery.length > 30 || !draft.gallery.every(ref) || !Array.isArray(draft.rows) ||
       draft.rows.length < 1 || draft.rows.length > 200 || !draft.rows.every(row =>
-        keys(row, ["id", "variant", "unit", "purchase", "rate"]) && typeof row.id === "string" && id.test(row.id) &&
+        (keys(row, ["id", "variant", "unit", "purchase", "rate"]) || keys(row, ["id", "variant", "unit", "purchase", "rate", "mrp"]) && text(row.mrp, 20)) && typeof row.id === "string" && id.test(row.id) &&
         text(row.variant, 100) && units.includes(row.unit) && text(row.purchase, 20) && text(row.rate, 20))) return false;
   }
   if (extractionJobs === undefined) return true;

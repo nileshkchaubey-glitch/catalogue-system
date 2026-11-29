@@ -1508,3 +1508,8 @@ dialog .share-workflow { padding: 0; border: 0; }
 .taxonomy-operation footer { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
 .taxonomy-manager :is(button,input,select) { min-height:44px; }
 @media(max-width:620px) { .catalogue-switch { flex-wrap:wrap; } .catalogue-switch .taxonomy-launch { flex:1 0 100%; margin:0; text-align:left; } .taxonomy-entry { grid-template-columns:minmax(0,1fr) auto auto; } .taxonomy-entry button { font-size:12px; padding-inline:6px; } }
+
+/* MRP remains secondary to selling rate. */
+.mrp-warning { color:#92400e; background:#fef3c7; border-radius:6px; padding:7px 9px; overflow-wrap:anywhere; }
+.fast-entry-row .mrp-warning { grid-column:1/-1; }
+@media(min-width:801px) { .workspace-editor .fast-entry-row { grid-template-columns:repeat(5,minmax(0,1fr)) auto; } }

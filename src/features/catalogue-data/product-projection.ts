@@ -43,7 +43,7 @@ export function projectProducts(workspace:Workspace,ownerId:string):ProductProje
     f.gallery.forEach((photo,position)=>out.gallery.push({ownerId,position,familyId:f.id,photo}));
     f.collections.forEach((collection,position)=>out.memberships.push({ownerId,position,familyId:f.id,collection}));
     f.variants.forEach((v,position)=>{
-      out.variants.push({ownerId,position,familyId:f.id,id:v.id,variant:v.variant,unit:v.unit,purchase:v.purchase,rate:v.rate,ready:v.ready,overridePhoto:v.overridePhoto});
+      out.variants.push({ownerId,position,familyId:f.id,id:v.id,variant:v.variant,unit:v.unit,purchase:v.purchase,rate:v.rate,ready:v.ready,overridePhoto:v.overridePhoto,...(v.mrp!==undefined?{mrp:v.mrp,mrpHistory:v.mrpHistory}:{})});
       v.history.forEach(({at,rate},position)=>out.priceEvents.push({ownerId,position,variantId:v.id,at,rate}));
     });
   });
@@ -69,6 +69,7 @@ export function restoreProducts(rows:ProductProjection,ownerId:string):Family[] 
     collections:byPosition(memberships.get(f.id)??[]).map(r=>r.collection),
     variants:byPosition(children.get(f.id)??[]).map(v=>({
       id:v.id,variant:v.variant,unit:v.unit,purchase:v.purchase,rate:v.rate,ready:v.ready,overridePhoto:v.overridePhoto,
+      ...(v.mrp!==undefined?{mrp:v.mrp,mrpHistory:v.mrpHistory}:{}),
       history:byPosition(history.get(v.id)??[]).map(r=>({at:r.at,rate:r.rate})),
     })),
   }));

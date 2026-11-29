@@ -1,5 +1,6 @@
 import { english } from "./model.ts";
 import type { Family } from "./model.ts";
+import { mrpFields } from "../shared/mrp.mjs";
 import { normalizeRate, validPrice } from "./pricing.ts";
 
 type PreparedFamily = { family: Family } | { error: string; variantId?: string };
@@ -15,6 +16,8 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
       ? "Enter a positive purchase price with up to two decimal places."
       : item.rate && !validPrice(item.rate)
         ? "Enter a positive rate with up to two decimal places."
+        : item.mrp?.trim() && !validPrice(item.mrp.trim())
+          ? "Enter a positive MRP with up to two decimal places."
         : !english(item.variant)
           ? "Enter the size in English."
           : !size && family.variants.length > 1
@@ -41,8 +44,10 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
         const prior = original?.variants.find(({ id }) => id === item.id);
         const previous = prior?.rate ?? "";
         const rate = normalizeRate(item.rate, previous);
+        const { mrp, mrpHistory: _history, ...details } = item;
         return {
-          ...item,
+          ...details,
+          ...mrpFields(mrp, prior, at),
           variant: item.variant.trim(),
           purchase: normalizeRate(item.purchase, prior?.purchase ?? ""),
           rate,

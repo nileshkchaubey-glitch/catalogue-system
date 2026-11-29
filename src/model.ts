@@ -22,6 +22,8 @@ export type Variant = {
   ready: boolean;
   rate: string;
   history: { at: string; rate: string }[];
+  mrp?: string;
+  mrpHistory?: { at: string; mrp: string }[];
   sku?: string;
   piecesPerUnit?: number;
 };

@@ -1,4 +1,5 @@
 import { labels } from "./labels";
+import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
 import { confirmAction } from "./confirm";
 import { prepareFamily } from "./editor";
@@ -377,6 +378,9 @@ export function FamilyForm({
               />
             </label>
           </div>
+          <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label>
+          {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
+          {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
             <summary>Calculate selling price</summary>
             <label>

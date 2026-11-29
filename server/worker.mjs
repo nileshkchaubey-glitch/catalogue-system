@@ -2,6 +2,7 @@ import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
+import { validMrp, validMrpTransition, validWorkspaceMrpTransition } from "../shared/mrp.mjs";
 import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
@@ -127,7 +128,7 @@ export function valid(doc) {
               v.piecesPerUnit >= 1 && v.piecesPerUnit <= 999999) &&
             photo(v.overridePhoto) &&
             (!v.ready || v.overridePhoto || f.photo) &&
-            rate(v.rate) && rate(v.purchase) &&
+            rate(v.rate) && rate(v.purchase) && validMrp(v) &&
             Array.isArray(v.history) &&
             v.history.every(
               (h) => h && Number.isFinite(Date.parse(h.at)) && rate(h.rate),
@@ -237,10 +238,10 @@ async function saveRatePatch(bucket, revision, changes) {
     const row = prior.get(id);
     if (!row || (expected !== undefined && expected !== row.revision))
       return error("A variant changed. Review the rates again.", 409);
-    const { rate: nextRate, purchase, history, ...details } = value;
-    const { rate: lastRate, purchase: lastPurchase, history: lastHistory, ...lastDetails } = row.value;
+    const { rate: nextRate, purchase, history, mrp, mrpHistory, ...details } = value;
+    const { rate: lastRate, purchase: lastPurchase, history: lastHistory, mrp: lastMrp, mrpHistory: lastMrpHistory, ...lastDetails } = row.value;
     if (parent !== row.parent || position !== row.position || !sameValue(details, lastDetails) ||
-        !rate(nextRate) || !rate(purchase) || !Array.isArray(history) ||
+        !rate(nextRate) || !rate(purchase) || !validMrpTransition(row.value,value) || !Array.isArray(history) ||
         !lastHistory.every((entry, index) => sameValue(entry, history[index])))
       return error("Review the changed rates and their history.", 422);
     const appended = history.slice(lastHistory.length);
@@ -249,7 +250,7 @@ async function saveRatePatch(bucket, revision, changes) {
       (appended.length === 2 && appended[0]?.rate !== lastRate) ||
       appended.some(entry => !entry || !Number.isFinite(Date.parse(entry.at)) || !rate(entry.rate)))
       return error("Review the appended selling-rate history.", 422);
-    if (lastRate !== nextRate || lastPurchase !== purchase) accepted.push({ kind: "variant", id, parent, position, value, expected: row.revision });
+    if (lastRate !== nextRate || lastPurchase !== purchase || lastMrp !== mrp) accepted.push({ kind: "variant", id, parent, position, value, expected: row.revision });
   }
   if (!accepted.length) return Response.json({ revision, changes: [] });
   const saved = await bucket.saveRecords(revision, null, accepted);
@@ -365,6 +366,7 @@ export async function handleAPI(request, bucket) {
       "Check product details, distinct size names, photos and collection selections.",
       422,
     );
+  if (!validWorkspaceMrpTransition(previous,doc)) return error("Review MRP values and append-only MRP history.",422);
   if (!validQuoteTransition(previous, doc))
     return error("Refresh and review the saved quotation draft before confirming.", 422);
   // Confirmation preserves the stored catalogue, including its existing media references.
