@@ -1,10 +1,46 @@
 # Catalogue Studio release readiness and owner handover
 
-Status: release preparation, NOT approved for production or data cutover.
-The previously deployed Sites/R2 catalogue remains independent and unchanged.
-The [productivity release candidate](productivity-release-candidate.md) records
-the later branch, migration and acceptance evidence. The checkpoints below
-describe the earlier hosted foundation and release prerequisites.
+## Production release
+
+Catalogue Studio [v0.1.0](https://github.com/nileshkchaubey-glitch/catalogue-system/releases/tag/v0.1.0)
+is live on the [production Worker](https://catalogue-studio.nileshk-chaubey.workers.dev/).
+The release tag and GitHub main resolved to
+`264eb1763c49d9b6f41d4cc24911e2296de6b5f9` when the onboarding branch was started.
+
+The recorded [production verification](https://github.com/nileshkchaubey-glitch/catalogue-system/issues/2#issuecomment-7251640564)
+confirms that hosted migrations `20261128194321` and `20261128195112` were applied,
+the first owner save activated relational storage, and the existing workspace
+was reconciled. It records the protected backup and restore, authenticated edit
+and revert, mobile entry, quotation integrity, buyer-link expiry and revocation,
+and rollback checks. The original Sites/R2 catalogue remains independent.
+
+Production had no catalogue photos at release. Private upload and byte
+verification were exercised in the [isolated integration gate](https://github.com/nileshkchaubey-glitch/catalogue-system/actions/runs/46185074255)
+at implementation SHA `3224cf8a4081cc8bdd5b2f97e7d48d6747263fb0`.
+Large, image-heavy first activation is outside the verified scope.
+Use the [production recovery procedure](productivity-release-candidate.md#backup-reconciliation-and-rollback)
+for a revision-checked rollback and Worker switch.
+
+## Onboarding candidate approval
+
+The onboarding changes are for feature-branch review. Main merge, production
+deployment and release publication each require owner approval for the exact
+reviewed candidate. Hosted schema, data, runtime bindings and paid resources
+are outside this change. Use the [team quick guide](team-guide.md) with the
+onboarding candidate.
+
+Collection links contain no rates and have no individual recipient binding.
+Confirmed quotation links use the existing recipient and consent rules.
+Copying prepares a handoff to your messaging app. Link activity records a send
+only when the owner chooses Mark sent. The owner history returns the latest
+100 links, and guide progress uses the unexpired, unrevoked entries in that
+response.
+
+## Historical preparation and recovery reference
+
+The following checkpoints describe the earlier hosted foundation, staging
+and release prerequisites. The production section above records their current
+outcome.
 
 ## Owner decision — fresh-start release (28 November 2026)
 
@@ -25,7 +61,7 @@ verified synthetic archive/media rehearsal and initial activation, explicit
 department order, desktop/mobile Chromium, and cleanup passed. No real
 business records were used.
 
-### Fresh-start readiness checklist (supersedes legacy migration gates)
+### Fresh-start readiness checklist at hosted foundation checkpoint
 
 | Gate | Current status / required evidence |
 | --- | --- |
@@ -38,11 +74,11 @@ business records were used.
 | Hosting | Candidate Worker fits published Free size limit; connected Cloudflare Workers subdomain exists and no catalogue-named Worker was found; subscription endpoint denied access, so confirm account plan and billing behavior before deployment |
 | Final acceptance | Approved HTTPS origin and runtime bindings; owner login, empty workspace, first create/save/reload, photo upload and permissions, desktop/mobile and WhatsApp snapshot/quotation review; test with synthetic records in an isolated environment, never populate production with fixtures |
 | Backup and rollback | Establish private recovery procedure for newly created owner records; preserve old Sites app; document deployment rollback without deleting either data store |
-| Release | Separate owner approval for hosted changes, main merge and production deployment; no release tag or live URL yet |
+| Release | At this checkpoint, hosted changes, main merge and production deployment were separate pending gates |
 
-Hosted schema migration was explicitly approved and completed on 28 November
-2026. Admin provisioning, secret configuration, Cloudflare deployment, billing
-change and main merge have NOT occurred. The old Sites/R2 remains untouched.
+Hosted foundation migration was approved and completed on 28 November 2026.
+Admin provisioning, runtime configuration, deployment and main merge followed
+in the production release recorded above.
 
 ## Hosted schema checkpoint — 28 November 2026
 
@@ -123,7 +159,7 @@ Dashboard; the current connected Supabase tools do not expose hosted
 Auth configuration or Auth admin account creation. No credentials have
 been generated, printed or stored in this checkpoint.
 
-## Current source and evidence
+## Earlier source and integration evidence
 
 - Repository: nileshkchaubey-glitch/catalogue-system (public).
 - Protected baseline main: 9e3ebc67413b9df85d79f35598f8fcf7b6c40684.
@@ -147,10 +183,9 @@ been generated, printed or stored in this checkpoint.
   inline taxonomy and collections, discard/remove confirmation, save and
   reload. Full real-stack gate applies to the preceding SHA; final owner
   acceptance on actual migrated data remains required.
-- Actual business data and image migration has not occurred. No release
-  tag or deployment exists.
+- The fresh-start release excluded the original Sites/R2 test data.
 
-## Release gates (all must be accepted)
+## Release gates for a future migration or cutover
 
 | Gate | Evidence required |
 | --- | --- |
@@ -283,7 +318,7 @@ Official reference:
 - https://developers.cloudflare.com/workers/platform/pricing/
 - https://developers.cloudflare.com/workers/platform/limits/
 
-## Release and rollback sequence
+## Release and rollback sequence for a future cutover
 
 1. Confirm export authorization and the current source revision; obtain and
    verify two private copies. Reconcile the disposable archive and every image.
