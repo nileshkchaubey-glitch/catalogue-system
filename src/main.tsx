@@ -283,14 +283,13 @@ function App({ profile, signOut, checkSession }: {
   ];
   const guideComplete = steps.every(step => step.done);
 
-  function emptyPanel(text: string, btn: string, action: () => void) {
+  const noProducts = !!revision && !hasProduct;
+  function emptyPanel(text: string, btn: string, action: () => void, Icon = FolderOpen) {
     return (
       <div className="empty">
-        <FolderOpen size={32} />
-        <h3>{text}</h3>
-        <button className="secondary" onClick={action}>
-          {btn}
-        </button>
+        <Icon size={32} aria-hidden="true" />
+        <p>{text}</p>
+        <button className="secondary" onClick={action}>{btn}</button>
       </div>
     );
   }
@@ -450,7 +449,7 @@ function App({ profile, signOut, checkSession }: {
               </ol>
             </section>
           )}
-          {isLibrary && data.collections.includes(featuredCollection) && (
+          {isLibrary && !noProducts && data.collections.includes(featuredCollection) && (
             <Hero open={() => viewFilter(featuredCollection)} />
           )}
           <div className={isLibrary ? "columns" : "onecol"}>
@@ -499,6 +498,10 @@ function App({ profile, signOut, checkSession }: {
                   </div>
                 )}
               </header>
+              {isLibrary && noProducts && emptyPanel(
+                "No products yet. Add your first product to start your catalogue.",
+                "Add a product", () => open({ kind: "fast-entry" }), Package,
+              )}
               <div className="searchpad">
                 <SearchBox
                   value={query}
@@ -601,14 +604,17 @@ function App({ profile, signOut, checkSession }: {
                         </button>
                       </div>
                     ))}
-                    {filtered.length === 0 &&
+                    {!!revision && filtered.length === 0 &&
+                      !(isLibrary && noProducts) &&
                       (!(isLibrary || isDepartment) || !folders.length) &&
                       (query ? (
                         <p className="quiet">No results match this search.</p>
                       ) : (
-                        emptyPanel("No products here yet", "Add product", () =>
-                          open({ kind: "product" }),
-                        )
+                        tab === "Rates"
+                          ? emptyPanel("No rates yet. Add a product before setting its selling rate.",
+                              "Add a product", () => open({ kind: "fast-entry" }), Tags)
+                          : emptyPanel("This section has no products. Add a product to get started.",
+                              "Add a product", () => open({ kind: "fast-entry" }), Package)
                       ))}
                   </div>
                 )}
@@ -642,15 +648,15 @@ function App({ profile, signOut, checkSession }: {
                         </button>
                       </div>
                     ))}
-                  {!data.customers.length
+                  {revision && (!data.customers.length
                     ? emptyPanel(
-                        "Add your first customer",
-                        "Add customer",
-                        () => open({ kind: "customer" }),
+                        "No customers yet. Add a contact to prepare quotations.",
+                        "Add a contact",
+                        () => open({ kind: "customer" }), Users,
                       )
                     : !data.customers.some((c) =>
                         matches(c.name + " " + c.phone),
-                      ) && <p className="quiet">No matching contacts.</p>}
+                      ) && <p className="quiet">No matching contacts.</p>)}
                 </div>
               )}
             </section>

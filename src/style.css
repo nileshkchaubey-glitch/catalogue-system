@@ -1309,3 +1309,6 @@ p[role="alert"] {
   .rail nav button { gap: 4px; font-size: 13px; }
   .buyer-shares .pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+.empty p { margin: 0; }
+.empty .secondary { min-height: 44px; }
