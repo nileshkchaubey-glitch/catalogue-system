@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -156,7 +156,7 @@ export async function launchChromium({ executable = findChromium() } = {}) {
   }
 }
 
-const keys = { Tab: 9, Enter: 13, Escape: 27, Space: 32, KeyS: 83 };
+const keys = { Tab: 9, Enter: 13, Escape: 27, Space: 32, KeyS: 83, ArrowUp: 38, ArrowDown: 40, End: 35, Home: 36 };
 
 async function newPage(debug, origin, { width, height, mobile = false }) {
   const { browserContextId } = await debug.send("Target.createBrowserContext");
@@ -228,6 +228,10 @@ async function newPage(debug, origin, { width, height, mobile = false }) {
   }
   return {
     errors, outside, navigate, evaluate, visible, click, focus,
+    async screenshot(path) {
+      const { data } = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(path, Buffer.from(data, "base64"));
+    },
     type: (text) => send("Input.insertText", { text }),
     async key(code, modifiers = 0) {
       const event = { code, key: code === "Space" ? " " : code === "KeyS" ? "s" : code,

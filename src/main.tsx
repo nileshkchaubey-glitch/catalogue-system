@@ -1,5 +1,5 @@
 import { labels } from "./labels";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LibraryBig,
@@ -127,8 +127,16 @@ function App({ profile, signOut, checkSession }: {
   const generation = useRef(0);
   const [showGuide, setShowGuide] = useState(false);
   const sendHeading = useRef<HTMLHeadingElement>(null);
+  const guideToggle = useRef<HTMLButtonElement>(null);
+  const restoreGuideFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (restoreGuideFocus.current) {
+      restoreGuideFocus.current = false;
+      guideToggle.current?.focus({ preventScroll: true });
+    }
+  }, [showGuide]);
   useEffect(() => {
-    if (tab === labels.send) sendHeading.current?.focus();
+    if (tab === labels.send) sendHeading.current?.focus({ preventScroll: true });
   }, [tab]);
   const shareActivity = useBuyerShareActivity(profile.id, !!revision && recordTransport.current);
   async function refresh() {
@@ -286,6 +294,10 @@ function App({ profile, signOut, checkSession }: {
         shareActivity.state === "unsupported" ? labels.shares.unsupported : undefined },
   ];
   const guideComplete = steps.every(step => step.done);
+  function toggleGuide() {
+    restoreGuideFocus.current = true;
+    setShowGuide(visible => !visible);
+  }
 
   const noProducts = !!revision && !hasProduct;
   function emptyPanel(text: string, btn: string, action: () => void, Icon = FolderOpen) {
@@ -379,7 +391,7 @@ function App({ profile, signOut, checkSession }: {
                 </button>
               )}
               {isLibrary && guideComplete && !showGuide && (
-                <button className="link show-guide" onClick={() => setShowGuide(true)}>{labels.guide.show}</button>
+                <button ref={guideToggle} className="link show-guide" onClick={toggleGuide}>{labels.guide.show}</button>
               )}
               <h1>
                 {tab === labels.products
@@ -438,7 +450,7 @@ function App({ profile, signOut, checkSession }: {
             <section className="panel start-guide" aria-labelledby="guide-title">
               <div className="guide-header">
                 <h2 id="guide-title">{labels.guide.title}</h2>
-                {showGuide && <button className="link" onClick={() => setShowGuide(false)}>{labels.guide.hide}</button>}
+                {guideComplete && showGuide && <button ref={guideToggle} className="link" onClick={toggleGuide}>{labels.guide.hide}</button>}
               </div>
               <ol>
                 {steps.map((step, index) => (
@@ -777,6 +789,7 @@ function App({ profile, signOut, checkSession }: {
                           : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
           }
           close={() => void closeDialog()}
+          restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
         >
           {modal.kind === "product" && (
             <FamilyForm

@@ -66,7 +66,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
 }) {
   const [selection, select] = useState("collection:" + fullCatalog);
   const [days, setDays] = useState(7);
-  const [prepared, setPrepared] = useState<{ id: string; url: string } | null>(null);
+  const [prepared, setPrepared] = useState<{ id: string; url: string; content: string; days: number; expiresAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
@@ -92,6 +92,9 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
   const content = options.find(option => option.value === selection) ?? options[0];
   const isQuote = content.value.startsWith("quote:");
 
+  const currentLink = prepared && prepared.content === content.value && prepared.days === days &&
+    Date.parse(prepared.expiresAt) > Date.now() ? prepared : null;
+
   async function action(args: object) {
     if (busy) return;
     setBusy(true); setIssue(""); setNotice("");
@@ -101,7 +104,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
       const value = await response.json();
       if (!response.ok) throw Error(value.error || labels.shares.updateFailed);
       if (value.token) {
-        setPrepared({ id: value.id, url: `${location.origin}/share#${value.token}` });
+        setPrepared({ id: value.id, content: content.value, days, expiresAt: value.expiresAt, url: `${location.origin}/share#${value.token}` });
         setNotice(labels.shares.prepared);
       } else if (value.revokedAt) {
         if (value.id === prepared?.id) setPrepared(null);
@@ -121,14 +124,14 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
       void action({ action: "prepare", days, ...(isQuote ? { quoteId: value } : { collection: value }) });
     }}>
       <div className="pair">
-        <label>{labels.shares.content}<select value={content.value} onChange={event => select(event.target.value)}>
+        <label>{labels.shares.content}<select value={content.value} onChange={event => { select(event.target.value); setNotice(""); }}>
           <optgroup label={labels.shares.collections}>{groups.map(group =>
             <option key={group} value={`collection:${group}`}>{group}</option>)}</optgroup>
           {quotes.length > 0 && <optgroup label={labels.shares.quotations}>{quotes.map(quote => <option key={quote.id} value={`quote:${quote.id}`}>
             {quote.customerName} · {new Date(quote.confirmedAt).toLocaleDateString()} · {money(quote.total)}
           </option>)}</optgroup>}
         </select></label>
-        <label>{labels.shares.expires}<select value={days} onChange={event => setDays(Number(event.target.value))}>
+        <label>{labels.shares.expires}<select value={days} onChange={event => { setDays(Number(event.target.value)); setNotice(""); }}>
           {[1, 3, 7, 30].map(day => <option key={day} value={day}>{day} {day === 1 ? labels.shares.day : labels.shares.days}</option>)}
         </select></label>
       </div>
@@ -136,15 +139,15 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
         ? labels.shares.quoteAccess
         : labels.shares.collectionAccess}</p>
       {content.issue && <p role="status">{content.issue}</p>}
-      <button type="submit" className={prepared ? "secondary" : "primary"} disabled={busy || !!content.issue}>{labels.shares.prepare}</button>
+      <button type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue}>{labels.shares.prepare}</button>
     </form>
-    {prepared && <div className="fields prepared-link">
-      <label>{labels.shares.buyerLink}<input ref={linkField} value={prepared.url} readOnly onFocus={event => event.target.select()} /></label>
+    {currentLink && <div className="fields prepared-link">
+      <label>{labels.shares.buyerLink}<input ref={linkField} value={currentLink.url} readOnly onFocus={event => event.target.select()} /></label>
       <button type="button" className="primary" disabled={busy} onClick={async () => {
         setIssue("");
         setNotice("");
         try {
-          await navigator.clipboard.writeText(prepared.url);
+          await navigator.clipboard.writeText(currentLink.url);
           setNotice(labels.shares.copied);
         } catch {
           linkField.current?.focus();

@@ -50,19 +50,30 @@ export function Dialog({
   title,
   children,
   close,
+  restoreFocusTo,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  restoreFocusTo?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dlg = ref.current;
+    const opener = document.activeElement;
     dlg?.showModal();
     dlg?.querySelector<HTMLElement>("[data-dialog-focus]")?.focus();
     // Close before unmount removes the dialog so native focus returns to its opener.
-    return () => dlg?.close();
-  }, []);
+    return () => {
+      dlg?.close();
+      if (restoreFocusTo) requestAnimationFrame(() => {
+        if (!opener?.isConnected && document.activeElement === document.body &&
+          !document.querySelector("dialog[open]")) {
+          document.querySelector<HTMLElement>(restoreFocusTo)?.focus({ preventScroll: true });
+        }
+      });
+    };
+  }, [restoreFocusTo]);
   return (
     <dialog
       ref={ref}

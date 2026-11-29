@@ -1,0 +1,311 @@
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import test from "node:test";
+import { launchChromium, waitFor } from "./chromium.mjs";
+import { createLocalFixture, owners } from "./local-fixture.mjs";
+
+const button = (text, scope = "body", enabled = true) =>
+  '[...document.querySelectorAll(' + JSON.stringify(scope + " button") + ')].find(e => ' +
+  'e.textContent.trim() === ' + JSON.stringify(text) +
+  (enabled ? ' && !e.disabled' : '') + ' && e.getClientRects().length)';
+const element = selector => "document.querySelector(" + JSON.stringify(selector) + ")";
+const text = label => "document.body.innerText.includes(" + JSON.stringify(label) + ")";
+const dialog = element("dialog[open]");
+const guide = ".start-guide";
+const menu = element("[role=menu]");
+const link = element(".prepared-link input");
+const fixtureOwner = owners.mobile;
+const date = offset => new Date(Date.now() + offset).toISOString();
+
+async function fixture(t, viewport) {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, viewport);
+  return { app, page };
+}
+
+async function signIn(page, owner = fixtureOwner) {
+  await page.navigate();
+  await page.focus(element("input[name=email]"));
+  await page.type(owner.email);
+  await page.focus(element("input[name=password]"));
+  await page.type(owner.password);
+  await page.click(button("Sign in"));
+  await waitFor(() => page.visible(button("New product", ".heading-actions")), "workspace loaded");
+}
+
+async function screenshot(page, name) {
+  const output = process.env.CATALOGUE_SCREENSHOTS_DIR;
+  if (!output) return;
+  await mkdir(output, { recursive: true });
+  await page.screenshot(join(output, name + ".png"));
+}
+
+const steps = page => page.evaluate(
+  '[...document.querySelectorAll(".start-guide li")].map(step => step.dataset.complete === "true")'
+);
+const closed = page => waitFor(async () => !(await page.visible(dialog)), "dialog closed");
+const select = (page, selector, value) => page.evaluate(
+  '(() => { const input = ' + element(selector) + '; input.value = ' +
+  JSON.stringify(value) + '; input.dispatchEvent(new Event("change", { bubbles: true })); })()'
+);
+
+async function assertLayout(page) {
+  assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "horizontal overflow");
+  assert.equal(await page.evaluate("document.querySelectorAll('main .primary').length"), 1);
+  assert.deepEqual(await page.evaluate('Array.from(document.querySelectorAll(' +
+    '".rail nav button, .top-actions > .secondary, .heading-actions button, ' +
+    '.start-guide button, .empty button, .buyer-shares button, .buyer-shares select, .buyer-shares input"))' +
+    '.filter(e=>e.getClientRects().length && (e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().width < 44))' +
+    '.map(e=>e.textContent.trim())'), [], "all onboarding touch targets are at least 44px");
+}
+
+test("desktop onboarding derives all four steps and prepares a valid unsent customer link", { timeout: 60_000 }, async t => {
+  const { app, page } = await fixture(t, { width: 1366, height: 900 });
+  const oldShares = [
+    { id: randomUUID(), title: "Expired fixture", preparedAt: date(-120_000), expiresAt: date(-60_000), sentAt: null, openedAt: null, revokedAt: null },
+    { id: randomUUID(), title: "Revoked fixture", preparedAt: date(-60_000), expiresAt: date(86_400_000), sentAt: null, openedAt: null, revokedAt: date(-10_000) },
+  ];
+  app.shares.set(fixtureOwner.id, oldShares);
+  await signIn(page);
+  await waitFor(() => page.visible(element(guide)), "start guide visible");
+  await waitFor(async () => !(await page.visible(text("Checking link activity"))), "share history read");
+  assert.deepEqual(await steps(page), [false, false, false, false]);
+  assert.equal(await page.evaluate("document.documentElement.lang"), "en");
+  assert.equal(await page.visible(text("No products yet.")), true);
+  assert.equal(await page.evaluate("(" + button("Set rate", guide, false) + ").disabled"), true);
+  await assertLayout(page);
+  await screenshot(page, "desktop-empty");
+
+  await page.focus(button("More"));
+  await page.key("ArrowDown");
+  await waitFor(() => page.visible(menu), "keyboard opens menu");
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Catalogue Excel");
+  assert.equal(await page.evaluate("document.activeElement.matches(':focus-visible')"), true);
+  await page.key("End");
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Add product");
+  await page.key("ArrowUp");
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Tools");
+  await page.key("Escape");
+  assert.equal(await page.visible(menu), false);
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "More");
+  await page.click(button("More"));
+  await page.click(element("h1"));
+  assert.equal(await page.visible(menu), false);
+
+  await page.click(button("Add first product", guide));
+  await page.focus(element("dialog input[maxlength='100']"));
+  await page.type("Synthetic sample tray");
+  await page.focus(element(".fast-entry-row input"));
+  await page.type("Small");
+  await page.click(button("Add size", "dialog"));
+  await page.focus(element(".fast-entry-row:nth-child(2) input"));
+  await page.type("Large");
+  await page.click(button("Save Draft", "dialog"));
+  await closed(page);
+  assert.deepEqual(await steps(page), [true, false, false, false]);
+
+  await page.click(button("Set rate", guide));
+  await page.focus(element("input[aria-label='New rate for Synthetic sample tray Small']"));
+  await page.type("9.25");
+  await page.click(button("Review rates", "dialog"));
+  await page.click(button("Confirm rates", "dialog"));
+  await closed(page);
+  assert.deepEqual(await steps(page), [true, true, false, false]);
+
+  await page.click(button("Add customer", guide));
+  await page.focus(element("dialog input[maxlength='100']"));
+  await page.type("Synthetic sample contact");
+  await page.focus(element("dialog input[type=tel]"));
+  await page.type("+12025550123");
+  await page.click(element("dialog input[type=checkbox]"));
+  await page.click(button("Save customer", "dialog"));
+  await closed(page);
+  assert.deepEqual(await steps(page), [true, true, true, false]);
+  assert.equal(app.audit.filter(row => row.pathname.endsWith("/manage_catalogue_buyer_shares")).length, 1);
+  await screenshot(page, "desktop-checklist");
+
+  await page.click(button("Prepare link", guide));
+  await waitFor(() => page.visible(element(".send-page")), "Send tab opened");
+  assert.equal(await page.visible(text("Mark at least one size")), true);
+  assert.equal(await page.evaluate("(" + button("Prepare link", ".send-page", false) + ").disabled"), true);
+  await page.click(button("Products", ".rail"));
+  await page.focus(element(".searchpad input"));
+  await page.type("Synthetic sample tray");
+  await page.click(button("Mark ready"));
+  const verification = element("dialog input[data-dialog-focus]");
+  assert.equal(await page.evaluate("document.activeElement === " + verification), true);
+  assert.equal(await page.visible(text("Add a shared cover photo")), true);
+  await page.click(verification);
+  await page.click(button("Save product", "dialog"));
+  await waitFor(() => page.visible(text("Add a photo for the verified size.")), "existing readiness validation blocks save");
+  assert.deepEqual(app.rows.get(fixtureOwner.id).document.families[0].variants.map(size => size.ready), [false, false]);
+
+  await page.evaluate("(async () => {" +
+    "const files=new DataTransfer();const canvas=document.createElement('canvas');canvas.width=canvas.height=10;" +
+    "const ctx=canvas.getContext('2d');ctx.fillStyle='teal';ctx.fillRect(0,0,10,10);" +
+    "const photo=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));" +
+    "files.items.add(new File([photo],'synthetic.png',{type:'image/png'}));" +
+    "const input=document.querySelector('input[aria-label=\\\"Choose gallery photos\\\"]');" +
+    "input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await waitFor(() => page.visible(element(".gallery-photo")), "synthetic photo uploaded");
+  await page.click(button("Save product", "dialog"));
+  await closed(page);
+  assert.equal(await page.evaluate("document.querySelector('.readiness').textContent"), "Partly ready");
+  assert.deepEqual(app.rows.get(fixtureOwner.id).document.families[0].variants.map(size => size.ready), [true, false]);
+  await page.click(button("Mark ready"));
+  assert.equal(await page.evaluate("document.querySelector('dialog .pills button[aria-pressed=true]').textContent"), "Large");
+  await page.click(verification);
+  await page.click(button("Save product", "dialog"));
+  await closed(page);
+  assert.equal(await page.evaluate("document.querySelector('.readiness').textContent"), "Ready");
+
+  await page.click(button("Send", ".rail"));
+  assert.equal(await page.evaluate("document.querySelectorAll('.send-page select').length"), 2, "no collection recipient field");
+  await select(page, ".send-page .pair label:nth-child(2) select", "3");
+  await page.click(button("Prepare link", ".send-page"));
+  await waitFor(() => page.visible(button("Copy link", ".send-page")), "copy action available");
+  const url = await page.evaluate("(" + link + ").value");
+  const hash = new URL(url).hash.slice(1);
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  const share = app.shares.get(fixtureOwner.id)[0];
+  assert.equal(share.customerId, undefined);
+  assert.equal(share.recipientDigest, undefined);
+  assert.equal(createHash("sha256").update(hash).digest("hex"), share.digest);
+  assert.ok(Math.abs(Date.parse(share.expiresAt) - Date.now() - 3 * 86_400_000) < 15_000);
+  assert.deepEqual(share.payload.items.map(item => Object.keys(item).sort()), [
+    ["category", "name", "unit", "variant"], ["category", "name", "unit", "variant"],
+  ]);
+  await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { " +
+    "writeText: async value => { window.fixtureClipboard = value; } } })");
+  await page.click(button("Copy link", ".send-page"));
+  await waitFor(() => page.visible(text("Link copied.")), "copy success shown");
+  assert.equal(await page.evaluate("window.fixtureClipboard"), url);
+  assert.equal(share.sentAt, null);
+  await waitFor(() => page.visible(text("Awaiting send")), "link remains unsent");
+  await assertLayout(page);
+  await page.evaluate("window.scrollTo(0,0)");
+  await screenshot(page, "desktop-send");
+  await select(page, ".send-page .pair label:nth-child(2) select", "7");
+  assert.equal(await page.visible(button("Copy link", ".send-page")), false);
+  await select(page, ".send-page .pair label:nth-child(2) select", "3");
+  assert.equal(await page.visible(button("Copy link", ".send-page")), true);
+
+  await page.click(button("Products", ".rail"));
+  assert.equal(await page.visible(element(guide)), false);
+  await page.click(button("Show guide"));
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Hide guide");
+  assert.deepEqual(await steps(page), [true, true, true, true]);
+  await page.click(button("Hide guide"));
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Show guide");
+  assert.equal(await page.visible(element(guide)), false);
+  await page.click(button("Share links", ".top"));
+  await page.click(button("Revoke link", "dialog"));
+  await page.click(button("Confirm", "dialog"));
+  await waitFor(() => page.visible(text("Link revoked.")), "revocation acknowledged");
+  await page.key("Escape");
+  await closed(page);
+  assert.deepEqual(await steps(page), [true, true, true, false]);
+
+  await page.click(button("Customers", ".rail"));
+  await page.click(button("Quotation", ".rows"));
+  const { customers: [contact], families: [family] } = app.rows.get(fixtureOwner.id).document;
+  await select(page, "dialog select", family.variants[0].id);
+  await page.click(button("Add item", "dialog"));
+  await page.click(button("Save draft", "dialog"));
+  await page.click(button("Preview quotation", "dialog"));
+  await page.click(element("dialog input[type=checkbox]"));
+  await page.click(button("Confirm quotation", "dialog"));
+  await waitFor(() => page.visible(button("Copy quotation", "dialog")), "confirmed quotation available");
+  await page.key("Escape");
+  await closed(page);
+  await page.click(button("Send", ".rail"));
+  const [quote] = app.rows.get(fixtureOwner.id).document.quoteSnapshots;
+  await select(page, ".send-page select", "quote:" + quote.id);
+  assert.equal(await page.visible(text("The recipient comes from the confirmed quotation.")), true);
+  await page.click(button("Prepare link", ".send-page"));
+  await waitFor(() => page.visible(button("Copy link", ".send-page")), "quotation link prepared");
+  const quoteShare = app.shares.get(fixtureOwner.id)[0];
+  assert.equal(quoteShare.customerId, contact.id);
+  assert.equal(quoteShare.recipientDigest, createHash("sha256").update(contact.phone).digest("hex"));
+  assert.deepEqual(quoteShare.payload.items[0], {
+    name: family.name, variant: "Small", unit: "Piece", quantity: "1", rate: "9.25", subtotal: "9.25",
+  });
+  assert.equal(quoteShare.sentAt, null);
+
+  // The same confirmed quote becomes ineligible after the saved contact withdraws consent.
+  await page.click(button("Customers", ".rail"));
+  await page.click(element(".rows button[aria-label^=Edit]"));
+  await page.click(element("dialog input[type=checkbox]"));
+  await page.click(button("Save customer", "dialog"));
+  await closed(page);
+  await page.click(button("Send", ".rail"));
+  assert.equal(await page.visible(element(".send-page optgroup[label='Confirmed quotations']")), false);
+  assert.deepEqual(page.errors, []);
+  assert.deepEqual(page.outside, []);
+});
+
+test("touch layout, unavailable share history, More, Help, and manual clipboard fallback", { timeout: 45_000 }, async t => {
+  const { app, page } = await fixture(t, { width: 390, height: 844, mobile: true });
+  app.shareControl.listUnavailable = true;
+  await signIn(page);
+  await waitFor(() => page.visible(text("Link activity unavailable")), "unknown history reported");
+  assert.deepEqual(await steps(page), [false, false, false, false]);
+  await assertLayout(page);
+  await page.click(button("Send", ".rail"));
+  await waitFor(() => page.visible(button("Retry", ".send-page")), "retry available on Send");
+  app.shareControl.listUnavailable = false;
+  await page.click(button("Retry", ".send-page"));
+  await waitFor(() => page.visible(text("No links prepared yet.")), "owner link history loaded");
+  await page.click(button("Products", ".rail"));
+  await screenshot(page, "mobile-checklist");
+  await page.evaluate("document.querySelector('.empty').scrollIntoView({ block: 'center' })");
+  await screenshot(page, "mobile-empty");
+  await page.click(button("More", ".heading-actions"));
+  assert.equal(await page.visible(menu), true);
+  await assertLayout(page);
+  await page.click(element("h1"));
+  assert.equal(await page.visible(menu), false);
+  await page.click(button("Rates", ".rail"));
+  assert.equal(await page.visible(text("No rates yet.")), true);
+  await assertLayout(page);
+  await page.click(button("Customers", ".rail"));
+  assert.equal(await page.visible(text("No customers yet.")), true);
+  await page.click(button("More", ".heading-actions"));
+  assert.equal(await page.visible(button("Import customers", "[role=menu]")), true);
+  await page.key("Escape");
+  await page.click(button("Help", ".top"));
+  await waitFor(() => page.visible(dialog), "Help dialog opened");
+  assert.equal(await page.evaluate("document.querySelectorAll('dialog[open] .team-help li').length"), 4);
+  assert.equal(await page.evaluate("document.activeElement.getAttribute('aria-label')"), "Close dialog");
+  assert.equal(await page.evaluate("document.activeElement.getBoundingClientRect().height"), 44);
+  await page.key("Tab");
+  assert.ok(await page.evaluate("!document.activeElement.closest('.top, main, .rail')"), "focus remains outside the background");
+  await page.key("Escape");
+  await closed(page);
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Help");
+  assert.equal(await page.evaluate("document.documentElement.lang"), "en");
+  assert.equal(await page.evaluate("[...document.querySelectorAll('button')].some(b => /[\\u0900-\\u097F]/.test(b.textContent))"), false);
+
+  // Use the other synthetic owner, whose fixture already contains a Ready size.
+  await page.click(button("Sign out", ".top"));
+  await signIn(page, owners.desktop);
+  await page.click(button("Send", ".rail"));
+  await page.click(button("Prepare link", ".send-page"));
+  await waitFor(() => page.visible(button("Copy link", ".send-page")), "prepared on touch");
+  await page.evaluate("window.scrollTo(0,0)");
+  await screenshot(page, "mobile-send");
+  await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })");
+  await page.click(button("Copy link", ".send-page"));
+  await waitFor(() => page.visible(text("Copy the selected link")), "manual fallback shown");
+  assert.equal(await page.evaluate("document.activeElement === " + link), true);
+  assert.equal(await page.evaluate("(" + link + ").selectionEnd - (" + link + ").selectionStart"),
+    await page.evaluate("(" + link + ").value.length"));
+  assert.equal(app.shares.get(owners.desktop.id)[0].sentAt, null);
+  await assertLayout(page);
+  assert.deepEqual(page.errors, []);
+  assert.deepEqual(page.outside, []);
+});

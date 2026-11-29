@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { access } from "node:fs/promises";
+import { applyRecordChanges } from "../../shared/workspace-records.mjs";
 import taxonomy from "../../shared/taxonomy.json" with { type: "json" };
 
 const password = "browser-test-password";
@@ -111,6 +112,8 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     [owners.desktop.id, { owner_id: owners.desktop.id, revision: randomUUID(), document: workspace(owners.desktop.id) }],
   ]);
   const media = new Map([[owners.desktop.id + "/" + digest + ".jpg", photo]]);
+  const shares = new Map();
+  const shareControl = { listUnavailable: false };
   const accessTokens = new Map();
   const refreshTokens = new Map();
   const unauthenticated = () => Response.json({ message: "Invalid fixture session" }, { status: 401 });
@@ -141,7 +144,8 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     const { method } = request;
     audit.push({ actor: actor?.id, method, pathname, ownerFilter: searchParams.get("owner_id") });
     const capability = request.headers.get("X-Catalogue-Workspace-Write-Key");
-    if (pathname !== "/rest/v1/rpc/save_catalogue_workspace") assert.equal(capability, null);
+    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares"]
+      .some(name => pathname === "/rest/v1/rpc/" + name)) assert.equal(capability, null);
     if (pathname === "/auth/v1/token" && method === "POST") {
       const body = await request.json();
       if (searchParams.get("grant_type") === "refresh_token") {
@@ -188,6 +192,62 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       return Response.json(revision);
     }
 
+    if (pathname === "/rest/v1/rpc/read_catalogue_records_document" && method === "POST") {
+      const current = rows.get(actor.id);
+      return Response.json({
+        active: !!current, revision: current?.revision ?? null, document: current?.document ?? null,
+      });
+    }
+    if (pathname === "/rest/v1/rpc/read_catalogue_rate_basis" && method === "POST") {
+      const { variant_ids: ids } = await request.json();
+      const current = rows.get(actor.id);
+      if (!current) return Response.json(null);
+      const items = current.document.families.flatMap(family => family.variants
+        .map((value, position) => ({ id: value.id, parent: family.id, position, value, revision: current.revision }))
+        .filter(item => ids.includes(item.id)));
+      return Response.json({ revision: current.revision, items });
+    }
+    if (pathname === "/rest/v1/rpc/write_catalogue_records" && method === "POST") {
+      if (capability !== writeKey) return denied();
+      const { expected_revision, initial_document, changes } = await request.json();
+      const current = rows.get(actor.id);
+      if (expected_revision !== (current?.revision ?? null)) return Response.json(null);
+      const document = applyRecordChanges(current?.document ?? initial_document, changes);
+      const revision = randomUUID();
+      rows.set(actor.id, { owner_id: actor.id, revision, document });
+      return Response.json(revision);
+    }
+    if (pathname === "/rest/v1/rpc/manage_catalogue_buyer_shares" && method === "POST") {
+      const { command, args } = await request.json();
+      if (command === "list" ? capability !== null : capability !== writeKey) return denied();
+      const ownerShares = shares.get(actor.id) ?? [];
+      if (command === "list") {
+        if (shareControl.listUnavailable) return Response.json({ code: "fixture-unavailable" }, { status: 503 });
+        return Response.json(ownerShares.map(({ payload, digest, customerId, recipientDigest, ...share }) => share));
+      }
+      if (command === "prepare") {
+        assert.equal(args.revision, rows.get(actor.id)?.revision);
+        assert.match(args.digest, /^[a-f0-9]{64}$/);
+        assert.ok([1, 3, 7, 30].includes(args.days));
+        const share = {
+          id: randomUUID(), title: args.payload.title, preparedAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + args.days * 86_400_000).toISOString(),
+          sentAt: null, openedAt: null, revokedAt: null, payload: args.payload, digest: args.digest,
+          customerId: args.customerId, recipientDigest: args.recipientDigest,
+        };
+        shares.set(actor.id, [share, ...ownerShares]);
+        const { id, expiresAt, sentAt, openedAt, revokedAt } = share;
+        return Response.json({ id, expiresAt, sentAt, openedAt, revokedAt });
+      }
+      const share = ownerShares.find(item => item.id === args.id);
+      if (!share) return Response.json(null);
+      if (command === "revoke") share.revokedAt ??= new Date().toISOString();
+      else if (command === "sent") share.sentAt ??= new Date().toISOString();
+      else assert.fail("Unexpected share command");
+      const { id, expiresAt, sentAt, openedAt, revokedAt } = share;
+      return Response.json({ id, expiresAt, sentAt, openedAt, revokedAt });
+    }
+
     const match = /^\/storage\/v1\/object\/(authenticated\/)?catalogue-media\/([^/]+)\/([0-9a-f]{64}\.jpg)$/.exec(pathname);
     if (match) {
       const [, privateRead, folder, filename] = match;
@@ -206,10 +266,10 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     }
     return new Response("Unexpected fixture route", { status: 404 });
   }
-  return { handle, audit, rows };
+  return { handle, audit, rows, shares, shareControl };
 }
 
-export async function createLocalFixture(t, { logoutDelayMs = 0 } = {}) {
+export async function createLocalFixture(t, { logoutDelayMs = 0, relational = false } = {}) {
   const bundle = new URL("../../dist/server/index.js", import.meta.url);
   await access(bundle).catch(() => { throw Error("Run npm run build before the browser suite."); });
   const { default: worker } = await import(bundle.href);
@@ -221,12 +281,15 @@ export async function createLocalFixture(t, { logoutDelayMs = 0 } = {}) {
     SUPABASE_URL: upstream.origin,
     SUPABASE_PUBLISHABLE_KEY: publishableKey,
     CATALOGUE_WORKSPACE_WRITE_KEY: writeKey,
+    CATALOGUE_RELATIONAL_ENABLED: relational ? "true" : "false",
   }));
   t.after(() => app.close());
   return {
     ...app,
     rows: supabase.rows,
     audit: supabase.audit,
+    shares: supabase.shares,
+    shareControl: supabase.shareControl,
     async request(path, options = {}) {
       return fetch(app.origin + path, { redirect: "manual", ...options });
     },

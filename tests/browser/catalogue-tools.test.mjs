@@ -104,6 +104,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   pages.push(mobile);
   await signIn(mobile, owner);
   assert.equal(await mobile.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+  await mobile.click(button("More"));
   await mobile.click(button("Catalogue Excel"));
   await waitFor(() => mobile.visible(button("Download Excel")), "mobile Excel action");
   assert.equal(await mobile.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);

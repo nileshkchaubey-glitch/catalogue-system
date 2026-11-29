@@ -1336,5 +1336,15 @@ p[role="alert"] {
 dialog > header > .iconbtn { width: 44px; height: 44px; }
 @media (max-width: 620px) {
   .top-actions { gap: 6px; }
-  .top-actions > .secondary { padding-inline: 8px; }
+  .top-actions > .secondary { padding-inline: 7px; gap: 4px; }
+}
+
+dialog > .buyer-shares { padding: 18px 23px; }
+dialog .buyer-shares form { padding: 0; }
+.buyer-shares button { min-width: 44px; }
+@media (pointer: coarse) {
+  .shell :is(button, select, input:not([type="checkbox"])) { min-height: 44px; }
+  .shell button { min-width: 44px; }
+  .shell dialog footer { flex-wrap: wrap; }
+  .shell .check { min-height: 44px; align-items: center; }
 }
