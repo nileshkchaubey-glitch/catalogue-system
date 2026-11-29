@@ -113,6 +113,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   ]);
   const media = new Map([[owners.desktop.id + "/" + digest + ".jpg", photo]]);
   const shares = new Map();
+  const archivedFamilies = new Map();
   const shareControl = { listUnavailable: false };
   const accessTokens = new Map();
   const refreshTokens = new Map();
@@ -217,6 +218,13 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       rows.set(actor.id, { owner_id: actor.id, revision, document });
       return Response.json(revision);
     }
+    if (pathname === "/rest/v1/rpc/page_catalogue_records" && method === "POST") {
+      const {record_kind,after_id,page_size,archived} = await request.json();
+      assert.equal(record_kind,"family"); assert.equal(archived,true);
+      const all=(archivedFamilies.get(actor.id)??[]).filter(row=>!after_id||row.id>after_id).sort((a,b)=>a.id.localeCompare(b.id));
+      const items=all.slice(0,page_size);
+      return Response.json({items,nextCursor:all.length>items.length?items.at(-1).id:null});
+    }
     if (pathname === "/rest/v1/rpc/manage_catalogue_buyer_shares" && method === "POST") {
       const { command, args } = await request.json();
       if (command === "list" ? capability !== null : capability !== writeKey) return denied();
@@ -266,7 +274,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     }
     return new Response("Unexpected fixture route", { status: 404 });
   }
-  return { handle, audit, rows, shares, shareControl };
+  return { handle, audit, rows, shares, shareControl, archivedFamilies };
 }
 
 export async function createLocalFixture(t, { logoutDelayMs = 0, relational = false } = {}) {
@@ -290,6 +298,7 @@ export async function createLocalFixture(t, { logoutDelayMs = 0, relational = fa
     audit: supabase.audit,
     shares: supabase.shares,
     shareControl: supabase.shareControl,
+    archivedFamilies: supabase.archivedFamilies,
     async request(path, options = {}) {
       return fetch(app.origin + path, { redirect: "manual", ...options });
     },

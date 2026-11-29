@@ -52,6 +52,7 @@ import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import { validPrice } from "./pricing";
 import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
 import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
+import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family; readyVariantId?: string }
@@ -66,6 +67,7 @@ type Modal =
   | { kind: "shares" }
   | { kind: "help" }
   | { kind: "tools" }
+  | { kind: "taxonomy" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
 const navigation = [
@@ -521,6 +523,7 @@ function App({ profile, signOut, checkSession }: {
             {(["products","collections","departments"] as const).map(mode => <button key={mode} type="button" aria-pressed={browseMode === mode} onClick={() => {
               setBrowseMode(mode); setBrowseFilters({}); F(""); Q("");
             }}>{mode === "products" ? "Products" : mode === "collections" ? "Collections" : "Departments"}</button>)}
+            <button type="button" className="taxonomy-launch" disabled={!revision} onClick={()=>open({kind:"taxonomy"})}>Manage organization</button>
           </nav>}
           {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
@@ -817,6 +820,7 @@ function App({ profile, signOut, checkSession }: {
                           : modal.kind === "fast-entry" ? "Fast Product Entry"
                           : modal.kind === "help" ? labels.help.title
                           : modal.kind === "shares" ? labels.shareLinksTitle
+                          : modal.kind === "taxonomy" ? "Manage organization"
                           : modal.kind === "tools" ? labels.tools
                           : modal.kind === "customer-import" ? labels.importCustomers
                           : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
@@ -989,6 +993,8 @@ function App({ profile, signOut, checkSession }: {
           )}
           {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} />}
           {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}
+          {modal.kind === "taxonomy" && <TaxonomyManager workspace={data} profileId={profile.id} records={recordTransport.current} formRef={productForm}
+            save={save} close={()=>{D(null);F("");Q("");setBrowseFilters({});setBrowseMode("products");}} />}
           {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save}
             records={recordTransport.current} edit={family => open({ kind: "product", family })} />}
         </Dialog>

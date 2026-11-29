@@ -1492,3 +1492,19 @@ dialog .share-workflow { padding: 0; border: 0; }
   .catalogue-collections { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .catalogue-toolbar-end > small { flex: 1 1 100%; }
 }
+
+/* Organization controls use the same Indigo / Slate system as the visual catalogue. */
+.catalogue-switch .taxonomy-launch { margin-left:auto; color:var(--primary-hover); }
+.taxonomy-manager { padding:16px; }
+.taxonomy-kinds { display:flex; flex-wrap:wrap; gap:8px; }
+.taxonomy-kinds button[aria-pressed="true"] { color:var(--primary-hover); background:var(--selected); border-color:var(--primary); }
+.taxonomy-directory { display:grid; gap:6px; max-height:300px; overflow:auto; }
+.taxonomy-entry { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; align-items:center; background:#f8fafc; border:1px solid var(--line); padding:8px; border-radius:8px; }
+.taxonomy-entry span { min-width:0; overflow-wrap:anywhere; }
+.taxonomy-entry small { display:block; }
+.taxonomy-entry button { min-width:44px; min-height:44px; padding-inline:8px; }
+.taxonomy-operation { border:1px solid var(--line); border-radius:10px; padding:12px; display:grid; gap:12px; }
+.taxonomy-operation-head { display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; align-items:center; }
+.taxonomy-operation footer { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.taxonomy-manager :is(button,input,select) { min-height:44px; }
+@media(max-width:620px) { .catalogue-switch { flex-wrap:wrap; } .catalogue-switch .taxonomy-launch { flex:1 0 100%; margin:0; text-align:left; } .taxonomy-entry { grid-template-columns:minmax(0,1fr) auto auto; } .taxonomy-entry button { font-size:12px; padding-inline:6px; } }
