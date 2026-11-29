@@ -1,3 +1,4 @@
+import { labels } from "./labels";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -156,9 +157,9 @@ export function MoreMenu({ actions }: { actions: MenuAction[] }) {
           else setOpen(true);
         } else if (event.key === "Escape" && open) close(true);
       }}>
-      <Ellipsis size={17} aria-hidden="true" /> More
+      <Ellipsis size={17} aria-hidden="true" /> {labels.more}
     </button>
-    {open && <div className="more-options" ref={menu} id={menuId} role="menu" aria-label="More actions"
+    {open && <div className="more-options" ref={menu} id={menuId} role="menu" aria-label={labels.moreActions}
       onKeyDown={event => {
         const entries = items();
         const current = entries.indexOf(document.activeElement as HTMLButtonElement);

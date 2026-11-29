@@ -1,3 +1,4 @@
+import { labels } from "./labels";
 import { Gallery } from "./gallery";
 import { confirmAction } from "./confirm";
 import { prepareFamily } from "./editor";
@@ -413,8 +414,8 @@ export function FamilyForm({
           </details>
           {readyVariantId && (
             <p className="muted">{v.overridePhoto || f.photo
-              ? "Check the size, photo and availability, then tick the box and save."
-              : "Add a shared cover photo or a photo for this size before marking it Ready."}</p>
+              ? labels.readiness.check
+              : labels.readiness.photoRequired}</p>
           )}
           <label className="check">
             <input
@@ -423,7 +424,7 @@ export function FamilyForm({
               checked={v.ready}
               onChange={(e) => patchVariant(v.id, { ready: e.target.checked })}
             />
-            I verified this size, its photo and availability for buyers.
+            {labels.readiness.attest}
           </label>
           <button
             className="link"

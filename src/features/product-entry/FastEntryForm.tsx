@@ -1,3 +1,4 @@
+import { labels } from "../../labels";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
@@ -83,7 +84,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat || document.querySelector("dialog[data-confirm][open]")) return;
       if (e.key.toLowerCase() === "s" || e.key === "Enter") { e.preventDefault(); void save(e.key === "Enter"); }
     }}>
-    <p className="muted">Enter all sizes together. Only Ready sizes appear in the buyer catalogue.</p>
+    <p className="muted">{labels.readiness.entryIntroduction} {labels.readiness.visibility}</p>
     <small className="state-pill" role="status">{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
     <fieldset disabled={busy} className="fields">
       {workspace.entryRecovery && <button type="button" className="secondary" onClick={async () => {

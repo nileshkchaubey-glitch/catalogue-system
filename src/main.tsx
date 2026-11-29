@@ -1,3 +1,4 @@
+import { labels } from "./labels";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -65,10 +66,10 @@ type Modal =
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
 const navigation = [
-  { name: "Products", Icon: LibraryBig },
-  { name: "Rates", Icon: Tags },
-  { name: "Customers", Icon: Users },
-  { name: "Send", Icon: Send },
+  { name: labels.products, Icon: LibraryBig },
+  { name: labels.rates, Icon: Tags },
+  { name: labels.customers, Icon: Users },
+  { name: labels.send, Icon: Send },
 ] as const;
 function Notice({ children }: { children: React.ReactNode }) {
   return <div className="notice">{children}</div>;
@@ -99,7 +100,7 @@ function App({ profile, signOut, checkSession }: {
   signOut: () => Promise<void>;
   checkSession: () => Promise<void>;
 }) {
-  const [tab, T] = useState("Products"),
+  const [tab, T] = useState<(typeof navigation)[number]["name"]>(labels.products),
     [filter, F] = useState(""),
     [query, Q] = useState(""),
     [listMode, M] = useState(false),
@@ -125,7 +126,7 @@ function App({ profile, signOut, checkSession }: {
   const [showGuide, setShowGuide] = useState(false);
   const sendHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (tab === "Send") sendHeading.current?.focus();
+    if (tab === labels.send) sendHeading.current?.focus();
   }, [tab]);
   const shareActivity = useBuyerShareActivity(profile.id, !!revision && recordTransport.current);
   async function refresh() {
@@ -214,7 +215,7 @@ function App({ profile, signOut, checkSession }: {
     }
   }
   const saveRates = (next: Workspace, msg: string) => save(next, msg, "rates");
-  const navigate = (t: string) => {
+  const navigate = (t: (typeof navigation)[number]["name"]) => {
     T(t);
     Q("");
     F("");
@@ -222,7 +223,7 @@ function App({ profile, signOut, checkSession }: {
   };
   const viewFilter = (v: string, kind: typeof scope = "collection") => {
     setScope(kind);
-    T("Products");
+    T(labels.products);
     F(v);
     Q("");
   };
@@ -236,8 +237,8 @@ function App({ profile, signOut, checkSession }: {
   const productDepartment = (category: string) => departmentOf(departments, category);
   const matches = (s: string) =>
     s.toLowerCase().includes(query.toLowerCase().trim());
-  const isLibrary = tab === "Products" && !filter;
-  const isDepartment = tab === "Products" && scope === "department" && !!filter;
+  const isLibrary = tab === labels.products && !filter;
+  const isDepartment = tab === labels.products && scope === "department" && !!filter;
   const filtered = products.filter(
     (p) =>
       (!filter ||
@@ -252,7 +253,7 @@ function App({ profile, signOut, checkSession }: {
   );
   const familyById = new Map(data.families.map(family => [family.id, family]));
   const displayedFamilies = new Set<string>();
-  const displayProducts = tab === "Rates" ? filtered : filtered.filter(p => {
+  const displayProducts = tab === labels.rates ? filtered : filtered.filter(p => {
     if (displayedFamilies.has(p.familyId)) return false;
     displayedFamilies.add(p.familyId);
     return true;
@@ -269,18 +270,18 @@ function App({ profile, signOut, checkSession }: {
   );
   const hasProduct = data.families.some(family => family.id && family.name.trim() && family.variants.some(variant => variant.id));
   const steps = [
-    { title: "Add your first product", action: "Add first product", done: hasProduct,
+    { title: labels.guide.product, action: labels.guide.addFirstProduct, done: hasProduct,
       run: () => open({ kind: "fast-entry" }) },
-    { title: "Set a selling rate", action: "Set rate", done: products.some(product => product.id && !!product.rate && validPrice(product.rate)),
+    { title: labels.guide.rate, action: labels.guide.setRate, done: products.some(product => product.id && !!product.rate && validPrice(product.rate)),
       disabled: !products.length, run: () => open({ kind: "rate-grid", variantIds: products.map(product => product.id) }) },
-    { title: "Add a customer", action: "Add customer", done: data.customers.some(customer =>
-      customer.id && customer.name.trim() && /^\d{10,15}$/.test(customer.phone)),
+    { title: labels.addCustomer, action: labels.addCustomer, done: data.customers.some(customer =>
+      customer.id && customer.name.trim() && /^\d{8,15}$/.test(customer.phone)),
       run: () => open({ kind: "customer" }) },
-    { title: "Prepare a customer link", action: "Prepare link", done: shareActivity.state === "loaded" && shareActivity.shares.some(hasActiveShare),
-      disabled: shareActivity.state === "unsupported", run: () => navigate("Send"),
-      detail: shareActivity.state === "pending" ? "Checking link activity…" :
-        shareActivity.state === "unavailable" ? "Link activity unavailable" :
-        shareActivity.state === "unsupported" ? "Link preparation unavailable" : undefined },
+    { title: labels.guide.link, action: labels.shares.prepare, done: shareActivity.state === "loaded" && shareActivity.shares.some(hasActiveShare),
+      disabled: shareActivity.state === "unsupported", run: () => navigate(labels.send),
+      detail: shareActivity.state === "pending" ? labels.shares.checking :
+        shareActivity.state === "unavailable" ? labels.shares.unavailable :
+        shareActivity.state === "unsupported" ? labels.shares.unsupported : undefined },
   ];
   const guideComplete = steps.every(step => step.done);
 
@@ -320,7 +321,7 @@ function App({ profile, signOut, checkSession }: {
             <LockKeyhole size={17} />
           </span>
           <div>
-            <b>Private preview</b>
+            <b>{labels.privateWorkspace}</b>
             <small>{profile.business_name}</small>
           </div>
         </div>
@@ -335,29 +336,29 @@ function App({ profile, signOut, checkSession }: {
               <Eye size={17} /> Buyer preview
             </a>
             {revision && recordTransport.current && <button className="secondary" onClick={() => {
-              if (tab === "Send") document.getElementById("send-link-activity")?.focus();
+              if (tab === labels.send) document.getElementById("send-link-activity")?.focus();
               else open({ kind: "shares" });
             }}>
-              Share links
+              {labels.shareLinks}
             </button>}
             <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
           </div>
         </header>
-        {tab === "Send" ? (
+        {tab === labels.send ? (
           <main className="send-page">
             <div className="heading">
-              <div><h1 ref={sendHeading} tabIndex={-1}>Send</h1></div>
+              <div><h1 ref={sendHeading} tabIndex={-1}>{labels.send}</h1></div>
             </div>
             <div className="panel send-panel">
               {revision && recordTransport.current
                 ? <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} inline />
-                : <p role="status">{issue || (revision ? "Buyer links are unavailable in this workspace." : "Loading workspace…")}</p>}
+                : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
         ) : <main>
           <div className="heading">
             <div>
-              {filter && tab === "Products" && (
+              {filter && tab === labels.products && (
                 <button
                   className="back"
                   onClick={() =>
@@ -373,26 +374,26 @@ function App({ profile, signOut, checkSession }: {
                 </button>
               )}
               {isLibrary && guideComplete && !showGuide && (
-                <button className="link show-guide" onClick={() => setShowGuide(true)}>Show guide</button>
+                <button className="link show-guide" onClick={() => setShowGuide(true)}>{labels.guide.show}</button>
               )}
               <h1>
-                {tab === "Products"
+                {tab === labels.products
                   ? filter || "Product library"
-                  : tab === "Rates"
+                  : tab === labels.rates
                     ? "Product rates"
                     : "Customers"}
               </h1>
               <p>
                 {isLibrary
                   ? "Organize your products and share the right collection with each buyer."
-                  : tab === "Rates"
+                  : tab === labels.rates
                     ? "Manage internal selling rates by product and unit."
-                    : tab === "Customers"
+                    : tab === labels.customers
                       ? "Manage contacts, permissions and preferred collections."
                       : "Manage the products in this selection."}
               </p>
             </div>
-            {filter && scope === "collection" && tab === "Products" && (
+            {filter && scope === "collection" && tab === labels.products && (
               <button
                 className="secondary"
                 onClick={() => open({ kind: "collection", current: filter })}
@@ -401,22 +402,22 @@ function App({ profile, signOut, checkSession }: {
               </button>
             )}
             <div className="heading-actions">
-              <button className="primary" disabled={!revision || (tab === "Rates" && !filtered.length)}
-                onClick={() => open(tab === "Rates"
+              <button className="primary" disabled={!revision || (tab === labels.rates && !filtered.length)}
+                onClick={() => open(tab === labels.rates
                   ? { kind: "rate-grid", variantIds: filtered.map(p => p.id) }
-                  : tab === "Customers" ? { kind: "customer" } : { kind: "fast-entry" })}>
-                {tab === "Rates" ? <Tags size={17} /> : <Plus size={18} />}
-                {tab === "Rates" ? "Update rates" : tab === "Customers" ? "Add customer" : "New product"}
+                  : tab === labels.customers ? { kind: "customer" } : { kind: "fast-entry" })}>
+                {tab === labels.rates ? <Tags size={17} /> : <Plus size={18} />}
+                {tab === labels.rates ? labels.updateRates : tab === labels.customers ? labels.addCustomer : labels.newProduct}
               </button>
-              <MoreMenu actions={tab === "Rates" ? [{
-                label: "Change all rates", disabled: !revision || !filtered.length,
+              <MoreMenu actions={tab === labels.rates ? [{
+                label: labels.changeAllRates, disabled: !revision || !filtered.length,
                 run: () => open({ kind: "bulk", variantIds: filtered.map(p => p.id) }),
-              }] : tab === "Customers" ? [{
-                label: "Import customers", disabled: !revision, run: () => open({ kind: "customer-import" }),
+              }] : tab === labels.customers ? [{
+                label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
               }] : [
-                { label: "Catalogue Excel", disabled: !revision, run: () => open({ kind: "excel" }) },
-                { label: "Tools", disabled: !revision, run: () => open({ kind: "tools" }) },
-                { label: "Add product", disabled: !revision, run: () => open({ kind: "product" }) },
+                { label: labels.catalogueExcel, disabled: !revision, run: () => open({ kind: "excel" }) },
+                { label: labels.tools, disabled: !revision, run: () => open({ kind: "tools" }) },
+                { label: labels.addProduct, disabled: !revision, run: () => open({ kind: "product" }) },
               ]} />
             </div>
           </div>
@@ -431,8 +432,8 @@ function App({ profile, signOut, checkSession }: {
           {isLibrary && revision && (!guideComplete || showGuide) && (
             <section className="panel start-guide" aria-labelledby="guide-title">
               <div className="guide-header">
-                <h2 id="guide-title">Start here</h2>
-                {showGuide && <button className="link" onClick={() => setShowGuide(false)}>Hide guide</button>}
+                <h2 id="guide-title">{labels.guide.title}</h2>
+                {showGuide && <button className="link" onClick={() => setShowGuide(false)}>{labels.guide.hide}</button>}
               </div>
               <ol>
                 {steps.map((step, index) => (
@@ -442,7 +443,7 @@ function App({ profile, signOut, checkSession }: {
                     </span>
                     <div>
                       <b>{step.title}</b>
-                      {step.done ? <small>Complete</small> : step.detail && <small role="status">{step.detail}</small>}
+                      {step.done ? <small>{labels.guide.complete}</small> : step.detail && <small role="status">{step.detail}</small>}
                     </div>
                     {!step.done && <button className="secondary" disabled={step.disabled} onClick={step.run}>{step.action}</button>}
                   </li>
@@ -462,18 +463,18 @@ function App({ profile, signOut, checkSession }: {
                       ? "Departments"
                       : isDepartment
                         ? "Categories"
-                        : tab === "Products"
+                        : tab === labels.products
                           ? "Products"
-                          : tab === "Rates"
+                          : tab === labels.rates
                             ? "Rate list"
                             : "Customer directory"}
                   </h2>
                   <small>
                     {isLibrary
                       ? `${Object.keys(departments).length} departments · ${data.families.length} products`
-                      : tab === "Customers"
+                      : tab === labels.customers
                         ? `${data.customers.length} contacts`
-                        : tab === "Rates"
+                        : tab === labels.rates
                           ? `${filtered.length} variants`
                           : `${displayProducts.length} products`}
                   </small>
@@ -500,15 +501,15 @@ function App({ profile, signOut, checkSession }: {
                 )}
               </header>
               {isLibrary && noProducts && emptyPanel(
-                "No products yet. Add your first product to start your catalogue.",
-                "Add a product", () => open({ kind: "fast-entry" }), Package,
+                labels.empty.products,
+                labels.empty.addProduct, () => open({ kind: "fast-entry" }), Package,
               )}
               <div className="searchpad">
                 <SearchBox
                   value={query}
                   set={Q}
                   placeholder={
-                    tab === "Customers"
+                    tab === labels.customers
                       ? "Search by name or number"
                       : isLibrary
                         ? "Find a category or product"
@@ -546,16 +547,16 @@ function App({ profile, signOut, checkSession }: {
                   ))}
                 </div>
               )}
-              {tab !== "Customers" &&
+              {tab !== labels.customers &&
                 ((!isLibrary && !isDepartment) || query.trim()) && (
                   <div className="rows">
                     {displayProducts.map(p => {
                       const family = familyById.get(p.familyId)!;
-                      const inRates = tab === "Rates";
+                      const inRates = tab === labels.rates;
                       const rowVariants = inRates ? [p] : family.variants;
                       const draftSize = rowVariants.find(variant => !variant.ready);
                       const hasReadySize = rowVariants.some(variant => variant.ready);
-                      const readiness = draftSize ? (hasReadySize ? "Partly ready" : "Draft") : "Ready";
+                      const readiness = draftSize ? (hasReadySize ? labels.readiness.mixed : labels.readiness.draft) : labels.readiness.ready;
                       return <div className="row" key={p.id}>
                         {p.photo ? (
                           <img className="thumb" src={p.photo} alt="" />
@@ -565,7 +566,7 @@ function App({ profile, signOut, checkSession }: {
                         <div className="grow">
                           <b>{p.name}</b>
                           <small>
-                            {tab === "Rates"
+                            {tab === labels.rates
                               ? [
                                   p.variant,
                                   p.unit,
@@ -578,18 +579,18 @@ function App({ profile, signOut, checkSession }: {
                                 " size(s)"}
                           </small>
                           <span className="readiness" data-ready={!draftSize}>{readiness}</span>
-                          {draftSize && <small>Only Ready sizes appear in the buyer catalogue.</small>}
+                          {draftSize && <small>{labels.readiness.visibility}</small>}
                         </div>
                         {!inRates && draftSize && (
                           <button className="secondary mark-ready" disabled={!revision}
                             onClick={() => open({ kind: "product", family, readyVariantId: draftSize.id })}>
-                            Mark ready
+                            {labels.readiness.mark}
                           </button>
                         )}
-                        {tab === "Rates" && (
+                        {tab === labels.rates && (
                           <span className="rate">{money(p.rate)}</span>
                         )}
-                        {tab === "Rates" && p.ready && p.rate && (
+                        {tab === labels.rates && p.ready && p.rate && (
                           <button
                             className="secondary"
                             onClick={() => open({ kind: "snapshot", id: p.id })}
@@ -602,7 +603,7 @@ function App({ profile, signOut, checkSession }: {
                           aria-label={"Edit " + p.name}
                           onClick={() =>
                             open(
-                              tab === "Rates"
+                              tab === labels.rates
                                 ? { kind: "rate", p }
                                 : {
                                     kind: "product",
@@ -621,15 +622,15 @@ function App({ profile, signOut, checkSession }: {
                       (query ? (
                         <p className="quiet">No results match this search.</p>
                       ) : (
-                        tab === "Rates"
-                          ? emptyPanel("No rates yet. Add a product before setting its selling rate.",
-                              "Add a product", () => open({ kind: "fast-entry" }), Tags)
-                          : emptyPanel("This section has no products. Add a product to get started.",
-                              "Add a product", () => open({ kind: "fast-entry" }), Package)
+                        tab === labels.rates
+                          ? emptyPanel(labels.empty.rates,
+                              labels.empty.addProduct, () => open({ kind: "fast-entry" }), Tags)
+                          : emptyPanel(labels.empty.productSection,
+                              labels.empty.addProduct, () => open({ kind: "fast-entry" }), Package)
                       ))}
                   </div>
                 )}
-              {tab === "Customers" && (
+              {tab === labels.customers && (
                 <div className="rows">
                   {data.customers
                     .filter((c) => matches(c.name + " " + c.phone))
@@ -661,8 +662,8 @@ function App({ profile, signOut, checkSession }: {
                     ))}
                   {revision && (!data.customers.length
                     ? emptyPanel(
-                        "No customers yet. Add a contact to prepare quotations.",
-                        "Add a contact",
+                        labels.empty.customers,
+                        labels.empty.addContact,
                         () => open({ kind: "customer" }), Users,
                       )
                     : !data.customers.some((c) =>
@@ -700,7 +701,7 @@ function App({ profile, signOut, checkSession }: {
                     className="link"
                     onClick={() => open({ kind: "customer" })}
                   >
-                    <UserPlus size={15} /> Add customer
+                    <UserPlus size={15} /> {labels.addCustomer}
                   </button>
                   <button className="secondary wide" disabled={!chosen} onClick={() => chosen && draft(chosen)}>
                     <Send size={17} /> Open quotation
@@ -745,12 +746,12 @@ function App({ profile, signOut, checkSession }: {
           title={
             modal.kind === "product"
               ? modal.family
-                ? modal.readyVariantId ? "Mark size ready" : "Edit product"
-                : "Add product"
+                ? modal.readyVariantId ? labels.readiness.title : "Edit product"
+                : labels.addProduct
               : modal.kind === "customer"
                 ? modal.c
                   ? "Edit customer"
-                  : "Add customer"
+                  : labels.addCustomer
                 : modal.kind === "rate"
                   ? "Update rate"
                   : modal.kind === "snapshot"
@@ -760,14 +761,14 @@ function App({ profile, signOut, checkSession }: {
                         ? "Manage collection"
                         : "Create collection"
                       : modal.kind === "bulk"
-                        ? "Bulk markup"
+                        ? labels.changeAllRates
                         : modal.kind === "excel"
-                          ? "Catalogue Excel"
+                          ? labels.catalogueExcel
                           : modal.kind === "fast-entry" ? "Fast Product Entry"
-                          : modal.kind === "shares" ? "Buyer share links"
-                          : modal.kind === "tools" ? "Catalogue tools"
-                          : modal.kind === "customer-import" ? "Customer import"
-                          : modal.kind === "rate-grid" ? "Bulk Rate Grid" : "Customer quotation"
+                          : modal.kind === "shares" ? labels.shareLinksTitle
+                          : modal.kind === "tools" ? labels.tools
+                          : modal.kind === "customer-import" ? labels.importCustomers
+                          : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
           }
           close={() => void closeDialog()}
         >
