@@ -68,6 +68,7 @@ const navigation = [
   { name: "Products", Icon: LibraryBig },
   { name: "Rates", Icon: Tags },
   { name: "Customers", Icon: Users },
+  { name: "Send", Icon: Send },
 ] as const;
 function Notice({ children }: { children: React.ReactNode }) {
   return <div className="notice">{children}</div>;
@@ -122,6 +123,10 @@ function App({ profile, signOut, checkSession }: {
   const writes = useRef(false);
   const generation = useRef(0);
   const [showGuide, setShowGuide] = useState(false);
+  const sendHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (tab === "Send") sendHeading.current?.focus();
+  }, [tab]);
   const shareActivity = useBuyerShareActivity(profile.id, !!revision && recordTransport.current);
   async function refresh() {
     if (writes.current) return;
@@ -271,7 +276,7 @@ function App({ profile, signOut, checkSession }: {
       customer.id && customer.name.trim() && /^\d{10,15}$/.test(customer.phone)),
       run: () => open({ kind: "customer" }) },
     { title: "Prepare a customer link", action: "Prepare link", done: shareActivity.state === "loaded" && shareActivity.shares.some(hasActiveShare),
-      disabled: shareActivity.state === "unsupported", run: () => open({ kind: "shares" }),
+      disabled: shareActivity.state === "unsupported", run: () => navigate("Send"),
       detail: shareActivity.state === "pending" ? "Checking link activity…" :
         shareActivity.state === "unavailable" ? "Link activity unavailable" :
         shareActivity.state === "unsupported" ? "Link preparation unavailable" : undefined },
@@ -329,13 +334,27 @@ function App({ profile, signOut, checkSession }: {
             <a className="secondary" href={buyerLink("Full catalog")}>
               <Eye size={17} /> Buyer preview
             </a>
-            {revision && recordTransport.current && <button className="secondary" onClick={() => open({ kind: "shares" })}>
+            {revision && recordTransport.current && <button className="secondary" onClick={() => {
+              if (tab === "Send") document.getElementById("send-link-activity")?.focus();
+              else open({ kind: "shares" });
+            }}>
               Share links
             </button>}
             <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
           </div>
         </header>
-        <main>
+        {tab === "Send" ? (
+          <main className="send-page">
+            <div className="heading">
+              <div><h1 ref={sendHeading} tabIndex={-1}>Send</h1></div>
+            </div>
+            <div className="panel send-panel">
+              {revision && recordTransport.current
+                ? <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} inline />
+                : <p role="status">{issue || (revision ? "Buyer links are unavailable in this workspace." : "Loading workspace…")}</p>}
+            </div>
+          </main>
+        ) : <main>
           <div className="heading">
             <div>
               {filter && tab === "Products" && (
@@ -697,7 +716,7 @@ function App({ profile, signOut, checkSession }: {
               </aside>
             )}
           </div>
-        </main>
+        </main>}
       </div>
       {status && (
         <div role="status" className="toast">

@@ -57,10 +57,11 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean) {
   return { ...listing, state: enabled ? listing.state : "unsupported" as const, refresh };
 }
 
-export function BuyerShares({ workspace, profileId, activity }: {
+export function BuyerShares({ workspace, profileId, activity, inline = false }: {
   workspace: Workspace;
   profileId: string;
   activity: ReturnType<typeof useBuyerShareActivity>;
+  inline?: boolean;
 }) {
   const [selection, select] = useState("collection:" + fullCatalog);
   const [days, setDays] = useState(7);
@@ -68,8 +69,27 @@ export function BuyerShares({ workspace, profileId, activity }: {
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
+  const linkField = useRef<HTMLInputElement>(null);
   const { shares, refresh } = activity;
+  const groups = [fullCatalog, ...workspace.collections];
+  const readyFamilies = workspace.families.filter(family => family.variants.some(variant => variant.ready));
+  const readyVariants = new Set(readyFamilies.flatMap(family =>
+    family.variants.filter(variant => variant.ready).map(variant => variant.id)));
   const quotes = (workspace.quoteSnapshots ?? []).filter(quote => quoteRecipientAllowed(workspace, quote));
+  const options = [
+    ...groups.map(group => ({
+      value: "collection:" + group,
+      issue: readyFamilies.some(family => group === fullCatalog || family.collections.includes(group))
+        ? "" : "Mark at least one size in this collection Ready before preparing a link.",
+    })),
+    ...quotes.map(quote => ({
+      value: "quote:" + quote.id,
+      issue: quote.lines.every(line => readyVariants.has(line.variantId))
+        ? "" : "Mark the sizes in this quotation Ready before preparing a link.",
+    })),
+  ];
+  const content = options.find(option => option.value === selection) ?? options[0];
+  const isQuote = content.value.startsWith("quote:");
 
   async function action(args: object) {
     if (busy) return;
@@ -91,38 +111,52 @@ export function BuyerShares({ workspace, profileId, activity }: {
     finally { setBusy(false); }
   }
 
-  return <section className="fields">
-    <p>Choose the verified catalogue or a confirmed quotation to share. The link opens a read-only copy and can be revoked here.</p>
-    <form onSubmit={event => {
+  return <section className="fields buyer-shares">
+    <form className="fields" onSubmit={event => {
       event.preventDefault();
-      const separator = selection.indexOf(":");
-      const kind = selection.slice(0, separator), value = selection.slice(separator + 1);
-      void action({ action: "prepare", days, ...(kind === "quote" ? { quoteId: value } : { collection: value }) });
+      if (content.issue) return;
+      const separator = content.value.indexOf(":");
+      const value = content.value.slice(separator + 1);
+      void action({ action: "prepare", days, ...(isQuote ? { quoteId: value } : { collection: value }) });
     }}>
       <div className="pair">
-        <label>Content<select value={selection} onChange={event => select(event.target.value)}>
-          <optgroup label="Catalogue">{[fullCatalog, ...workspace.collections].map(group =>
+        <label>What to share<select value={content.value} onChange={event => select(event.target.value)}>
+          <optgroup label="Catalogue collections">{groups.map(group =>
             <option key={group} value={`collection:${group}`}>{group}</option>)}</optgroup>
-          <optgroup label="Confirmed quotations">{quotes.map(quote => <option key={quote.id} value={`quote:${quote.id}`}>
+          {quotes.length > 0 && <optgroup label="Confirmed quotations">{quotes.map(quote => <option key={quote.id} value={`quote:${quote.id}`}>
             {quote.customerName} · {new Date(quote.confirmedAt).toLocaleDateString()} · {money(quote.total)}
-          </option>)}</optgroup>
+          </option>)}</optgroup>}
         </select></label>
         <label>Expires after<select value={days} onChange={event => setDays(Number(event.target.value))}>
           {[1, 3, 7, 30].map(day => <option key={day} value={day}>{day} {day === 1 ? "day" : "days"}</option>)}
         </select></label>
       </div>
-      <button className="primary" disabled={busy}>Prepare link</button>
+      <p className="muted">{isQuote
+        ? "The recipient comes from the confirmed quotation. Anyone with the link can open it while access is active."
+        : "Anyone with the collection link can open it until it expires or you revoke it. Collection links contain no rates."}</p>
+      {content.issue && <p role="status">{content.issue}</p>}
+      <button type="submit" className={prepared ? "secondary" : "primary"} disabled={busy || !!content.issue}>Prepare link</button>
     </form>
-    {prepared && <div className="fields">
-      <label>Buyer link<input value={prepared.url} readOnly onFocus={event => event.target.select()} /></label>
-      <button className="secondary" onClick={async () => {
-        try { await navigator.clipboard.writeText(prepared.url); setNotice("Link copied."); }
-        catch { setIssue("Select and copy the link from the field above."); }
+    {prepared && <div className="fields prepared-link">
+      <label>Buyer link<input ref={linkField} value={prepared.url} readOnly onFocus={event => event.target.select()} /></label>
+      <button type="button" className="primary" disabled={busy} onClick={async () => {
+        setIssue("");
+        setNotice("");
+        try {
+          await navigator.clipboard.writeText(prepared.url);
+          setNotice("Link copied. Paste it into your message.");
+        } catch {
+          linkField.current?.focus();
+          linkField.current?.select();
+          setNotice("Copy the selected link from the field.");
+        }
       }}>Copy link</button>
     </div>}
     {issue && <p role="alert">{issue}</p>}
     {notice && <p role="status">{notice}</p>}
-    <section aria-label="Link activity" className="fields">
+    <section aria-label="Link activity" className="fields link-activity">
+      <h2 id={inline ? "send-link-activity" : undefined} tabIndex={inline ? -1 : undefined}>Link activity</h2>
+      {activity.state === "loaded" && !shares.length && <p className="muted">No links prepared yet.</p>}
       {activity.state === "pending" && <p role="status">Checking link activity…</p>}
       {activity.state === "unavailable" && <p role="status">Link activity unavailable.{" "}
         <button type="button" className="link" onClick={() => void refresh()}>Retry</button>

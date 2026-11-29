@@ -1295,3 +1295,17 @@ p[role="alert"] {
 @media (max-width: 620px) {
   .heading-actions { flex: 1 0 100%; }
 }
+
+.rail nav button, .top-actions > .secondary { min-height: 44px; }
+.send-panel { max-width: 48rem; padding: clamp(14px, 3vw, 24px); }
+.buyer-shares :is(button, input, select) { min-height: 44px; }
+.buyer-shares :is(form, .prepared-link) > button { justify-self: start; }
+.buyer-shares p { margin: 0; }
+.buyer-shares .pair { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.buyer-shares .pair > label { min-width: 0; }
+.link-activity { border-top: 1px solid var(--line); padding-top: 14px; }
+.link-activity article { padding: 12px; display: grid; gap: 7px; }
+@media (max-width: 620px) {
+  .rail nav button { gap: 4px; font-size: 13px; }
+  .buyer-shares .pair { grid-template-columns: minmax(0, 1fr); }
+}
