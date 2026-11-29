@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { aboveMrp } from "../../../shared/mrp.mjs";
 import type { Ref } from "react";
 import type { Workspace } from "../../model";
 import { money, variantsOf } from "../../model";
@@ -19,8 +20,8 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
   },[base,variantIds]);
   const visible=candidates.filter(p=>[p.name,p.variant,p.category,p.unit,p.sku].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
   const pages=Math.max(1,Math.ceil(visible.length/pageSize));
-  const editCount=Object.values(edits).filter(e=>e.purchase.trim()||e.rate.trim()).length;
-  function patch(id:string,field:"purchase"|"rate",value:string) {
+  const editCount=Object.values(edits).filter(e=>e.purchase.trim()||e.rate.trim()||e.mrp?.trim()).length;
+  function patch(id:string,field:"purchase"|"rate"|"mrp",value:string) {
     E(old=>({...old,[id]:{...(old[id]??{id,purchase:"",rate:""}),[field]:value}})); I("");
   }
   function review() {
@@ -44,12 +45,13 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
         <div><strong>{p.name} {p.variant}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
         <label>Purchase cost<input aria-label={"New cost for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
         <label>Selling rate<input aria-label={"New rate for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
+        <label>MRP<input aria-label={"New MRP for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.mrp||"Unknown"} value={edits[p.id]?.mrp??""} onChange={e=>patch(p.id,"mrp",e.target.value)}/></label>
       </div>)}
       </div>
       {pages > 1 && <div className="card-actions rate-pagination"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>}
       </> : <><h3>Review rate changes</h3><p>{preview.length} variants will change. Confirm to save the prices shown below.</p>
       <div className="checks">{preview.map(r=><div className="sizebox" key={r.id}><strong>{r.name} {r.variant} · {r.unit}</strong>
-        <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small></div>)}</div></>}
+        <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small><small>MRP: {r.beforeMrp?money(r.beforeMrp):"Unknown"} → {r.mrp?money(r.mrp):"Unknown"}</small>{aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}</div>)}</div></>}
     {issue&&<p role="alert">{issue}</p>}
     <footer><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
       {preview&&<button type="button" className="secondary" disabled={busy} onClick={()=>{V(null);I("");}}>Back</button>}

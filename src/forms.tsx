@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { english, digits, money, featuredCollection, fullCatalog } from "./model";
 import type { Product, Customer, Collection } from "./model";
 import { normalizeRate, validPrice } from "./pricing";
+import { aboveMrp } from "../shared/mrp.mjs";
 type Submit<T> = (value: T) => Promise<void>;
 function Footer({
   busy,
@@ -126,19 +127,21 @@ export function RateForm({
   close,
 }: {
   p: Product;
-  onSave: Submit<string>;
+  onSave: Submit<{rate:string;mrp:string}>;
   close: () => void;
 }) {
   const [value, V] = useState(p.rate),
+    [mrp, M] = useState(p.mrp ?? ""),
     [busy, B] = useState(false),
     [error, E] = useState("");
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!validPrice(value))
       return E("Enter a positive rate with up to two decimal places.");
+    if (mrp.trim() && !validPrice(mrp.trim())) return E("Enter a positive MRP with up to two decimal places.");
     B(true);
     try {
-      await onSave(normalizeRate(value, p.rate));
+      await onSave({rate:normalizeRate(value, p.rate),mrp:mrp.trim()});
       close();
     } catch (e) {
       E((e as Error).message);
@@ -162,6 +165,9 @@ export function RateForm({
           onChange={(e) => V(e.target.value)}
         />
       </label>
+      <label>MRP per {p.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" value={mrp} onChange={event=>M(event.target.value)}/></label>
+      {aboveMrp(value,mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
+      {!!p.mrpHistory?.length&&<details><summary>MRP history</summary>{p.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
       {p.history.length > 0 && (
         <details>
           <summary>Rate history</summary>

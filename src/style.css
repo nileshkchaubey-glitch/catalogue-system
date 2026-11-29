@@ -1513,3 +1513,7 @@ dialog .share-workflow { padding: 0; border: 0; }
 .mrp-warning { color:#92400e; background:#fef3c7; border-radius:6px; padding:7px 9px; overflow-wrap:anywhere; }
 .fast-entry-row .mrp-warning { grid-column:1/-1; }
 @media(min-width:801px) { .workspace-editor .fast-entry-row { grid-template-columns:repeat(5,minmax(0,1fr)) auto; } }
+
+@media(min-width:801px) { .workspace-editor .rate-grid-row { grid-template-columns:1.4fr repeat(3,minmax(0,1fr)); } }
+.rate-values { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.rate-values dd { overflow-wrap:anywhere; }

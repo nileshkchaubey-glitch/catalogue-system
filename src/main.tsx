@@ -53,6 +53,7 @@ import { validPrice } from "./pricing";
 import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
 import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
+import { mrpFields } from "../shared/mrp.mjs";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family; readyVariantId?: string }
@@ -658,6 +659,7 @@ function App({ profile, signOut, checkSession }: {
                         {inRates && <dl className="rate-values">
                           <div><dt>Purchase cost</dt><dd>{p.purchase ? money(p.purchase) : "Pending"}</dd></div>
                           <div><dt>Selling rate</dt><dd className="rate">{p.rate ? money(p.rate) : "Pending"}</dd></div>
+                          <div><dt>MRP</dt><dd>{p.mrp ? money(p.mrp) : "Unknown"}</dd></div>
                         </dl>}
                         <div className="row-actions">
                           {!inRates && draftSize && (
@@ -933,7 +935,7 @@ function App({ profile, signOut, checkSession }: {
             <RateForm
               p={modal.p}
               close={() => D(null)}
-              onSave={(rate) =>
+              onSave={({rate,mrp}) =>
                 saveRates(
                   {
                     ...data,
@@ -943,15 +945,13 @@ function App({ profile, signOut, checkSession }: {
                         : {
                             ...f,
                             variants: f.variants.map((v) =>
-                              v.id !== modal.p.id || v.rate === rate
+                              v.id !== modal.p.id
                                 ? v
                                 : {
                                     ...v,
+                                    ...mrpFields(mrp,v,new Date().toISOString()),
                                     rate,
-                                    history: [
-                                      ...v.history,
-                                      { at: new Date().toISOString(), rate },
-                                    ],
+                                    history: v.rate === rate ? v.history : [...v.history,{at:new Date().toISOString(),rate}],
                                   },
                             ),
                           },

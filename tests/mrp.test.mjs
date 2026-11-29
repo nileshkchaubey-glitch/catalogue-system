@@ -53,3 +53,23 @@ test("Worker narrow record save validates MRP history and stale revisions",async
  assert.equal(value.families[0].variants[0].mrp,"9.50");
  assert.equal((await request(changes,"c0000000-0000-4000-8000-000000000001")).status,409);
 });
+
+test("MRP bulk preview and legacy spreadsheets preserve fields and reject stale changes",async()=>{
+ const {previewRateGrid,applyRateGrid}=await import("../src/features/pricing/rate-grid.ts");
+ const {excelColumns,legacyExcelColumns,previewCatalogueExcel,productExcelRows}=await import("../src/catalogue-excel.ts");
+ const {previewCataloguePaste}=await import("../src/features/product-entry/catalogue-paste.ts");
+ const preview=previewRateGrid(saved,[{id:"v",purchase:"",rate:"",mrp:"9.25"}]);
+ assert.equal(preview[0].beforeMrp,"8.50");
+ const next=applyRateGrid(saved,preview,later);assert.equal(next.families[0].variants[0].mrp,"9.25");
+ assert.deepEqual(next.families[0].variants[0].history,variant.history);
+ assert.throws(()=>applyRateGrid(next,preview,later),/Rates changed/);
+ assert.deepEqual(recordChanges(saved,next).map(row=>row.kind),["variant"]);
+ assert.deepEqual(applyRecordChanges(saved,recordChanges(saved,next)),next);
+ const rows=productExcelRows(saved,false);
+ assert.deepEqual(previewCatalogueExcel(saved,rows,later).workspace,saved);
+ const legacy=[legacyExcelColumns,["f","v","Synthetic tray","Trays","Small","Piece",null,6]];
+ assert.equal(previewCatalogueExcel(saved,legacy,later).workspace.families[0].variants[0].mrp,"8.50");
+ const paste=previewCataloguePaste(saved,excelColumns.join("\t")+"\nf\tv\tSynthetic tray\tTrays\tSmall\tPiece\t\t\t11",later);
+ assert.equal(paste.workspace.families[0].variants[0].mrp,"11.00");
+ assert.throws(()=>previewCatalogueExcel(saved,[excelColumns,["f","v","Synthetic tray","Trays","Small","Piece",null,null,0]],later),/MRP/);
+});

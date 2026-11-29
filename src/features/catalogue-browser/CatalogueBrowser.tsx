@@ -19,12 +19,13 @@ type Props = {
 };
 const states = {draft: labels.readiness.draft, partial: labels.readiness.mixed, ready: labels.readiness.ready};
 function Rates({family}: {family: Family}) {
-  const summary = rateSummary(family);
+  const summary = rateSummary(family), mrp = rateSummary(family,"mrp");
   return <div className="catalogue-rates">
     {summary.ranges.length ? summary.ranges.map(range => <div key={range.unit}>
       <strong>{money(range.low)}{Number(range.low) !== Number(range.high) ? " – " + money(range.high) : ""}</strong>
       <small> / {range.unit}</small>
     </div>) : <small>Rate pending</small>}
+    {mrp.ranges.map(range=><small key={"mrp-"+range.unit}>MRP {money(range.low)}{Number(range.low)!==Number(range.high)?" – "+money(range.high):""} / {range.unit}</small>)}
     {summary.missing > 0 && summary.ranges.length > 0 && <small>{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }

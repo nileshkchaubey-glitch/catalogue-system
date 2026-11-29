@@ -8,11 +8,11 @@ export function productPhoto(family) {
   return family.photo || family.variants.find(v => v.overridePhoto)?.overridePhoto || "";
 }
 
-export function rateSummary(family) {
+export function rateSummary(family, field = "rate") {
   const groups = new Map();
   let missing = 0;
   for (const variant of family.variants) {
-    const price = variant.rate;
+    const price = variant[field];
     if (typeof price !== "string" || !/^\d{1,8}(?:\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
       missing++; continue;
     }

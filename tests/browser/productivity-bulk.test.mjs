@@ -114,3 +114,31 @@ test("bulk markup confirms only selected matches and keeps selling-rate history"
   assert.ok(app.audit.some(entry => entry.pathname.endsWith("/read_catalogue_rate_basis")));
   assert.deepEqual(page.errors, []);
 });
+
+test("private MRP rate grid saves one variant without changing selling history", {timeout:45000},async t=>{
+ const app=await createLocalFixture(t,{relational:true}), browser=await launchChromium(),owner=owners.desktop;
+ t.after(()=>browser.close());
+ const page=await browser.newPage(app.origin,{width:1366,height:900});
+ await page.navigate();
+ await page.focus('document.querySelector("input[name=email]")');await page.type(owner.email);
+ await page.focus('document.querySelector("input[name=password]")');await page.type(owner.password);
+ await page.click(button("Sign in"));
+ await waitFor(()=>page.visible(button("New product")),"workspace");
+ const before=structuredClone(app.rows.get(owner.id).document.families[0].variants[0]);
+ await page.click(button("Rates"));await page.click(button("Update rates"));
+ await waitFor(()=>page.visible(dialog),"rate grid");
+ await page.focus('document.querySelector("dialog input[aria-label^=\'New MRP for\']")');await page.type("12.50");
+ await page.click(button("Review rates"));
+ await waitFor(()=>page.visible(button("Confirm rates")),"MRP review");
+ assert.deepEqual(app.rows.get(owner.id).document.families[0].variants[0],before);
+ await page.click(button("Confirm rates"));
+ await waitFor(async()=>!(await page.visible(dialog)),"MRP saved");
+ const saved=app.rows.get(owner.id).document.families[0].variants[0];
+ assert.equal(saved.mrp,"12.50");assert.deepEqual(saved.history,before.history);assert.equal(saved.rate,before.rate);
+ assert.equal(saved.mrpHistory.length,1);
+ assert.ok(app.audit.some(row=>row.pathname.endsWith("/read_catalogue_rate_basis")));
+ await page.evaluate("location.reload()");
+ await waitFor(()=>page.visible(button("New product")),"reloaded catalogue");
+ assert.equal(await page.visible("document.body.innerText.includes('MRP ₹12.50')"),true);
+ assert.deepEqual(page.errors,[]);
+});
