@@ -29,13 +29,12 @@ import {
   departmentNames,
   variantsOf,
   fullCatalog,
-  featuredCollection,
   empty,
   money,
   buyerLink,
 } from "./model";
 import type { Product, Customer, Workspace, Family } from "./model";
-import { Hero, Dialog, CategoryIcon, MoreMenu } from "./ui";
+import { Dialog, CategoryIcon, MoreMenu } from "./ui";
 import { CustomerForm, RateForm } from "./forms";
 import { FamilyForm, CollectionForm } from "./family";
 import { Snapshot } from "./snapshot";
@@ -48,7 +47,7 @@ import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
 import { RateGridForm } from "./features/pricing/RateGridForm";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
-import { BuyerShares, SharedCatalogue, hasActiveShare, useBuyerShareActivity } from "./buyer-shares";
+import { BuyerShares, SharedCatalogue, useBuyerShareActivity } from "./buyer-shares";
 import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import { validPrice } from "./pricing";
 import "./style.css";
@@ -59,7 +58,7 @@ type Modal =
   | { kind: "customer"; c?: Customer }
   | { kind: "rate"; p: Product }
   | { kind: "draft"; customerId: string }
-  | { kind: "bulk"; variantIds: string[] }
+  | { kind: "bulk"; variantIds: string[]; search: string }
   | { kind: "excel" }
   | { kind: "fast-entry" }
   | { kind: "shares" }
@@ -73,6 +72,9 @@ const navigation = [
   { name: labels.customers, Icon: Users },
   { name: labels.send, Icon: Send },
 ] as const;
+function quantity(count: number, single: string, plural = single + "s") {
+  return count + " " + (count === 1 ? single : plural);
+}
 function Notice({ children }: { children: React.ReactNode }) {
   return <div className="notice">{children}</div>;
 }
@@ -80,15 +82,18 @@ function SearchBox({
   value,
   set,
   placeholder,
+  inputRef,
 }: {
   value: string;
   set: (s: string) => void;
   placeholder: string;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   return (
     <div className="search">
       <Search size={16} />
       <input
+        ref={inputRef}
         aria-label={placeholder}
         placeholder={placeholder}
         value={value}
@@ -119,6 +124,11 @@ function App({ profile, signOut, checkSession }: {
   const { departments } = data;
   const orderedDepartments = departmentNames(departments, data.departmentOrder);
   const productForm = useRef<HTMLFormElement>(null);
+  const directorySearch = useRef<HTMLInputElement>(null);
+  function clearSearch() {
+    Q("");
+    directorySearch.current?.focus();
+  }
   const products = data.families.flatMap(variantsOf);
   const version = useRef("");
   const recordTransport = useRef(false);
@@ -126,7 +136,8 @@ function App({ profile, signOut, checkSession }: {
   const writes = useRef(false);
   const generation = useRef(0);
   const [showGuide, setShowGuide] = useState(false);
-  const sendHeading = useRef<HTMLHeadingElement>(null);
+  const workspaceHeading = useRef<HTMLHeadingElement>(null);
+  const focusFolderHeading = useRef(false);
   const guideToggle = useRef<HTMLButtonElement>(null);
   const restoreGuideFocus = useRef(false);
   useLayoutEffect(() => {
@@ -135,10 +146,15 @@ function App({ profile, signOut, checkSession }: {
       guideToggle.current?.focus({ preventScroll: true });
     }
   }, [showGuide]);
-  useEffect(() => {
-    if (tab === labels.send) sendHeading.current?.focus({ preventScroll: true });
-  }, [tab]);
-  const shareActivity = useBuyerShareActivity(profile.id, !!revision && recordTransport.current);
+  useLayoutEffect(() => {
+    if (tab === labels.send || focusFolderHeading.current) {
+      focusFolderHeading.current = false;
+      workspaceHeading.current?.focus({ preventScroll: true });
+    }
+  }, [tab, filter, scope]);
+  const shareActivity = useBuyerShareActivity(
+    profile.id, !!revision && recordTransport.current, tab === labels.send || modal?.kind === "shares",
+  );
   async function refresh() {
     if (writes.current) return;
     const ticket = ++generation.current;
@@ -234,8 +250,10 @@ function App({ profile, signOut, checkSession }: {
   const viewFilter = (v: string, kind: typeof scope = "collection") => {
     setScope(kind);
     T(labels.products);
+    focusFolderHeading.current = filter !== v || scope !== kind || tab !== labels.products;
     F(v);
     Q("");
+    window.scrollTo(0, 0);
   };
   const chosen = data.customers.find((c) => c.id === selected);
   function choose(c?: Customer) {
@@ -245,8 +263,9 @@ function App({ profile, signOut, checkSession }: {
     open({ kind: "draft", customerId: c.id });
   }
   const productDepartment = (category: string) => departmentOf(departments, category);
-  const matches = (s: string) =>
-    s.toLowerCase().includes(query.toLowerCase().trim());
+  const search = query.trim();
+  const searchTerm = search.toLowerCase();
+  const matches = (s: string) => s.toLowerCase().includes(searchTerm);
   const isLibrary = tab === labels.products && !filter;
   const isDepartment = tab === labels.products && scope === "department" && !!filter;
   const filtered = products.filter(
@@ -278,6 +297,7 @@ function App({ profile, signOut, checkSession }: {
       matches(key) ||
       (isLibrary && departments[key].some((cat) => matches(cat))),
   );
+  const visibleCustomers = data.customers.filter(c => matches(c.name + " " + c.phone));
   const hasProduct = data.families.some(family => family.id && family.name.trim() && family.variants.some(variant => variant.id));
   const steps = [
     { title: labels.guide.product, action: labels.guide.addFirstProduct, done: hasProduct,
@@ -287,13 +307,15 @@ function App({ profile, signOut, checkSession }: {
     { title: labels.guide.customer, action: labels.addCustomer, done: data.customers.some(customer =>
       customer.id && customer.name.trim() && /^\d{8,15}$/.test(customer.phone)),
       run: () => open({ kind: "customer" }) },
-    { title: labels.guide.link, action: labels.shares.prepare, done: shareActivity.state === "loaded" && shareActivity.shares.some(hasActiveShare),
+    { title: labels.guide.link, action: labels.shares.prepare, done: shareActivity.hasPrepared,
       disabled: shareActivity.state === "unsupported", run: () => navigate(labels.send),
       detail: shareActivity.state === "pending" ? labels.shares.checking :
         shareActivity.state === "unavailable" ? labels.shares.unavailable :
         shareActivity.state === "unsupported" ? labels.shares.unsupported : undefined },
   ];
-  const guideComplete = steps.every(step => step.done);
+  const completedSteps = steps.filter(step => step.done).length;
+  const guideComplete = completedSteps === steps.length;
+  const nextStep = steps.find(step => !step.done && !step.disabled);
   function toggleGuide() {
     restoreGuideFocus.current = true;
     setShowGuide(visible => !visible);
@@ -317,7 +339,7 @@ function App({ profile, signOut, checkSession }: {
           <b>Catalog Studio</b>
         </div>
         <span className="rail-label">WORKSPACE</span>
-        <nav>
+        <nav aria-label="Workspace">
           {navigation.map(({ name, Icon }) => (
             <button
               key={name}
@@ -364,15 +386,18 @@ function App({ profile, signOut, checkSession }: {
         {tab === labels.send ? (
           <main className="send-page">
             <div className="heading">
-              <div><h1 ref={sendHeading} tabIndex={-1}>{labels.send}</h1></div>
+              <div>
+                <h1 ref={workspaceHeading} tabIndex={-1}>{labels.send}</h1>
+                <p>Prepare a catalogue or quotation link for a buyer.</p>
+              </div>
             </div>
-            <div className="panel send-panel">
+            <div className="send-panel">
               {revision && recordTransport.current
                 ? <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
-        ) : <main>
+        ) : <main className="workspace-page">
           <div className="heading">
             <div>
               {filter && tab === labels.products && (
@@ -390,10 +415,7 @@ function App({ profile, signOut, checkSession }: {
                     : "Product library"}
                 </button>
               )}
-              {isLibrary && guideComplete && !showGuide && (
-                <button ref={guideToggle} className="link show-guide" onClick={toggleGuide}>{labels.guide.show}</button>
-              )}
-              <h1>
+              <h1 ref={workspaceHeading} tabIndex={-1}>
                 {tab === labels.products
                   ? filter || "Product library"
                   : tab === labels.rates
@@ -402,12 +424,12 @@ function App({ profile, signOut, checkSession }: {
               </h1>
               <p>
                 {isLibrary
-                  ? "Organize your products and share the right collection with each buyer."
+                  ? "Browse your departments or search for a product."
                   : tab === labels.rates
-                    ? "Manage internal selling rates by product and unit."
+                    ? "Review and update purchase costs and selling rates by size."
                     : tab === labels.customers
                       ? "Manage contacts, permissions and preferred collections."
-                      : "Manage the products in this selection."}
+                      : isDepartment ? "Open a category to see its products." : ""}
               </p>
             </div>
             {filter && scope === "collection" && tab === labels.products && (
@@ -427,8 +449,8 @@ function App({ profile, signOut, checkSession }: {
                 {tab === labels.rates ? labels.updateRates : tab === labels.customers ? labels.addCustomer : labels.newProduct}
               </button>
               <MoreMenu actions={tab === labels.rates ? [{
-                label: labels.changeAllRates, disabled: !revision || !filtered.length,
-                run: () => open({ kind: "bulk", variantIds: filtered.map(p => p.id) }),
+                label: labels.bulkMarkup, disabled: !revision || !filtered.length,
+                run: () => open({ kind: "bulk", variantIds: filtered.map(p => p.id), search }),
               }] : tab === labels.customers ? [{
                 label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
               }] : [
@@ -436,6 +458,9 @@ function App({ profile, signOut, checkSession }: {
                 { label: labels.tools, disabled: !revision, run: () => open({ kind: "tools" }) },
                 { label: labels.addProduct, disabled: !revision, run: () => open({ kind: "product" }) },
               ]} />
+              {isLibrary && guideComplete && !showGuide && (
+                <button ref={guideToggle} className="link show-guide" onClick={toggleGuide}>{labels.guide.show}</button>
+              )}
             </div>
           </div>
           {issue && (
@@ -450,11 +475,12 @@ function App({ profile, signOut, checkSession }: {
             <section className="panel start-guide" aria-labelledby="guide-title">
               <div className="guide-header">
                 <h2 id="guide-title">{labels.guide.title}</h2>
+                <small className="guide-progress">{completedSteps} of {steps.length} complete</small>
                 {guideComplete && showGuide && <button ref={guideToggle} className="link" onClick={toggleGuide}>{labels.guide.hide}</button>}
               </div>
               <ol>
                 {steps.map((step, index) => (
-                  <li key={step.title} data-complete={!!step.done}>
+                  <li key={step.title} data-complete={!!step.done} data-next={step === nextStep}>
                     <span className="guide-marker" aria-hidden="true">
                       {step.done ? <Check size={16} /> : index + 1}
                     </span>
@@ -468,35 +494,30 @@ function App({ profile, signOut, checkSession }: {
               </ol>
             </section>
           )}
-          {isLibrary && !noProducts && data.collections.includes(featuredCollection) && (
-            <Hero open={() => viewFilter(featuredCollection)} />
-          )}
           <div className={isLibrary ? "columns" : "onecol"}>
-            <section className="panel">
+            <section className="panel directory">
               <header className="panelhead">
                 <div>
                   <h2>
-                    {isLibrary
-                      ? "Departments"
-                      : isDepartment
-                        ? "Categories"
-                        : tab === labels.products
-                          ? "Products"
+                    {tab === labels.products
+                      ? search ? "Search results" : isLibrary ? "Departments" : isDepartment ? "Categories" : "Products"
                           : tab === labels.rates
                             ? "Rate list"
                             : "Customer directory"}
                   </h2>
                   <small>
-                    {isLibrary
-                      ? `${Object.keys(departments).length} departments · ${data.families.length} products`
-                      : tab === labels.customers
-                        ? `${data.customers.length} contacts`
-                        : tab === labels.rates
-                          ? `${filtered.length} variants`
-                          : `${displayProducts.length} products`}
+                    {tab === labels.customers
+                      ? search ? `${visibleCustomers.length} of ${data.customers.length} contacts` : quantity(data.customers.length, "contact")
+                      : tab === labels.rates
+                        ? search ? `${filtered.length} of ${products.length} variants` : quantity(filtered.length, "variant")
+                        : search
+                          ? `${quantity(folders.length, "folder")} · ${quantity(displayProducts.length, "product")}`
+                          : isLibrary || isDepartment
+                            ? `${quantity(folders.length, isLibrary ? "department" : "category", isLibrary ? "departments" : "categories")} · ${quantity(isLibrary ? data.families.length : displayProducts.length, "product")}`
+                            : quantity(displayProducts.length, "product")}
                   </small>
                 </div>
-                {isLibrary && (
+                {isLibrary && (!search || folders.length > 0) && (
                   <div className="toggle">
                     <button
                       aria-label="Row view"
@@ -524,6 +545,7 @@ function App({ profile, signOut, checkSession }: {
               <div className="searchpad">
                 <SearchBox
                   value={query}
+                  inputRef={directorySearch}
                   set={Q}
                   placeholder={
                     tab === labels.customers
@@ -534,39 +556,47 @@ function App({ profile, signOut, checkSession }: {
                   }
                 />
               </div>
-              {(isLibrary || isDepartment) && (
-                <div className={"folders " + (listMode ? "grid" : "")}>
-                  {folders.map((c) => (
-                    <button
-                      className="folder"
-                      key={c}
-                      onClick={() =>
-                        viewFilter(c, isLibrary ? "department" : "category")
-                      }
-                    >
-                      <CategoryIcon
-                        category={isLibrary ? departments[c][0] : c}
-                      />
-                      <div className="grow">
-                        <b>{c}</b>
-                        {isLibrary && (
-                          <small>{departments[c].join(" · ")}</small>
-                        )}
-                      </div>
-                      <small>
-                        {isLibrary
-                          ? departments[c].length + " categories"
-                          : data.families.filter((f) => f.category === c)
-                              .length + " products"}
-                      </small>
-                      <ChevronRight size={16} />
-                    </button>
-                  ))}
-                </div>
+              {tab === labels.products && displayProducts.length > 0 &&
+                (!isLibrary && !isDepartment || search) && displayProducts.some(p =>
+                  familyById.get(p.familyId)?.variants.some(variant => !variant.ready)) &&
+                <p className="directory-note">{labels.readiness.visibility}</p>}
+              {folders.length > 0 && (
+                <>
+                  {search && <h3 className="result-heading">Matching folders</h3>}
+                  <div className={"folders " + (listMode ? "grid" : "")}>
+                    {folders.map((c) => (
+                      <button
+                        className="folder"
+                        key={c}
+                        onClick={() =>
+                          viewFilter(c, isLibrary ? "department" : "category")
+                        }
+                      >
+                        <CategoryIcon
+                          category={isLibrary ? departments[c][0] : c}
+                        />
+                        <div className="grow">
+                          <b>{c}</b>
+                          {isLibrary && (
+                            <small>{departments[c].join(" · ")}</small>
+                          )}
+                        </div>
+                        <small>
+                          {isLibrary
+                            ? quantity(departments[c].length, "category", "categories")
+                            : quantity(data.families.filter(f => f.category === c).length, "product")}
+                        </small>
+                        <ChevronRight size={16} />
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
               {tab !== labels.customers &&
-                ((!isLibrary && !isDepartment) || query.trim()) && (
+                ((!isLibrary && !isDepartment) || search) && (
                   <div className="rows">
+                    {search && displayProducts.length > 0 && tab === labels.products &&
+                      <h3 className="result-heading">Matching products</h3>}
                     {displayProducts.map(p => {
                       const family = familyById.get(p.familyId)!;
                       const inRates = tab === labels.rates;
@@ -574,118 +604,84 @@ function App({ profile, signOut, checkSession }: {
                       const draftSize = rowVariants.find(variant => !variant.ready);
                       const hasReadySize = rowVariants.some(variant => variant.ready);
                       const readiness = draftSize ? (hasReadySize ? labels.readiness.mixed : labels.readiness.draft) : labels.readiness.ready;
-                      return <div className="row" key={p.id}>
-                        {p.photo ? (
-                          <img className="thumb" src={p.photo} alt="" />
-                        ) : (
-                          <CategoryIcon category={p.category} />
-                        )}
-                        <div className="grow">
-                          <b>{p.name}</b>
-                          <small>
-                            {tab === labels.rates
-                              ? [
-                                  p.variant,
-                                  p.unit,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")
-                              : p.category +
-                                " · " +
-                                family.variants.length +
-                                " size(s)"}
-                          </small>
-                          <span className="readiness" data-ready={!draftSize}>{readiness}</span>
-                          {draftSize && <small>{labels.readiness.visibility}</small>}
+                      const photo = inRates ? p.photo : family.photo || p.photo;
+                      const name = inRates ? [p.name, p.variant].filter(Boolean).join(" · ") : p.name;
+                      return <div className={inRates ? "row rate-row" : "row product-row"} key={inRates ? p.id : family.id}>
+                        <div className="row-identity">
+                          {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> :
+                            <CategoryIcon category={p.category} />}
+                          <div className="grow">
+                            <b>{p.name}</b>
+                            <small>{inRates ? [p.variant, p.unit].filter(Boolean).join(" · ") :
+                              p.category + " · " + quantity(family.variants.length, "size")}</small>
+                            <span className="readiness" data-ready={!draftSize}>{readiness}</span>
+                          </div>
                         </div>
-                        {!inRates && draftSize && (
-                          <button className="secondary mark-ready" disabled={!revision}
-                            onClick={() => open({ kind: "product", family, readyVariantId: draftSize.id })}>
-                            {labels.readiness.mark}
+                        {inRates && <dl className="rate-values">
+                          <div><dt>Purchase cost</dt><dd>{p.purchase ? money(p.purchase) : "Pending"}</dd></div>
+                          <div><dt>Selling rate</dt><dd className="rate">{p.rate ? money(p.rate) : "Pending"}</dd></div>
+                        </dl>}
+                        <div className="row-actions">
+                          {!inRates && draftSize && (
+                            <button className="secondary mark-ready" disabled={!revision}
+                              onClick={() => open({ kind: "product", family, readyVariantId: draftSize.id })}>
+                              {labels.readiness.mark}
+                            </button>
+                          )}
+                          {inRates && p.ready && p.rate && (
+                            <button className="secondary" disabled={!revision} onClick={() => open({ kind: "snapshot", id: p.id })}>
+                              <Send size={15} /> Snapshot
+                            </button>
+                          )}
+                          <button className="iconbtn" disabled={!revision} aria-label={"Edit " + name}
+                            onClick={() => open(inRates ? { kind: "rate", p } : { kind: "product", family })}>
+                            <Pencil size={16} />
                           </button>
-                        )}
-                        {tab === labels.rates && (
-                          <span className="rate">{money(p.rate)}</span>
-                        )}
-                        {tab === labels.rates && p.ready && p.rate && (
-                          <button
-                            className="secondary"
-                            onClick={() => open({ kind: "snapshot", id: p.id })}
-                          >
-                            <Send size={15} /> Snapshot
-                          </button>
-                        )}
-                        <button
-                          className="iconbtn"
-                          aria-label={"Edit " + p.name}
-                          onClick={() =>
-                            open(
-                              tab === labels.rates
-                                ? { kind: "rate", p }
-                                : {
-                                    kind: "product",
-                                    family,
-                                  },
-                            )
-                          }
-                        >
-                          <Pencil size={16} />
-                        </button>
+                        </div>
                       </div>;
                     })}
                     {!!revision && filtered.length === 0 &&
                       !(isLibrary && noProducts) &&
                       (!(isLibrary || isDepartment) || !folders.length) &&
-                      (query ? (
-                        <p className="quiet">No results match this search.</p>
-                      ) : (
-                        tab === labels.rates
-                          ? emptyPanel(labels.empty.rates,
-                              labels.empty.addProduct, () => open({ kind: "fast-entry" }), Tags)
-                          : emptyPanel(labels.empty.productSection,
-                              labels.empty.addProduct, () => open({ kind: "fast-entry" }), Package)
-                      ))}
+                      (search && !noProducts
+                        ? emptyPanel("No products match this search.", "Clear search", clearSearch, Search)
+                        : tab === labels.rates
+                          ? emptyPanel(labels.empty.rates, labels.empty.addProduct, () => open({ kind: "fast-entry" }), Tags)
+                          : emptyPanel(labels.empty.productSection, labels.empty.addProduct, () => open({ kind: "fast-entry" }), Package))}
                   </div>
                 )}
               {tab === labels.customers && (
                 <div className="rows">
-                  {data.customers
-                    .filter((c) => matches(c.name + " " + c.phone))
-                    .map((c) => (
-                      <div className="row" key={c.id}>
-                        <span className="tileicon blue">
-                          <Users size={19} />
-                        </span>
+                  {visibleCustomers.map(c => (
+                    <div className="row customer-row" key={c.id}>
+                      <div className="row-identity">
+                        <span className="tileicon blue"><Users size={19} aria-hidden="true" /></span>
                         <div className="grow">
                           <b>{c.name}</b>
-                          <small>
-                            +{c.phone} · {c.collection}
-                          </small>
+                          <small>+{c.phone} · {c.collection}</small>
+                          <span className="readiness" data-ready={c.consent}>
+                            {c.consent ? "WhatsApp consent recorded" : "WhatsApp consent pending"}
+                          </span>
                         </div>
-                        <button
-                          className="iconbtn"
-                          aria-label={"Edit " + c.name}
-                          onClick={() => open({ kind: "customer", c })}
-                        >
-                          <Pencil size={16} />
-                        </button>
-                        <button
-                          className="secondary"
-                          onClick={() => draft(c)}
-                        >
+                      </div>
+                      <div className="row-actions">
+                        <button className="secondary" disabled={!revision} onClick={() => draft(c)}>
                           <Send size={15} /> Quotation
                         </button>
+                        <button className="iconbtn" disabled={!revision} aria-label={"Edit " + c.name}
+                          onClick={() => open({ kind: "customer", c })}>
+                          <Pencil size={16} />
+                        </button>
                       </div>
-                    ))}
+                    </div>
+                  ))}
                   {revision && (!data.customers.length
                     ? emptyPanel(
                         labels.empty.customers,
                         labels.empty.addContact,
                         () => open({ kind: "customer" }), Users,
                       )
-                    : !data.customers.some((c) =>
-                        matches(c.name + " " + c.phone),
-                      ) && <p className="quiet">No matching contacts.</p>)}
+                    : !visibleCustomers.length && emptyPanel("No matching contacts.", "Clear search", clearSearch, Search))}
                 </div>
               )}
             </section>
@@ -716,6 +712,7 @@ function App({ profile, signOut, checkSession }: {
                   </label>
                   <button
                     className="link"
+                    disabled={!revision}
                     onClick={() => open({ kind: "customer" })}
                   >
                     <UserPlus size={15} /> {labels.addCustomer}
@@ -725,6 +722,7 @@ function App({ profile, signOut, checkSession }: {
                   </button>
                   <button
                     className="secondary wide"
+                    disabled={!revision || !products.length}
                     onClick={() => open({ kind: "snapshot" })}
                   >
                     <Package size={16} /> Product snapshot
@@ -778,7 +776,7 @@ function App({ profile, signOut, checkSession }: {
                         ? "Manage collection"
                         : "Create collection"
                       : modal.kind === "bulk"
-                        ? labels.changeAllRates
+                        ? labels.bulkMarkup
                         : modal.kind === "excel"
                           ? labels.catalogueExcel
                           : modal.kind === "fast-entry" ? "Fast Product Entry"
@@ -790,6 +788,8 @@ function App({ profile, signOut, checkSession }: {
           }
           close={() => void closeDialog()}
           restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
+          className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
+            ? "workspace-editor" : undefined}
         >
           {modal.kind === "product" && (
             <FamilyForm
@@ -936,7 +936,7 @@ function App({ profile, signOut, checkSession }: {
             <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} />
           )}
           {modal.kind === "bulk" && (
-            <BulkPricingForm workspace={data} variantIds={modal.variantIds} save={saveRates} close={() => D(null)} />
+            <BulkPricingForm workspace={data} variantIds={modal.variantIds} search={modal.search} save={saveRates} close={() => D(null)} />
           )}
           {modal.kind === "rate-grid" && <RateGridForm workspace={data} variantIds={modal.variantIds} formRef={productForm}
             save={saveRates} close={()=>D(null)} cancel={()=>void closeDialog()}/>}

@@ -193,74 +193,77 @@ export function FamilyForm({
       }}>
       <small className="state-pill" role="status">{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
       <fieldset disabled={busy} className="fields">
-        <label>
-          Product name
-          <input
-            maxLength={100}
-            value={f.name}
-            onChange={(e) => set({ ...f, name: e.target.value })}
-          />
-        </label>
-        <div className="pair">
+        <section className="sizebox product-details">
+          <h3>Product details</h3>
           <label>
-            Department
-            <select
-              value={department}
-              onChange={(e) =>
-                set({ ...f, category: departments[e.target.value][0] })
-              }
-            >
-              {departmentOrder.map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
+            Product name
+            <input
+              maxLength={100}
+              value={f.name}
+              onChange={(e) => set({ ...f, name: e.target.value })}
+            />
           </label>
-          <label>
-            Category
-            <select
-              value={f.category}
-              onChange={(e) => set({ ...f, category: e.target.value })}
-            >
-              {(departments[department] ?? []).map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="pills">
-          {(["Department", "Category", "Collection"] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => {
-                add(kind);
-                N("");
-                K("");
-                E("");
-              }}
-            >
-              + {kind}
-            </button>
-          ))}
-        </div>
-        {adding && (
-          <section className="sizebox">
+          <div className="pair">
             <label>
-              New {adding.toLowerCase()} name
-              <input autoFocus maxLength={100} value={newName} onChange={(e) => N(e.target.value)} />
+              Department
+              <select
+                value={department}
+                onChange={(e) =>
+                  set({ ...f, category: departments[e.target.value][0] })
+                }
+              >
+                {departmentOrder.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
             </label>
-            {adding === "Department" && (
+            <label>
+              Category
+              <select
+                value={f.category}
+                onChange={(e) => set({ ...f, category: e.target.value })}
+              >
+                {(departments[department] ?? []).map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="pills">
+            {(["Department", "Category", "Collection"] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => {
+                  add(kind);
+                  N("");
+                  K("");
+                  E("");
+                }}
+              >
+                + {kind}
+              </button>
+            ))}
+          </div>
+          {adding && (
+            <section className="sizebox">
               <label>
-                First category
-                <input maxLength={100} value={firstCategory} onChange={(e) => K(e.target.value)} />
+                New {adding.toLowerCase()} name
+                <input autoFocus maxLength={100} value={newName} onChange={(e) => N(e.target.value)} />
               </label>
-            )}
-            <div className="pills">
-              <button type="button" onClick={create}>Add {adding.toLowerCase()}</button>
-              <button type="button" onClick={() => add("")}>Cancel addition</button>
-            </div>
-          </section>
-        )}
+              {adding === "Department" && (
+                <label>
+                  First category
+                  <input maxLength={100} value={firstCategory} onChange={(e) => K(e.target.value)} />
+                </label>
+              )}
+              <div className="pills">
+                <button type="button" onClick={create}>Add {adding.toLowerCase()}</button>
+                <button type="button" onClick={() => add("")}>Cancel addition</button>
+              </div>
+            </section>
+          )}
+        </section>
         <Gallery
           profileId={profileId}
           pictures={[f.photo, ...f.gallery].filter(Boolean)}
@@ -294,7 +297,7 @@ export function FamilyForm({
         </details>
         <section className="sizebox">
           <header>
-            <h3>Sizes &amp; variants</h3>
+            <h3>Sizes and rates</h3>
             <button
               className="link"
               type="button"
@@ -308,6 +311,7 @@ export function FamilyForm({
               Add size
             </button>
           </header>
+          {!readyVariantId && <p className="muted">{labels.readiness.visibility}</p>}
           {f.variants.length > 1 && (
             <div className="pills">
               {f.variants.map((item, i) => (
@@ -354,23 +358,25 @@ export function FamilyForm({
                 onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
             </label>}
           </div>
-          <label>
-            Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
-            <input
-              inputMode="decimal"
-              value={v.purchase}
-              onChange={(e) => patchVariant(v.id, { purchase: e.target.value })}
-            />
-          </label>
-          <label>
-            Selling price per {v.unit.toLowerCase()} (INR) <small>Optional</small>
-            <input
-              inputMode="decimal"
-              placeholder="Enter rate for this size"
-              value={v.rate}
-              onChange={(e) => patchVariant(v.id, { rate: e.target.value })}
-            />
-          </label>
+          <div className="pair">
+            <label>
+              Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
+              <input
+                inputMode="decimal"
+                value={v.purchase}
+                onChange={(e) => patchVariant(v.id, { purchase: e.target.value })}
+              />
+            </label>
+            <label>
+              Selling price per {v.unit.toLowerCase()} (INR) <small>Optional</small>
+              <input
+                inputMode="decimal"
+                placeholder="Enter rate for this size"
+                value={v.rate}
+                onChange={(e) => patchVariant(v.id, { rate: e.target.value })}
+              />
+            </label>
+          </div>
           <details className="fold">
             <summary>Calculate selling price</summary>
             <label>

@@ -33,8 +33,10 @@ Collection links contain no rates and have no individual recipient binding.
 Confirmed quotation links use the existing recipient and consent rules.
 Copying prepares a handoff to your messaging app. Link activity records a send
 only when the owner chooses Mark sent. The owner history returns the latest
-100 links, and guide progress uses the unexpired, unrevoked entries in that
-response.
+100 links. A recorded preparation completes the guide step, including
+expired and revoked links. An unavailable history leaves the step unverified
+unless preparation was already observed in the current owner session. The
+Send screen uses current activity to determine whether a link can be copied.
 
 ## Historical preparation and recovery reference
 

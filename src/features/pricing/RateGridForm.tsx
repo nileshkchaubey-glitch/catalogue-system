@@ -35,18 +35,19 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
   }
   return <form ref={formRef} data-dirty={editCount>0} data-working={busy} noValidate onSubmit={e=>{e.preventDefault();if(!preview)review();else void confirm();}}>
     {!preview ? <>
-      <p className="muted">Enter new purchase or selling prices for any listed variant. Blank fields keep existing prices. Review all changes before saving.</p>
+      <p className="muted">Enter new prices in INR. Blank fields keep the current prices. Review changes before saving.</p>
       <label>Find variant<input autoFocus value={query} onChange={e=>{Q(e.target.value);P(0);}}/></label>
-      <p>{visible.length} matching variants · {editCount} edited</p>
+      <p className="scope-note">{visible.length} of {candidates.length} available variants · {editCount} edited</p>
+      {!visible.length && <p className="muted">No variants match this search.</p>}
       <div className="fast-entry-grid">
       {visible.slice(page*pageSize,(page+1)*pageSize).map(p=><div className="rate-grid-row" key={p.id}>
         <div><strong>{p.name} {p.variant}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
-        <label>New cost (INR)<input aria-label={"New cost for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
-        <label>New rate (INR)<input aria-label={"New rate for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
+        <label>Purchase cost<input aria-label={"New cost for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
+        <label>Selling rate<input aria-label={"New rate for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
       </div>)}
       </div>
-      <div className="card-actions"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>
-      </> : <><h3>Review rate changes</h3><p>{preview.length} variants will change. Existing prices and all untouched records are preserved.</p>
+      {pages > 1 && <div className="card-actions rate-pagination"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>}
+      </> : <><h3>Review rate changes</h3><p>{preview.length} variants will change. Confirm to save the prices shown below.</p>
       <div className="checks">{preview.map(r=><div className="sizebox" key={r.id}><strong>{r.name} {r.variant} · {r.unit}</strong>
         <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small></div>)}</div></>}
     {issue&&<p role="alert">{issue}</p>}

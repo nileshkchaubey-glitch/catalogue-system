@@ -84,8 +84,10 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat || document.querySelector("dialog[data-confirm][open]")) return;
       if (e.key.toLowerCase() === "s" || e.key === "Enter") { e.preventDefault(); void save(e.key === "Enter"); }
     }}>
-    <p className="muted">{labels.readiness.entryIntroduction} {labels.readiness.visibility}</p>
-    <small className="state-pill" role="status">{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
+    <div className="editor-intro">
+      <p className="muted">{labels.readiness.entryIntroduction}</p>
+      <small className="state-pill" role="status">{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
+    </div>
     <fieldset disabled={busy} className="fields">
       {workspace.entryRecovery && <button type="button" className="secondary" onClick={async () => {
         const recovered = workspace.entryRecovery?.entry;
@@ -93,31 +95,27 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         if (!departmentOf(workspace.departments, recovered.category)) { setIssue("The saved category is unavailable."); return; }
         setDraft(recovered); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
-      <details className="fold"><summary>Duplicate a product template</summary>
-        <label>Existing product<select value={source} onChange={e => setSource(e.target.value)}>
-          <option value="">Choose product</option>{workspace.families.map(f => <option key={f.id} value={f.id}>{f.name} · {f.category}</option>)}
-        </select></label>
-        <label className="check"><input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />Reuse shared photos (verify before publishing)</label>
-        <button type="button" className="secondary" disabled={!source} onClick={() => void copy()}>Copy as new draft</button>
-        <small>Prices, variant photos, readiness and history are never copied.</small>
-      </details>
-      <label>Product name<input ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
-      <div className="pair">
-        <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
-          {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
-        <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
-          {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
-      </div>
-      <details className="fold"><summary>Collections ({draft.collections.length})</summary>
-        {workspace.collections.map(c => <label className="check" key={c}><input type="checkbox" checked={draft.collections.includes(c)}
-          onChange={e => patch({ collections: e.target.checked ? [...draft.collections,c] : draft.collections.filter(x => x !== c) })}/>{c}</label>)}
-      </details>
-      <details className="fold"><summary>Shared images ({[draft.photo,...draft.gallery].filter(Boolean).length})</summary>
-        <Gallery profileId={profileId} pictures={[draft.photo,...draft.gallery].filter(Boolean)}
-          change={([photo="",...gallery]) => patch({ photo,gallery })} busy={busy} setBusy={setBusy}/>
-      </details>
+      <section className="sizebox product-details">
+        <h3>Product details</h3>
+        <label>Product name<input ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
+        <div className="pair">
+          <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
+            {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
+          <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
+            {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
+        </div>
+        <details className="fold"><summary>Duplicate a product template</summary>
+          <label>Existing product<select value={source} onChange={e => setSource(e.target.value)}>
+            <option value="">Choose product</option>{workspace.families.map(f => <option key={f.id} value={f.id}>{f.name} · {f.category}</option>)}
+          </select></label>
+          <label className="check"><input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />Reuse shared photos (verify before publishing)</label>
+          <button type="button" className="secondary" disabled={!source} onClick={() => void copy()}>Copy as new draft</button>
+          <small>Prices, variant photos, readiness and history are never copied.</small>
+        </details>
+      </section>
       <section className="sizebox">
-        <h3>Variant grid</h3>
+        <h3>Sizes and rates</h3>
+        <p className="muted">Add one row per size. Prices in INR are optional for a draft.</p>
         {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
           <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
         <label>Default selling unit<select value={unit} onChange={e => {
@@ -130,8 +128,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id}>
             <label>Size {i+1}<input maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label>Unit<select value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label>Cost (INR)<input inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label>Rate (INR)<input inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label>Purchase cost<input inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
+            <label>Selling rate<input inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
             <button type="button" className="link" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}>Remove</button>
           </div>)}
         </div>
@@ -142,6 +140,14 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
         </details>
       </section>
+      <details className="fold"><summary>Shared images ({[draft.photo,...draft.gallery].filter(Boolean).length})</summary>
+        <Gallery profileId={profileId} pictures={[draft.photo,...draft.gallery].filter(Boolean)}
+          change={([photo="",...gallery]) => patch({ photo,gallery })} busy={busy} setBusy={setBusy}/>
+      </details>
+      <details className="fold"><summary>Collections ({draft.collections.length})</summary>
+        {workspace.collections.map(c => <label className="check" key={c}><input type="checkbox" checked={draft.collections.includes(c)}
+          onChange={e => patch({ collections: e.target.checked ? [...draft.collections,c] : draft.collections.filter(x => x !== c) })}/>{c}</label>)}
+      </details>
     </fieldset>
     {issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
     <footer><button type="button" className="secondary" disabled={busy} onClick={() => { if (!dirty && !paste.trim()) close(); else void confirmAction("Discard unsaved product entry?").then(ok=>{if(ok)close();}); }}>Cancel</button>

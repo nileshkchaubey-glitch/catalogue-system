@@ -223,7 +223,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       const ownerShares = shares.get(actor.id) ?? [];
       if (command === "list") {
         if (shareControl.listUnavailable) return Response.json({ code: "fixture-unavailable" }, { status: 503 });
-        return Response.json(ownerShares.map(({ payload, digest, customerId, recipientDigest, ...share }) => share));
+        return Response.json(ownerShares.slice(0, 100).map(({ payload, digest, customerId, recipientDigest, ...share }) => share));
       }
       if (command === "prepare") {
         assert.equal(args.revision, rows.get(actor.id)?.revision);

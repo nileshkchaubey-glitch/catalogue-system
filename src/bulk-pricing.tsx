@@ -5,9 +5,10 @@ import type { BulkPreview } from "../shared/quote-pricing.mjs";
 import { money, variantsOf } from "./model";
 import type { Workspace } from "./model";
 
-export function BulkPricingForm({ workspace, variantIds, save, close }: {
+export function BulkPricingForm({ workspace, variantIds, search, save, close }: {
   workspace: Workspace;
-  variantIds?: string[];
+  variantIds: string[];
+  search: string;
   save: (workspace: Workspace, message: string) => Promise<void | boolean>;
   close: () => void;
 }) {
@@ -19,8 +20,9 @@ export function BulkPricingForm({ workspace, variantIds, save, close }: {
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const markupInput = useRef<HTMLInputElement>(null);
   const returningToSelection = useRef(false);
-  const candidateIds = variantIds && new Set(variantIds);
-  const candidates = workspace.families.flatMap(variantsOf).filter((product) => !candidateIds || candidateIds.has(product.id));
+  const candidateIds = new Set(variantIds);
+  const candidates = workspace.families.flatMap(variantsOf).filter(product => candidateIds.has(product.id));
+  const scopeMessage = search ? <>Rates matching <strong>“{search}”</strong></> : "All catalogue rates";
   const selectedIds = new Set(selected);
   const changeCount = preview?.rows.filter((row) => row.status === "change").length ?? 0;
 
@@ -61,7 +63,7 @@ export function BulkPricingForm({ workspace, variantIds, save, close }: {
   if (preview) return (
     <form onSubmit={confirmMarkup}>
       <h3 ref={previewHeading} tabIndex={-1}>Preview {preview.percent}% markup</h3>
-      <p>{changeCount} of {preview.rows.length} selected rates will change.</p>
+      <p className="scope-note">{scopeMessage}. {changeCount} of {preview.rows.length} selected {preview.rows.length === 1 ? "rate" : "rates"} will change.</p>
       <div className="checks">
         {preview.rows.map((row) => (
           <div className="sizebox" key={row.id}>
@@ -91,13 +93,14 @@ export function BulkPricingForm({ workspace, variantIds, save, close }: {
 
   return (
     <form onSubmit={reviewMarkup} noValidate>
+      <p className="scope-note">{scopeMessage}. {candidates.length} {candidates.length === 1 ? "variant" : "variants"} available.</p>
       <label>
         Markup on purchase cost (%)
         <input ref={markupInput} inputMode="decimal" maxLength={8} value={percent} onChange={(event) => setPercent(event.target.value)} />
       </label>
       <div className="card-actions">
         <button type="button" className="secondary" disabled={!candidates.length} onClick={() => setSelected(candidates.map(({ id }) => id))}>
-          Select all listed items
+          Select all {candidates.length}
         </button>
         <button type="button" className="secondary" disabled={!selected.length} onClick={() => setSelected([])}>Clear selection</button>
       </div>
@@ -118,6 +121,7 @@ export function BulkPricingForm({ workspace, variantIds, save, close }: {
           ))}
         </div>
       ) : <p>No items match this selection.</p>}
+      <p className="muted" role="status">{selected.length} selected</p>
       {issue && <p role="alert">{issue}</p>}
       <footer>
         <button type="button" className="secondary" onClick={close}>Cancel</button>

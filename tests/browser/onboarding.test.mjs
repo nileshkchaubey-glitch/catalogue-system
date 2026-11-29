@@ -65,11 +65,6 @@ async function assertLayout(page) {
 
 test("desktop onboarding derives all four steps and prepares a valid unsent customer link", { timeout: 60_000 }, async t => {
   const { app, page } = await fixture(t, { width: 1366, height: 900 });
-  const oldShares = [
-    { id: randomUUID(), title: "Expired fixture", preparedAt: date(-120_000), expiresAt: date(-60_000), sentAt: null, openedAt: null, revokedAt: null },
-    { id: randomUUID(), title: "Revoked fixture", preparedAt: date(-60_000), expiresAt: date(86_400_000), sentAt: null, openedAt: null, revokedAt: date(-10_000) },
-  ];
-  app.shares.set(fixtureOwner.id, oldShares);
   await signIn(page);
   await waitFor(() => page.visible(element(guide)), "start guide visible");
   await waitFor(async () => !(await page.visible(text("Checking link activity"))), "share history read");
@@ -168,6 +163,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await select(page, ".send-page .pair label:nth-child(2) select", "3");
   await page.click(button("Prepare link", ".send-page"));
   await waitFor(() => page.visible(button("Copy link", ".send-page")), "copy action available");
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Copy link");
   const url = await page.evaluate("(" + link + ").value");
   const hash = new URL(url).hash.slice(1);
   assert.match(hash, /^[a-f0-9]{64}$/);
@@ -203,12 +199,16 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Show guide");
   assert.equal(await page.visible(element(guide)), false);
   await page.click(button("Share links", ".top"));
+  assert.equal(await page.evaluate("(" + link + ").value"), url, "same owner can copy in either view");
   await page.click(button("Revoke link", "dialog"));
   await page.click(button("Confirm", "dialog"));
   await waitFor(() => page.visible(text("Link revoked.")), "revocation acknowledged");
   await page.key("Escape");
   await closed(page);
-  assert.deepEqual(await steps(page), [true, true, true, false]);
+  assert.equal(await page.visible(element(guide)), false, "revocation keeps the guide complete");
+  await page.click(button("Send", ".rail"));
+  assert.equal(await page.visible(link), false);
+  assert.equal(await page.visible(text("Revoked")), true);
 
   await page.click(button("Customers", ".rail"));
   await page.click(button("Quotation", ".rows"));
@@ -244,6 +244,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await closed(page);
   await page.click(button("Send", ".rail"));
   assert.equal(await page.visible(element(".send-page optgroup[label='Confirmed quotations']")), false);
+  assert.equal(await page.visible(link), false);
   assert.deepEqual(page.errors, []);
   assert.deepEqual(page.outside, []);
 });
@@ -259,7 +260,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   await waitFor(() => page.visible(button("Retry", ".send-page")), "retry available on Send");
   app.shareControl.listUnavailable = false;
   await page.click(button("Retry", ".send-page"));
-  await waitFor(() => page.visible(text("No links prepared yet.")), "owner link history loaded");
+  await waitFor(() => page.visible(text("No links in recent history.")), "owner link history loaded");
   await page.click(button("Products", ".rail"));
   await screenshot(page, "mobile-checklist");
   await page.evaluate("document.querySelector('.empty').scrollIntoView({ block: 'center' })");
@@ -293,6 +294,27 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   // Use the other synthetic owner, whose fixture already contains a Ready size.
   await page.click(button("Sign out", ".top"));
   await signIn(page, owners.desktop);
+  const workspace = app.rows.get(owners.desktop.id).document;
+  const category = workspace.families[0].category;
+  const department = Object.keys(workspace.departments).find(name => workspace.departments[name].includes(category));
+  const folder = name => '[...document.querySelectorAll(".folder")].find(e => e.querySelector("b").textContent === ' + JSON.stringify(name) + ')';
+  await page.click(element("[aria-label='Grid view']"));
+  await page.click(folder(department));
+  assert.equal(await page.evaluate("document.activeElement === document.querySelector('main h1')"), true);
+  await page.click(folder(category));
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), category);
+  assert.ok(await page.evaluate("document.querySelector('.product-row .thumb').getBoundingClientRect().width >= 60"));
+  await assertLayout(page);
+  await page.click(button("New product", ".heading-actions"));
+  const lastInput = element(".fast-entry-row label:nth-child(4) input");
+  await page.click(lastInput);
+  await page.type("12.50");
+  assert.equal(await page.evaluate("(" + lastInput + ").value"), "12.50");
+  assert.ok(await page.evaluate("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth <= d.clientWidth && " +
+    "document.activeElement.getBoundingClientRect().top >= d.querySelector('header').getBoundingClientRect().bottom; })()"));
+  await page.key("Escape");
+  await page.click(button("Confirm", "dialog[data-confirm]"));
+  await closed(page);
   await page.click(button("Send", ".rail"));
   await page.click(button("Prepare link", ".send-page"));
   await waitFor(() => page.visible(button("Copy link", ".send-page")), "prepared on touch");
@@ -304,8 +326,66 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   assert.equal(await page.evaluate("document.activeElement === " + link), true);
   assert.equal(await page.evaluate("(" + link + ").selectionEnd - (" + link + ").selectionStart"),
     await page.evaluate("(" + link + ").value.length"));
-  assert.equal(app.shares.get(owners.desktop.id)[0].sentAt, null);
+  const share = app.shares.get(owners.desktop.id)[0];
+  assert.equal(share.sentAt, null);
   await assertLayout(page);
+
+  app.shareControl.listUnavailable = true;
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await waitFor(() => page.visible(text("Status unknown")), "current link status becomes unknown");
+  assert.equal(await page.visible(link), false);
+  app.shareControl.listUnavailable = false;
+  await page.click(button("Retry", ".send-page"));
+  await waitFor(() => page.visible(button("Copy link", ".send-page")), "verified link restored after retry");
+
+  // Another session changed the record after the URL was displayed. Copy must recheck before using it.
+  share.preparedAt = date(-20_000);
+  share.expiresAt = date(-10_000);
+  await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { " +
+    "writeText: async value => { window.fixtureClipboard = value; } } })");
+  await page.click(button("Copy link", ".send-page"));
+  await waitFor(() => page.visible(text("This link is no longer active")), "expired copy blocked");
+  assert.equal(await page.evaluate("window.fixtureClipboard"), undefined);
+  assert.equal(await page.visible(link), false);
+  assert.equal(await page.visible(button("Mark sent", ".send-page")), false);
+
+  await page.click(button("Prepare link", ".send-page"));
+  await waitFor(() => page.visible(button("Copy link", ".send-page")), "new link prepared");
+  const replacement = app.shares.get(owners.desktop.id)[0];
+  await page.click(button("Mark sent", ".send-page"));
+  await waitFor(() => page.visible(text("Link marked as sent")), "explicit send event acknowledged");
+  assert.ok(replacement.sentAt);
+  await page.click(button("Sign out", ".top"));
+  await signIn(page, fixtureOwner);
+  await page.click(button("Send", ".rail"));
+  await waitFor(() => page.visible(text("No links in recent history.")), "new account history shown");
+  assert.equal(await page.visible(link), false);
   assert.deepEqual(page.errors, []);
   assert.deepEqual(page.outside, []);
+});
+
+test("recorded expired and revoked preparations complete the guide without copying or marking sent", { timeout: 35_000 }, async t => {
+  const { app, page } = await fixture(t, { width: 1366, height: 900 });
+  const retired = [
+    { id: randomUUID(), title: "Expired fixture", preparedAt: date(-120_000), expiresAt: date(-60_000), sentAt: null, openedAt: null, revokedAt: null },
+    { id: randomUUID(), title: "Revoked fixture", preparedAt: date(-60_000), expiresAt: date(86_400_000), sentAt: null, openedAt: null, revokedAt: date(-10_000) },
+  ];
+  await signIn(page);
+  for (const share of retired) {
+    app.shares.set(fixtureOwner.id, [share]);
+    await page.navigate();
+    await waitFor(async () => (await steps(page))[3], "retired preparation credited");
+    assert.deepEqual(await steps(page), [false, false, false, true]);
+    await page.click(button("Send", ".rail"));
+    assert.equal(await page.visible(text("Latest 100 prepared links")), true);
+    assert.equal(await page.visible(button("Copy link", ".send-page")), false);
+    assert.equal(await page.visible(button("Mark sent", ".send-page")), false);
+  }
+  app.shareControl.listUnavailable = true;
+  await page.evaluate("window.dispatchEvent(new Event('focus'))");
+  await waitFor(() => page.visible(text("Link activity unavailable")), "history failure visible on Send");
+  assert.equal(await page.visible(text("Revoked")), true, "recorded revocation survives the outage");
+  await page.click(button("Products", ".rail"));
+  assert.deepEqual(await steps(page), [false, false, false, true], "known preparation survives a failed history read");
+  assert.deepEqual(page.errors, []);
 });

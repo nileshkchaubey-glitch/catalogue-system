@@ -43,3 +43,74 @@ test("paste multiple products then review and confirm a bulk price change", {tim
  assert.equal(products.find(f=>f.name==="Synthetic bulk box").variants[0].rate,"8.00");
  assert.deepEqual(page.errors,[]);
 });
+
+test("bulk markup confirms only selected matches and keeps selling-rate history", { timeout: 45_000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const owner = owners.desktop;
+  const { document: workspace } = app.rows.get(owner.id);
+  const family = workspace.families[0];
+  const original = family.variants[0];
+  family.variants.push(
+    { ...original, id: "missing-cost", variant: "250 ml sample", purchase: "" },
+    { ...original, id: "outside-search", variant: "500 ml" },
+  );
+  const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
+  const field = selector => "document.querySelector(" + JSON.stringify(selector) + ")";
+  const contains = phrase => "document.body.innerText.includes(" + JSON.stringify(phrase) + ")";
+  async function replace(selector, value) {
+    await page.focus(field(selector));
+    await page.evaluate(field(selector) + ".select()");
+    await page.type(value);
+  }
+
+  await page.navigate();
+  await page.focus(field("input[name=email]"));
+  await page.type(owner.email);
+  await page.focus(field("input[name=password]"));
+  await page.type(owner.password);
+  await page.click(button("Sign in"));
+  await waitFor(() => page.visible(button("New product")), "workspace loaded");
+  await page.click(button("Rates"));
+  await replace(".search input", "no matches");
+  assert.equal(await page.visible(contains("No products match this search.")), true);
+  assert.equal(await page.visible(button("Update rates")), false);
+  assert.equal(await page.visible(button("More")), false);
+  await page.click(button("Clear search"));
+  assert.equal(await page.evaluate("document.activeElement === " + field(".search input")), true);
+  await page.click(button("More"));
+  await page.click(button("Apply markup to rates"));
+  assert.equal(await page.visible(contains("All catalogue rates. 3 variants available.")), true);
+  await page.click(button("Cancel"));
+
+  await replace(".search input", "250 ml");
+  assert.equal(await page.visible(contains("2 of 3 variants")), true);
+  await page.click(button("More"));
+  await page.click(button("Apply markup to rates"));
+  assert.equal(await page.visible(contains("Rates matching “250 ml”. 2 variants available.")), true);
+  const before = structuredClone(app.rows.get(owner.id));
+  await page.click(button("Select all 2"));
+  assert.equal(await page.visible(contains("2 selected")), true);
+  await replace("dialog input[inputmode=decimal]", "1.234");
+  await page.click(button("Preview markup"));
+  assert.equal(await page.visible(contains("Enter a non-negative markup with up to two decimal places.")), true);
+  assert.deepEqual(app.rows.get(owner.id), before);
+  await replace("dialog input[inputmode=decimal]", "25");
+  await page.click(button("Preview markup"));
+  assert.equal(await page.visible(contains("1 of 2 selected rates will change.")), true);
+  assert.equal(await page.visible(contains("Skipped. Enter a purchase cost")), true);
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Preview 25% markup");
+  assert.deepEqual(app.rows.get(owner.id), before, "preview does not write");
+  await page.click(button("Confirm markup"));
+  await waitFor(async () => !(await page.visible(dialog)), "markup saved");
+  const [updated, skipped, outside] = app.rows.get(owner.id).document.families[0].variants;
+  assert.equal(updated.rate, "6.25");
+  assert.equal(updated.purchase, "5.00");
+  assert.deepEqual(updated.history.slice(0, -1), original.history);
+  assert.equal(updated.history.at(-1).rate, "6.25");
+  assert.deepEqual(skipped, before.document.families[0].variants[1]);
+  assert.deepEqual(outside, before.document.families[0].variants[2]);
+  assert.ok(app.audit.some(entry => entry.pathname.endsWith("/read_catalogue_rate_basis")));
+  assert.deepEqual(page.errors, []);
+});
