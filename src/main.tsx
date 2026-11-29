@@ -20,7 +20,6 @@ import {
   Package,
   RefreshCw,
   ShoppingBasket,
-  Sheet,
   Check,
 } from "lucide-react";
 import {
@@ -34,7 +33,7 @@ import {
   buyerLink,
 } from "./model";
 import type { Product, Customer, Workspace, Family } from "./model";
-import { Hero, Dialog, CategoryIcon } from "./ui";
+import { Hero, Dialog, CategoryIcon, MoreMenu } from "./ui";
 import { CustomerForm, RateForm } from "./forms";
 import { FamilyForm, CollectionForm } from "./family";
 import { Snapshot } from "./snapshot";
@@ -264,7 +263,7 @@ function App({ profile, signOut, checkSession }: {
   );
   const hasProduct = data.families.some(family => family.id && family.name.trim() && family.variants.some(variant => variant.id));
   const steps = [
-    { title: "Add your first product", action: "Add product", done: hasProduct,
+    { title: "Add your first product", action: "Add first product", done: hasProduct,
       run: () => open({ kind: "fast-entry" }) },
     { title: "Set a selling rate", action: "Set rate", done: products.some(product => product.id && !!product.rate && validPrice(product.rate)),
       disabled: !products.length, run: () => open({ kind: "rate-grid", variantIds: products.map(product => product.id) }) },
@@ -382,42 +381,25 @@ function App({ profile, signOut, checkSession }: {
                 Manage products
               </button>
             )}
-            {tab === "Products" && (
-              <button className="secondary" disabled={!revision} onClick={() => open({ kind: "excel" })}>
-                <Sheet size={17} aria-hidden /> Catalogue Excel
+            <div className="heading-actions">
+              <button className="primary" disabled={!revision || (tab === "Rates" && !filtered.length)}
+                onClick={() => open(tab === "Rates"
+                  ? { kind: "rate-grid", variantIds: filtered.map(p => p.id) }
+                  : tab === "Customers" ? { kind: "customer" } : { kind: "fast-entry" })}>
+                {tab === "Rates" ? <Tags size={17} /> : <Plus size={18} />}
+                {tab === "Rates" ? "Update rates" : tab === "Customers" ? "Add customer" : "New product"}
               </button>
-            )}
-            {tab === "Products" && (
-              <button className="secondary" disabled={!revision} onClick={() => open({ kind: "fast-entry" })}>Fast Entry</button>
-            )}
-            {tab === "Products" && <button className="secondary" disabled={!revision} onClick={() => open({ kind: "tools" })}>Catalogue tools</button>}
-            {tab === "Customers" && <button className="secondary" disabled={!revision} onClick={() => open({ kind: "customer-import" })}>Import customers</button>}
-            {tab === "Rates" && <button className="secondary" disabled={!revision||!filtered.length}
-              onClick={()=>open({kind:"rate-grid",variantIds:filtered.map(p=>p.id)})}>Rate Grid</button>}
-            {tab === "Rates" ? (
-              <button
-                className="primary"
-                disabled={!revision || !filtered.length}
-                onClick={() => open({ kind: "bulk", variantIds: filtered.map((p) => p.id) })}
-              >
-                <Tags size={17} /> Bulk markup
-              </button>
-            ) : (
-              <button
-                className="primary"
-                disabled={!revision}
-                onClick={() =>
-                  open(
-                    tab === "Customers"
-                      ? { kind: "customer" }
-                      : { kind: "product" },
-                  )
-                }
-              >
-                <Plus size={18} />
-                {tab === "Customers" ? "Add customer" : "Add product"}
-              </button>
-            )}
+              <MoreMenu actions={tab === "Rates" ? [{
+                label: "Change all rates", disabled: !revision || !filtered.length,
+                run: () => open({ kind: "bulk", variantIds: filtered.map(p => p.id) }),
+              }] : tab === "Customers" ? [{
+                label: "Import customers", disabled: !revision, run: () => open({ kind: "customer-import" }),
+              }] : [
+                { label: "Catalogue Excel", disabled: !revision, run: () => open({ kind: "excel" }) },
+                { label: "Tools", disabled: !revision, run: () => open({ kind: "tools" }) },
+                { label: "Add product", disabled: !revision, run: () => open({ kind: "product" }) },
+              ]} />
+            </div>
           </div>
           {issue && (
             <Notice>
@@ -684,7 +666,7 @@ function App({ profile, signOut, checkSession }: {
                   >
                     <UserPlus size={15} /> Add customer
                   </button>
-                  <button className="primary wide" disabled={!chosen} onClick={() => chosen && draft(chosen)}>
+                  <button className="secondary wide" disabled={!chosen} onClick={() => chosen && draft(chosen)}>
                     <Send size={17} /> Open quotation
                   </button>
                   <button

@@ -18,8 +18,8 @@ test("Fast Entry saves consecutive drafts, preserving category, units and price 
   await page.focus('document.querySelector("input[name=password]")');
   await page.type(owner.password);
   await page.click(button("Sign in"));
-  await waitFor(()=>page.visible(button("Fast Entry")),"Fast Entry button");
-  await page.click(button("Fast Entry"));
+  await waitFor(()=>page.visible(button("New product")),"Fast Entry button");
+  await page.click(button("New product"));
   await waitFor(()=>page.visible(dialog),"Fast Entry dialog");
   await page.focus(name);
   await page.type("Synthetic quick tray");

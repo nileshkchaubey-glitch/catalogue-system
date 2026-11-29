@@ -1272,3 +1272,26 @@ p[role="alert"] {
   .start-guide { padding: 14px; }
   .start-guide ol { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+.heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.heading-actions button { min-height: 44px; }
+.more-menu { position: relative; }
+.more-options {
+  position: absolute;
+  z-index: 3;
+  inset-inline-end: 0;
+  top: calc(100% + 5px);
+  display: grid;
+  width: max-content;
+  min-width: 155px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 8px 22px #20282b24;
+}
+.more-options button { text-align: start; border-radius: 5px; padding: 8px 12px; }
+.more-options button:hover, .more-options button:focus-visible { background: #f4f5f3; }
+@media (max-width: 620px) {
+  .heading-actions { flex: 1 0 100%; }
+}

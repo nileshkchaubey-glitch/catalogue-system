@@ -300,8 +300,8 @@ async function browserSmoke(origin, userA, userB, winningCustomer) {
           if (seesOwnerA) await visible(page, visibleText(winningCustomer), "persisted owner's customer");
           else check(!await page.visible(visibleText(winningCustomer)), "The other owner's customer was visible.");
           await page.click(button("Products"));
-          await visible(page, button("Fast Entry"), "Fast Entry enabled");
-          await page.click(button("Fast Entry"));
+          await visible(page, button("New product"), "Fast Entry enabled");
+          await page.click(button("New product"));
           const entryName = "[...document.querySelectorAll('dialog label')].find(e => e.textContent.trim().startsWith('Product name'))?.querySelector('input')";
           const productName = viewport.mobile ? "Synthetic mobile entry" : "Synthetic desktop entry";
           await visible(page, entryName, "Fast Entry name");
@@ -310,8 +310,8 @@ async function browserSmoke(origin, userA, userB, winningCustomer) {
           await page.click(button("Save Draft"));
           await waitFor(async () => !await page.visible("document.querySelector('dialog[open]')"), "record draft saved", 10000);
           await page.click(button("Rates"));
-          await visible(page, button("Rate Grid"), "Rate Grid available");
-          await page.click(button("Rate Grid"));
+          await visible(page, button("Update rates"), "Rate Grid available");
+          await page.click(button("Update rates"));
           const newRate = `document.querySelector('[aria-label^="New rate for ${productName}"]')`;
           await visible(page, newRate, "new product in Rate Grid");
           await page.focus(newRate); await page.type("7.25");

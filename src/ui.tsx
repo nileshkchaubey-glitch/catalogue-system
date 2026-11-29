@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   X,
+  Ellipsis,
   Leaf,
   Layers3,
   Package,
@@ -104,4 +105,86 @@ export function Hero({ open }: { open: () => void }) {
       </div>
     </section>
   );
+}
+
+type MenuAction = { label: string; run: () => void; disabled?: boolean };
+
+export function MoreMenu({ actions }: { actions: MenuAction[] }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const initialItem = useRef(0);
+  const menuId = useId();
+  const items = () => Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:enabled") ?? []);
+
+  function close(restore: boolean) {
+    if (restore) trigger.current?.focus();
+    setOpen(false);
+  }
+
+  useLayoutEffect(() => {
+    if (open) items().at(initialItem.current)?.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
+  return <div className="more-menu" ref={root} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) close(false);
+  }}>
+    <button ref={trigger} type="button" className="secondary"
+      disabled={actions.every(action => action.disabled)}
+      aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      onClick={() => {
+        initialItem.current = 0;
+        if (open) close(true);
+        else setOpen(true);
+      }}
+      onKeyDown={event => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          initialItem.current = event.key === "ArrowUp" ? -1 : 0;
+          if (open) items().at(initialItem.current)?.focus();
+          else setOpen(true);
+        } else if (event.key === "Escape" && open) close(true);
+      }}>
+      <Ellipsis size={17} aria-hidden="true" /> More
+    </button>
+    {open && <div className="more-options" ref={menu} id={menuId} role="menu" aria-label="More actions"
+      onKeyDown={event => {
+        const entries = items();
+        const current = entries.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close(true);
+          return;
+        }
+        if (event.key === "Tab") {
+          close(true);
+          return;
+        }
+        const next = {
+          ArrowDown: (current + 1) % entries.length,
+          ArrowUp: (current - 1 + entries.length) % entries.length,
+          Home: 0,
+          End: entries.length - 1,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        entries[next]?.focus();
+      }}>
+      {actions.map(action => <button key={action.label} type="button" role="menuitem" tabIndex={-1}
+        disabled={action.disabled} onClick={() => {
+          close(true);
+          action.run();
+        }}>{action.label}</button>)}
+    </div>}
+  </div>;
 }

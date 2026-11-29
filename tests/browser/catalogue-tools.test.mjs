@@ -20,7 +20,7 @@ async function signIn(page, owner) {
   await page.focus('document.querySelector("input[name=password]")');
   await page.type(owner.password);
   await page.click(button("Sign in"));
-  await waitFor(() => page.visible(button("Catalogue Excel")), "product toolbar");
+  await waitFor(() => page.visible(button("More")), "product toolbar");
 }
 
 test("owner imports and downloads Excel, drops photos and saves reordered gallery", { timeout: 60_000 }, async (t) => {
@@ -38,6 +38,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
   pages.push(page);
   await signIn(page, owner);
+  await page.click(button("More"));
   await page.click(button("Catalogue Excel"));
   await waitFor(() => page.visible(dialog), "Excel dialog");
   const data = [
@@ -59,6 +60,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   assert.equal(imported.name, "Imported test tray");
   assert.deepEqual(imported.variants.map(v => v.rate), ["8.99", "12.00"]);
 
+  await page.click(button("More"));
   await page.click(button("Catalogue Excel"));
   await page.evaluate("(() => {" +
     "const create=URL.createObjectURL.bind(URL);" +
@@ -73,6 +75,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   await page.key("Escape");
   await waitFor(async () => !(await page.visible(dialog)), "Excel dialog closed");
 
+  await page.click(button("More"));
   await page.click(button("Add product"));
   await waitFor(() => page.visible(dialog), "product editor");
   await page.focus('[...document.querySelectorAll("dialog[open] label")].find(l=>l.textContent.trim()==="Product name").querySelector("input")');

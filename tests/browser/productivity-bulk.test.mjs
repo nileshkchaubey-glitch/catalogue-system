@@ -13,7 +13,8 @@ test("paste multiple products then review and confirm a bulk price change", {tim
  await page.focus('document.querySelector("input[name=email]")');await page.type(owner.email);
  await page.focus('document.querySelector("input[name=password]")');await page.type(owner.password);
  await page.click(button("Sign in"));
- await waitFor(()=>page.visible(button("Catalogue Excel")),"catalogue toolbar");
+ await waitFor(()=>page.visible(button("More")),"catalogue toolbar");
+ await page.click(button("More"));
  const initial=structuredClone(app.rows.get(owner.id));
  await page.click(button("Catalogue Excel"));
  await waitFor(()=>page.visible(dialog),"excel dialog");
@@ -26,8 +27,8 @@ test("paste multiple products then review and confirm a bulk price change", {tim
  await page.click(button("Confirm import"));
  await waitFor(async()=>!(await page.visible(dialog)),"import saved");
  await page.click(button("Rates"));
- await waitFor(()=>page.visible(button("Rate Grid")),"rate grid");
- await page.click(button("Rate Grid"));
+ await waitFor(()=>page.visible(button("Update rates")),"rate grid");
+ await page.click(button("Update rates"));
  await waitFor(()=>page.visible(dialog),"rate dialog");
  await page.focus('document.querySelector("input[aria-label=\'New rate for Synthetic bulk tray Small\']")');
  await page.type("6.25");
