@@ -1,0 +1,61 @@
+// Read-only owner catalogue projection. No persistence, public buyer fields or price changes.
+export function productReadiness(family) {
+  const ready = family.variants.filter(v => v.ready === true).length;
+  return ready === 0 ? "draft" : ready === family.variants.length ? "ready" : "partial";
+}
+
+export function productPhoto(family) {
+  return family.photo || family.variants.find(v => v.overridePhoto)?.overridePhoto || "";
+}
+
+export function rateSummary(family) {
+  const groups = new Map();
+  let missing = 0;
+  for (const variant of family.variants) {
+    const price = variant.rate;
+    if (typeof price !== "string" || !/^\d{1,8}(?:\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
+      missing++; continue;
+    }
+    const range = groups.get(variant.unit);
+    if (range) {
+      if (Number(price) < Number(range.low)) range.low = price;
+      if (Number(price) > Number(range.high)) range.high = price;
+    } else groups.set(variant.unit, {unit: variant.unit, low: price, high: price});
+  }
+  return {ranges: [...groups.values()], missing};
+}
+
+export function catalogueView(workspace, filters = {}) {
+  const departments = new Map(Object.entries(workspace.departments)
+    .flatMap(([department, categories]) => categories.map(category => [category, department])));
+  const query = (filters.query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = workspace.families.filter(family => {
+    const department = departments.get(family.category) ?? "";
+    if (filters.department && department !== filters.department) return false;
+    if (filters.category && family.category !== filters.category) return false;
+    if (filters.collection && filters.collection !== "Full catalog" && !family.collections.includes(filters.collection)) return false;
+    if (filters.readiness && productReadiness(family) !== filters.readiness) return false;
+    const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();
+    return !query.length || family.variants.some(variant => {
+      const searchable = [base, variant.variant, variant.unit, variant.sku ?? ""].join(" ").toLowerCase();
+      return query.every(token => searchable.includes(token));
+    });
+  });
+  const compare = (a, b) => a.localeCompare(b, "en", {numeric: true, sensitivity: "base"});
+  return [...matches].sort((a, b) => {
+    if (filters.sort === "category") {
+      const category = compare(a.category, b.category);
+      if (category) return category;
+    }
+    if (filters.sort === "name-desc") return compare(b.name, a.name);
+    return compare(a.name, b.name);
+  });
+}
+
+export function collectionTiles(workspace) {
+  return workspace.collections.map(name => {
+    const families = workspace.families.filter(family => family.collections.includes(name));
+    const photos = [...new Set(families.map(productPhoto).filter(Boolean))].slice(0, 4);
+    return {name, count: families.length, photos};
+  });
+}
