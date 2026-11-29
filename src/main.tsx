@@ -51,7 +51,7 @@ import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import { validPrice } from "./pricing";
 import "./style.css";
 type Modal =
-  | { kind: "product"; family?: Family }
+  | { kind: "product"; family?: Family; readyVariantId?: string }
   | { kind: "collection"; current?: string }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
@@ -250,6 +250,7 @@ function App({ profile, signOut, checkSession }: {
         [p.name, p.variant, p.category, p.sku, productDepartment(p.category)].join(" "),
       ),
   );
+  const familyById = new Map(data.families.map(family => [family.id, family]));
   const displayedFamilies = new Set<string>();
   const displayProducts = tab === "Rates" ? filtered : filtered.filter(p => {
     if (displayedFamilies.has(p.familyId)) return false;
@@ -548,8 +549,14 @@ function App({ profile, signOut, checkSession }: {
               {tab !== "Customers" &&
                 ((!isLibrary && !isDepartment) || query.trim()) && (
                   <div className="rows">
-                    {displayProducts.map((p) => (
-                      <div className="row" key={p.id}>
+                    {displayProducts.map(p => {
+                      const family = familyById.get(p.familyId)!;
+                      const inRates = tab === "Rates";
+                      const rowVariants = inRates ? [p] : family.variants;
+                      const draftSize = rowVariants.find(variant => !variant.ready);
+                      const hasReadySize = rowVariants.some(variant => variant.ready);
+                      const readiness = draftSize ? (hasReadySize ? "Partly ready" : "Draft") : "Ready";
+                      return <div className="row" key={p.id}>
                         {p.photo ? (
                           <img className="thumb" src={p.photo} alt="" />
                         ) : (
@@ -562,17 +569,23 @@ function App({ profile, signOut, checkSession }: {
                               ? [
                                   p.variant,
                                   p.unit,
-                                  p.ready ? "Verified" : "Draft",
                                 ]
                                   .filter(Boolean)
                                   .join(" · ")
                               : p.category +
                                 " · " +
-                                data.families.find((f) => f.id === p.familyId)!
-                                  .variants.length +
+                                family.variants.length +
                                 " size(s)"}
                           </small>
+                          <span className="readiness" data-ready={!draftSize}>{readiness}</span>
+                          {draftSize && <small>Only Ready sizes appear in the buyer catalogue.</small>}
                         </div>
+                        {!inRates && draftSize && (
+                          <button className="secondary mark-ready" disabled={!revision}
+                            onClick={() => open({ kind: "product", family, readyVariantId: draftSize.id })}>
+                            Mark ready
+                          </button>
+                        )}
                         {tab === "Rates" && (
                           <span className="rate">{money(p.rate)}</span>
                         )}
@@ -593,17 +606,15 @@ function App({ profile, signOut, checkSession }: {
                                 ? { kind: "rate", p }
                                 : {
                                     kind: "product",
-                                    family: data.families.find(
-                                      (f) => f.id === p.familyId,
-                                    ),
+                                    family,
                                   },
                             )
                           }
                         >
                           <Pencil size={16} />
                         </button>
-                      </div>
-                    ))}
+                      </div>;
+                    })}
                     {!!revision && filtered.length === 0 &&
                       !(isLibrary && noProducts) &&
                       (!(isLibrary || isDepartment) || !folders.length) &&
@@ -734,7 +745,7 @@ function App({ profile, signOut, checkSession }: {
           title={
             modal.kind === "product"
               ? modal.family
-                ? "Edit product"
+                ? modal.readyVariantId ? "Mark size ready" : "Edit product"
                 : "Add product"
               : modal.kind === "customer"
                 ? modal.c
@@ -765,6 +776,7 @@ function App({ profile, signOut, checkSession }: {
               formRef={productForm}
               profileId={profile.id}
               initial={modal.family}
+              readyVariantId={modal.readyVariantId}
               tree={departments}
               order={orderedDepartments}
               category={

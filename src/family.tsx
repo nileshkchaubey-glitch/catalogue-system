@@ -60,6 +60,7 @@ function PhotoField({
 export function FamilyForm({
   formRef,
   initial,
+  readyVariantId,
   category,
   groups: initialGroups,
   tree,
@@ -71,6 +72,7 @@ export function FamilyForm({
 }: {
   formRef: Ref<HTMLFormElement>;
   initial?: Family;
+  readyVariantId?: string;
   tree: Workspace["departments"];
   order: string[];
   category: string;
@@ -101,7 +103,7 @@ export function FamilyForm({
     [firstCategory, K] = useState("");
   const [busy, B] = useState(false),
     [error, E] = useState(""),
-    [active, select] = useState(f.variants[0].id),
+    [active, select] = useState(readyVariantId ?? f.variants[0].id),
     [markup, setMarkup] = useState("");
   const v = f.variants.find((x) => x.id === active) || f.variants[0];
   const department = departmentOf(departments, f.category);
@@ -409,9 +411,15 @@ export function FamilyForm({
               </button>
             )}
           </details>
+          {readyVariantId && (
+            <p className="muted">{v.overridePhoto || f.photo
+              ? "Check the size, photo and availability, then tick the box and save."
+              : "Add a shared cover photo or a photo for this size before marking it Ready."}</p>
+          )}
           <label className="check">
             <input
               type="checkbox"
+              data-dialog-focus={readyVariantId ? "" : undefined}
               checked={v.ready}
               onChange={(e) => patchVariant(v.id, { ready: e.target.checked })}
             />

@@ -58,6 +58,7 @@ export function Dialog({
   useLayoutEffect(() => {
     const dlg = ref.current;
     dlg?.showModal();
+    dlg?.querySelector<HTMLElement>("[data-dialog-focus]")?.focus();
     // Close before unmount removes the dialog so native focus returns to its opener.
     return () => dlg?.close();
   }, []);
