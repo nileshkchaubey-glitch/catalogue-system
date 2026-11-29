@@ -21,6 +21,7 @@ import {
   RefreshCw,
   ShoppingBasket,
   Sheet,
+  Check,
 } from "lucide-react";
 import {
   departmentOf,
@@ -46,8 +47,9 @@ import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
 import { RateGridForm } from "./features/pricing/RateGridForm";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
-import { BuyerShares, SharedCatalogue } from "./buyer-shares";
+import { BuyerShares, SharedCatalogue, hasActiveShare, useBuyerShareActivity } from "./buyer-shares";
 import { CustomerImport, WorkspaceTools } from "./workspace-tools";
+import { validPrice } from "./pricing";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family }
@@ -120,6 +122,8 @@ function App({ profile, signOut, checkSession }: {
   const formRevision = useRef("");
   const writes = useRef(false);
   const generation = useRef(0);
+  const [showGuide, setShowGuide] = useState(false);
+  const shareActivity = useBuyerShareActivity(profile.id, !!revision && recordTransport.current);
   async function refresh() {
     if (writes.current) return;
     const ticket = ++generation.current;
@@ -258,6 +262,23 @@ function App({ profile, signOut, checkSession }: {
       matches(key) ||
       (isLibrary && departments[key].some((cat) => matches(cat))),
   );
+  const hasProduct = data.families.some(family => family.id && family.name.trim() && family.variants.some(variant => variant.id));
+  const steps = [
+    { title: "Add your first product", action: "Add product", done: hasProduct,
+      run: () => open({ kind: "fast-entry" }) },
+    { title: "Set a selling rate", action: "Set rate", done: products.some(product => product.id && !!product.rate && validPrice(product.rate)),
+      disabled: !products.length, run: () => open({ kind: "rate-grid", variantIds: products.map(product => product.id) }) },
+    { title: "Add a customer", action: "Add customer", done: data.customers.some(customer =>
+      customer.id && customer.name.trim() && /^\d{10,15}$/.test(customer.phone)),
+      run: () => open({ kind: "customer" }) },
+    { title: "Prepare a customer link", action: "Prepare link", done: shareActivity.state === "loaded" && shareActivity.shares.some(hasActiveShare),
+      disabled: shareActivity.state === "unsupported", run: () => open({ kind: "shares" }),
+      detail: shareActivity.state === "pending" ? "Checking link activity…" :
+        shareActivity.state === "unavailable" ? "Link activity unavailable" :
+        shareActivity.state === "unsupported" ? "Link preparation unavailable" : undefined },
+  ];
+  const guideComplete = steps.every(step => step.done);
+
   function emptyPanel(text: string, btn: string, action: () => void) {
     return (
       <div className="empty">
@@ -333,6 +354,9 @@ function App({ profile, signOut, checkSession }: {
                     : "Product library"}
                 </button>
               )}
+              {isLibrary && guideComplete && !showGuide && (
+                <button className="link show-guide" onClick={() => setShowGuide(true)}>Show guide</button>
+              )}
               <h1>
                 {tab === "Products"
                   ? filter || "Product library"
@@ -402,6 +426,28 @@ function App({ profile, signOut, checkSession }: {
                 Refresh
               </button>
             </Notice>
+          )}
+          {isLibrary && revision && (!guideComplete || showGuide) && (
+            <section className="panel start-guide" aria-labelledby="guide-title">
+              <div className="guide-header">
+                <h2 id="guide-title">Start here</h2>
+                {showGuide && <button className="link" onClick={() => setShowGuide(false)}>Hide guide</button>}
+              </div>
+              <ol>
+                {steps.map((step, index) => (
+                  <li key={step.title} data-complete={!!step.done}>
+                    <span className="guide-marker" aria-hidden="true">
+                      {step.done ? <Check size={16} /> : index + 1}
+                    </span>
+                    <div>
+                      <b>{step.title}</b>
+                      {step.done ? <small>Complete</small> : step.detail && <small role="status">{step.detail}</small>}
+                    </div>
+                    {!step.done && <button className="secondary" disabled={step.disabled} onClick={step.run}>{step.action}</button>}
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
           {isLibrary && data.collections.includes(featuredCollection) && (
             <Hero open={() => viewFilter(featuredCollection)} />
@@ -865,7 +911,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "excel" && (
             <CatalogueExcelDialog workspace={data} save={save} close={() => D(null)} />
           )}
-          {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} />}
+          {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} />}
           {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}
           {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save}
             records={recordTransport.current} edit={family => open({ kind: "product", family })} />}

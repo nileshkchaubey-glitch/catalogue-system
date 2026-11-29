@@ -1231,3 +1231,44 @@ p[role="alert"] {
   .shared-catalogue { max-width: none; padding: 0; }
   .shared-print { display: none; }
 }
+
+.start-guide {
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+.guide-header, .start-guide li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guide-header { justify-content: space-between; }
+.start-guide ol {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 22px;
+}
+.start-guide li { min-height: 48px; }
+.start-guide li > div { flex: 1; min-width: 0; }
+.start-guide small { display: block; color: var(--muted); }
+.guide-marker {
+  display: grid;
+  place-items: center;
+  flex: 0 0 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f3f0eb;
+  color: #654f3c;
+  font-weight: 700;
+}
+.start-guide [data-complete="true"] .guide-marker {
+  background: #e5f4e9;
+  color: #205e36;
+}
+.start-guide button, .show-guide { min-height: 44px; }
+@media (max-width: 800px) {
+  .start-guide { padding: 14px; }
+  .start-guide ol { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

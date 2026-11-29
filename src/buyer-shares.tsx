@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fullCatalog, money } from "./model";
 import type { Workspace } from "./model";
 import { quoteRecipientAllowed } from "../shared/quote-pricing.mjs";
@@ -10,25 +10,66 @@ type SharePayload = { businessName: string; title: string; date?: string; total?
   items: { name: string; category?: string; variant: string; unit: string;
     quantity?: string; rate?: string; subtotal?: string }[] };
 
-export function BuyerShares({ workspace, profileId }: { workspace: Workspace; profileId: string }) {
+type ShareListing = { state: "pending" | "loaded" | "unavailable"; shares: ShareEvent[] };
+
+export function hasActiveShare(share: ShareEvent) {
+  const now = Date.now();
+  return !!share.id && !share.revokedAt &&
+    Date.parse(share.preparedAt) <= now && Date.parse(share.expiresAt) > now;
+}
+
+export function useBuyerShareActivity(profileId: string, enabled: boolean) {
+  const [listing, setListing] = useState<ShareListing>({ state: "pending", shares: [] });
+  const request = useRef<AbortController | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!enabled) return;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const response = await fetch("/api/shares", {
+        headers: { "X-Owner-Profile": profileId }, signal: controller.signal, cache: "no-store",
+      });
+      if (!response.ok) throw Error();
+      const shares: ShareEvent[] = await response.json();
+      if (!Array.isArray(shares)) throw Error();
+      if (!controller.signal.aborted) setListing({ state: "loaded", shares });
+    } catch {
+      if (!controller.signal.aborted) setListing(previous => ({ ...previous, state: "unavailable" }));
+    }
+  }, [enabled, profileId]);
+
+  useEffect(() => {
+    if (!enabled) setListing({ state: "pending", shares: [] });
+    else void refresh();
+    return () => request.current?.abort();
+  }, [enabled, refresh]);
+
+  useEffect(() => {
+    const expiry = Math.min(...listing.shares.filter(hasActiveShare).map(share => Date.parse(share.expiresAt)));
+    if (!Number.isFinite(expiry)) return;
+    const timer = window.setTimeout(() => setListing(previous => ({ ...previous })),
+      Math.min(Math.max(expiry - Date.now(), 0) + 1, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [listing]);
+
+  return { ...listing, state: enabled ? listing.state : "unsupported" as const, refresh };
+}
+
+export function BuyerShares({ workspace, profileId, activity }: {
+  workspace: Workspace;
+  profileId: string;
+  activity: ReturnType<typeof useBuyerShareActivity>;
+}) {
   const [selection, select] = useState("collection:" + fullCatalog);
   const [days, setDays] = useState(7);
-  const [shares, setShares] = useState<ShareEvent[]>([]);
   const [prepared, setPrepared] = useState<{ id: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
+  const { shares, refresh } = activity;
   const quotes = (workspace.quoteSnapshots ?? []).filter(quote => quoteRecipientAllowed(workspace, quote));
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/shares", { headers: { "X-Owner-Profile": profileId }, signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw Error("Could not list prepared links.");
-        setShares(await response.json());
-      }).catch(error => { if (!controller.signal.aborted) setIssue(error.message); });
-    return () => controller.abort();
-  }, [profileId]);
 
   async function action(args: object) {
     if (busy) return;
@@ -45,8 +86,7 @@ export function BuyerShares({ workspace, profileId }: { workspace: Workspace; pr
         if (value.id === prepared?.id) setPrepared(null);
         setNotice("Link revoked.");
       } else setNotice("Link marked as sent.");
-      const listing = await fetch("/api/shares", { headers });
-      if (listing.ok) setShares(await listing.json());
+      await refresh();
     } catch (error) { setIssue((error as Error).message); }
     finally { setBusy(false); }
   }
@@ -83,6 +123,10 @@ export function BuyerShares({ workspace, profileId }: { workspace: Workspace; pr
     {issue && <p role="alert">{issue}</p>}
     {notice && <p role="status">{notice}</p>}
     <section aria-label="Link activity" className="fields">
+      {activity.state === "pending" && <p role="status">Checking link activity…</p>}
+      {activity.state === "unavailable" && <p role="status">Link activity unavailable.{" "}
+        <button type="button" className="link" onClick={() => void refresh()}>Retry</button>
+      </p>}
       {shares.map(share => <article className="panel" key={share.id}>
         <h3>{share.title}</h3>
         <p>Prepared {when(share.preparedAt)} · Expires {when(share.expiresAt)}</p>
