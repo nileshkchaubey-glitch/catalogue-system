@@ -19,26 +19,35 @@ import {
   Pencil,
   Package,
   RefreshCw,
-  MessageCircle,
   ShoppingBasket,
+  Sheet,
 } from "lucide-react";
 import {
-  categories,
-  departments,
   departmentOf,
+  departmentNames,
   variantsOf,
   fullCatalog,
+  featuredCollection,
   empty,
   money,
-  chat,
-  sampleDraft,
   buyerLink,
 } from "./model";
-import type { Product, Customer, Workspace, Collection, Family } from "./model";
+import type { Product, Customer, Workspace, Family } from "./model";
 import { Hero, Dialog, CategoryIcon } from "./ui";
 import { CustomerForm, RateForm } from "./forms";
 import { FamilyForm, CollectionForm } from "./family";
 import { Snapshot } from "./snapshot";
+import { confirmAction } from "./confirm";
+import { SessionBoundary } from "./session";
+import type { OwnerProfile } from "./session";
+import { QuotationForm } from "./quotations";
+import { BulkPricingForm } from "./bulk-pricing";
+import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
+import { FastEntryForm } from "./features/product-entry/FastEntryForm";
+import { RateGridForm } from "./features/pricing/RateGridForm";
+import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
+import { BuyerShares, SharedCatalogue } from "./buyer-shares";
+import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family }
@@ -46,7 +55,14 @@ type Modal =
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
   | { kind: "rate"; p: Product }
-  | { kind: "draft"; c: Customer; collection: Collection };
+  | { kind: "draft"; customerId: string }
+  | { kind: "bulk"; variantIds: string[] }
+  | { kind: "excel" }
+  | { kind: "fast-entry" }
+  | { kind: "shares" }
+  | { kind: "tools" }
+  | { kind: "customer-import" }
+  | { kind: "rate-grid"; variantIds:string[] };
 const navigation = [
   { name: "Products", Icon: LibraryBig },
   { name: "Rates", Icon: Tags },
@@ -76,7 +92,11 @@ function SearchBox({
     </div>
   );
 }
-function App() {
+function App({ profile, signOut, checkSession }: {
+  profile: OwnerProfile;
+  signOut: () => Promise<void>;
+  checkSession: () => Promise<void>;
+}) {
   const [tab, T] = useState("Products"),
     [filter, F] = useState(""),
     [query, Q] = useState(""),
@@ -86,14 +106,17 @@ function App() {
     [revision, R] = useState(""),
     [issue, E] = useState(""),
     [status, A] = useState(""),
-    [selected, C] = useState(""),
-    [collection, G] = useState<Collection>("Restaurant & Takeaway");
+    [selected, C] = useState("");
   const [scope, setScope] = useState<"department" | "category" | "collection">(
     "department",
   );
   const allGroups = [fullCatalog, ...data.collections];
+  const { departments } = data;
+  const orderedDepartments = departmentNames(departments, data.departmentOrder);
+  const productForm = useRef<HTMLFormElement>(null);
   const products = data.families.flatMap(variantsOf);
   const version = useRef("");
+  const recordTransport = useRef(false);
   const formRevision = useRef("");
   const writes = useRef(false);
   const generation = useRef(0);
@@ -101,11 +124,19 @@ function App() {
     if (writes.current) return;
     const ticket = ++generation.current;
     try {
-      const r = await fetch("/api/workspace", { cache: "no-store" });
+      const r = await fetch("/api/workspace", {
+        cache: "no-store",
+        headers: { "X-Owner-Profile": profile.id },
+      });
+      if (r.status === 401 || r.status === 403) {
+        await checkSession();
+        throw Error();
+      }
       if (!r.ok) throw Error();
       const next = await r.json();
       if (ticket !== generation.current || writes.current) return;
       version.current = r.headers.get("X-Revision") || "";
+      recordTransport.current = r.headers.get("X-Workspace-Transport") === "records";
       R(version.current);
       S(next);
       E("");
@@ -123,7 +154,7 @@ function App() {
       window.removeEventListener("focus", focus);
       clearInterval(timer);
     };
-  }, []);
+  }, [profile.id, checkSession]);
   useEffect(() => {
     if (status) {
       const id = setTimeout(() => A(""), 3800);
@@ -134,7 +165,16 @@ function App() {
     formRevision.current = version.current;
     D(m);
   }
-  async function save(next: Workspace, msg: string) {
+  async function closeDialog() {
+    const form = productForm.current;
+    if (writes.current || form?.dataset.working === "true") return;
+    if (
+      form?.dataset.dirty === "true" &&
+      !(await confirmAction("Discard unsaved product changes?"))
+    ) return;
+    D(null);
+  }
+  async function save(next: Workspace, msg: string, intent?: "rates") {
     if (writes.current) throw Error("A save is already in progress.");
     if (formRevision.current !== version.current)
       throw Error(
@@ -143,24 +183,29 @@ function App() {
     writes.current = true;
     generation.current++;
     try {
+      const records = recordTransport.current;
       const r = await fetch("/api/workspace", {
-        method: "PUT",
+        method: records ? "PATCH" : "PUT",
         headers: {
           "Content-Type": "application/json",
+          "X-Owner-Profile": profile.id,
           "X-Revision": formRevision.current,
         },
-        body: JSON.stringify(next),
+        body: JSON.stringify(records ? { changes: recordChanges(data, next), intent } : next),
       });
       const result = await r.json();
+      if (r.status === 401 || r.status === 403) await checkSession();
       if (!r.ok) throw Error(result.error || "Could not save changes.");
-      S(result.workspace);
+      S(records ? applyRecordChanges(data, result.changes) : result.workspace);
       version.current = result.revision;
+      formRevision.current = result.revision;
       R(result.revision);
       A(msg);
     } finally {
       writes.current = false;
     }
   }
+  const saveRates = (next: Workspace, msg: string) => save(next, msg, "rates");
   const navigate = (t: string) => {
     T(t);
     Q("");
@@ -176,11 +221,11 @@ function App() {
   const chosen = data.customers.find((c) => c.id === selected);
   function choose(c?: Customer) {
     C(c?.id || "");
-    if (c) G(c.collection);
   }
-  function draft(c: Customer, g: Collection) {
-    open({ kind: "draft", c, collection: g });
+  function draft(c: Customer) {
+    open({ kind: "draft", customerId: c.id });
   }
+  const productDepartment = (category: string) => departmentOf(departments, category);
   const matches = (s: string) =>
     s.toLowerCase().includes(query.toLowerCase().trim());
   const isLibrary = tab === "Products" && !filter;
@@ -191,23 +236,22 @@ function App() {
         (scope === "collection"
           ? p.collections.includes(filter)
           : scope === "department"
-            ? departmentOf(p.category) === filter
+            ? productDepartment(p.category) === filter
             : p.category === filter)) &&
       matches(
-        [p.name, p.variant, p.category, departmentOf(p.category)].join(" "),
+        [p.name, p.variant, p.category, p.sku, productDepartment(p.category)].join(" "),
       ),
   );
-  const displayProducts =
-    tab === "Rates"
-      ? filtered
-      : filtered.filter(
-          (p, i, rows) =>
-            rows.findIndex((x) => x.familyId === p.familyId) === i,
-        );
+  const displayedFamilies = new Set<string>();
+  const displayProducts = tab === "Rates" ? filtered : filtered.filter(p => {
+    if (displayedFamilies.has(p.familyId)) return false;
+    displayedFamilies.add(p.familyId);
+    return true;
+  });
   const folderNames = isLibrary
-    ? Object.keys(departments)
+    ? orderedDepartments
     : isDepartment
-      ? departments[filter]
+      ? departments[filter] ?? []
       : [];
   const folders = folderNames.filter(
     (key) =>
@@ -252,7 +296,7 @@ function App() {
           </span>
           <div>
             <b>Private preview</b>
-            <small>Owner workspace</small>
+            <small>{profile.business_name}</small>
           </div>
         </div>
       </aside>
@@ -261,9 +305,15 @@ function App() {
           <span>
             Workspace <ChevronRight size={14} /> <b>{tab}</b>
           </span>
-          <a className="secondary" href={buyerLink("Full catalog")}>
-            <Eye size={17} /> Buyer preview
-          </a>
+          <div className="top-actions">
+            <a className="secondary" href={buyerLink("Full catalog")}>
+              <Eye size={17} /> Buyer preview
+            </a>
+            {revision && recordTransport.current && <button className="secondary" onClick={() => open({ kind: "shares" })}>
+              Share links
+            </button>}
+            <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
+          </div>
         </header>
         <main>
           <div className="heading">
@@ -273,13 +323,13 @@ function App() {
                   className="back"
                   onClick={() =>
                     scope === "category"
-                      ? viewFilter(departmentOf(filter), "department")
+                      ? viewFilter(productDepartment(filter), "department")
                       : viewFilter("")
                   }
                 >
                   <ArrowLeft size={14} />{" "}
                   {scope === "category"
-                    ? departmentOf(filter)
+                    ? productDepartment(filter) || "Product library"
                     : "Product library"}
                 </button>
               )}
@@ -308,7 +358,27 @@ function App() {
                 Manage products
               </button>
             )}
-            {tab !== "Rates" && (
+            {tab === "Products" && (
+              <button className="secondary" disabled={!revision} onClick={() => open({ kind: "excel" })}>
+                <Sheet size={17} aria-hidden /> Catalogue Excel
+              </button>
+            )}
+            {tab === "Products" && (
+              <button className="secondary" disabled={!revision} onClick={() => open({ kind: "fast-entry" })}>Fast Entry</button>
+            )}
+            {tab === "Products" && <button className="secondary" disabled={!revision} onClick={() => open({ kind: "tools" })}>Catalogue tools</button>}
+            {tab === "Customers" && <button className="secondary" disabled={!revision} onClick={() => open({ kind: "customer-import" })}>Import customers</button>}
+            {tab === "Rates" && <button className="secondary" disabled={!revision||!filtered.length}
+              onClick={()=>open({kind:"rate-grid",variantIds:filtered.map(p=>p.id)})}>Rate Grid</button>}
+            {tab === "Rates" ? (
+              <button
+                className="primary"
+                disabled={!revision || !filtered.length}
+                onClick={() => open({ kind: "bulk", variantIds: filtered.map((p) => p.id) })}
+              >
+                <Tags size={17} /> Bulk markup
+              </button>
+            ) : (
               <button
                 className="primary"
                 disabled={!revision}
@@ -333,8 +403,8 @@ function App() {
               </button>
             </Notice>
           )}
-          {isLibrary && (
-            <Hero open={() => viewFilter("Restaurant & Takeaway")} />
+          {isLibrary && data.collections.includes(featuredCollection) && (
+            <Hero open={() => viewFilter(featuredCollection)} />
           )}
           <div className={isLibrary ? "columns" : "onecol"}>
             <section className="panel">
@@ -353,7 +423,7 @@ function App() {
                   </h2>
                   <small>
                     {isLibrary
-                      ? `4 departments · ${data.families.length} products`
+                      ? `${Object.keys(departments).length} departments · ${data.families.length} products`
                       : tab === "Customers"
                         ? `${data.customers.length} contacts`
                         : tab === "Rates"
@@ -519,10 +589,9 @@ function App() {
                         </button>
                         <button
                           className="secondary"
-                          disabled={!c.consent}
-                          onClick={() => draft(c, c.collection)}
+                          onClick={() => draft(c)}
                         >
-                          <Send size={15} /> Draft
+                          <Send size={15} /> Quotation
                         </button>
                       </div>
                     ))}
@@ -544,8 +613,7 @@ function App() {
                   <span className="actionicon">
                     <Send size={21} />
                   </span>
-                  <h2>Quick share</h2>
-                  <p>Prepare a WhatsApp catalog for a customer.</p>
+                  <h2>Prepare a quotation</h2>
                   <label>
                     Customer
                     <select
@@ -570,51 +638,15 @@ function App() {
                   >
                     <UserPlus size={15} /> Add customer
                   </button>
-                  <label>
-                    Collection
-                    <select
-                      value={collection}
-                      onChange={(e) => G(e.target.value as Collection)}
-                    >
-                      {allGroups.map((g) => (
-                        <option key={g}>{g}</option>
-                      ))}
-                    </select>
-                  </label>
-                  {chosen?.consent ? (
-                    <a
-                      className="primary wide"
-                      target="_blank"
-                      rel="noreferrer"
-                      href={chat(chosen.phone, sampleDraft(collection))}
-                    >
-                      <MessageCircle size={17} /> Open WhatsApp draft
-                    </a>
-                  ) : (
-                    <button className="primary wide" disabled>
-                      <MessageCircle size={17} /> Open WhatsApp draft
-                    </button>
-                  )}
-                  <small className="testnote">
-                    Owner-only link. Use a test contact during preview.
-                  </small>
-                  {chosen?.consent && (
-                    <button
-                      className="link"
-                      onClick={() => draft(chosen, collection)}
-                    >
-                      Preview message
-                    </button>
-                  )}
+                  <button className="primary wide" disabled={!chosen} onClick={() => chosen && draft(chosen)}>
+                    <Send size={17} /> Open quotation
+                  </button>
                   <button
                     className="secondary wide"
                     onClick={() => open({ kind: "snapshot" })}
                   >
                     <Package size={16} /> Product snapshot
                   </button>
-                  {chosen && !chosen.consent && (
-                    <small>Record catalog permission before sharing.</small>
-                  )}
                 </section>
                 <section className="panel shortlist">
                   <h3>
@@ -663,29 +695,53 @@ function App() {
                       ? modal.current
                         ? "Manage collection"
                         : "Create collection"
-                      : "WhatsApp draft"
+                      : modal.kind === "bulk"
+                        ? "Bulk markup"
+                        : modal.kind === "excel"
+                          ? "Catalogue Excel"
+                          : modal.kind === "fast-entry" ? "Fast Product Entry"
+                          : modal.kind === "shares" ? "Buyer share links"
+                          : modal.kind === "tools" ? "Catalogue tools"
+                          : modal.kind === "customer-import" ? "Customer import"
+                          : modal.kind === "rate-grid" ? "Bulk Rate Grid" : "Customer quotation"
           }
-          close={() => D(null)}
+          close={() => void closeDialog()}
         >
           {modal.kind === "product" && (
             <FamilyForm
+              formRef={productForm}
+              profileId={profile.id}
               initial={modal.family}
+              tree={departments}
+              order={orderedDepartments}
               category={
-                scope === "category" && filter
+                scope === "category" && productDepartment(filter)
                   ? filter
-                  : scope === "department" && filter
-                    ? departments[filter][0]
-                    : categories[0]
+                  : (scope === "department" && departments[filter]?.[0]) ||
+                    departments[orderedDepartments[0]]?.[0] || ""
               }
               groups={data.collections}
               selectedCollection={
-                scope === "collection" && filter ? filter : undefined
+                scope === "collection" && data.collections.includes(filter)
+                  ? filter
+                  : undefined
               }
-              close={() => D(null)}
-              onSave={(family) =>
-                save(
+              cancel={() => void closeDialog()}
+              onSave={async (family, nextDepartments, collections, departmentOrder) => {
+                const usedSkus = new Set(data.families.filter(item => item.id !== family.id)
+                  .flatMap(item => item.variants).flatMap(item => item.sku ? [item.sku.toLowerCase()] : []));
+                for (const variant of family.variants) {
+                  if (!variant.sku) continue;
+                  const key = variant.sku.toLowerCase();
+                  if (usedSkus.has(key)) throw Error(`The SKU ${variant.sku} is already in use.`);
+                  usedSkus.add(key);
+                }
+                await save(
                   {
                     ...data,
+                    departments: nextDepartments,
+                    departmentOrder,
+                    collections,
                     families: modal.family
                       ? data.families.map((f) =>
                           f.id === family.id ? family : f,
@@ -693,8 +749,9 @@ function App() {
                       : [...data.families, family],
                   },
                   "Product saved.",
-                )
-              }
+                );
+                D(null);
+              }}
             />
           )}
           {modal.kind === "collection" && (
@@ -726,8 +783,7 @@ function App() {
           {modal.kind === "snapshot" && (
             <Snapshot
               products={products}
-              customers={data.customers}
-              customerId={selected}
+              businessName={profile.business_name}
               initialProduct={modal.id}
             />
           )}
@@ -763,7 +819,7 @@ function App() {
               p={modal.p}
               close={() => D(null)}
               onSave={(rate) =>
-                save(
+                saveRates(
                   {
                     ...data,
                     families: data.families.map((f) =>
@@ -772,7 +828,7 @@ function App() {
                         : {
                             ...f,
                             variants: f.variants.map((v) =>
-                              v.id !== modal.p.id
+                              v.id !== modal.p.id || v.rate === rate
                                 ? v
                                 : {
                                     ...v,
@@ -792,31 +848,27 @@ function App() {
             />
           )}
           {modal.kind === "draft" && (
-            <div className="draft">
-              <p>
-                <b>{modal.c.name}</b>
-                <br />+{modal.c.phone}
-              </p>
-              <pre>{sampleDraft(modal.collection)}</pre>
-              <Notice>
-                This catalog link is private to the owner during testing. Use
-                your own test number to try WhatsApp.
-              </Notice>
-              <footer>
-                <a className="secondary" href={buyerLink(modal.collection)}>
-                  View catalog
-                </a>
-                <a
-                  className="primary"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={chat(modal.c.phone, sampleDraft(modal.collection))}
-                >
-                  Open WhatsApp
-                </a>
-              </footer>
-            </div>
+            <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} />
           )}
+          {modal.kind === "bulk" && (
+            <BulkPricingForm workspace={data} variantIds={modal.variantIds} save={saveRates} close={() => D(null)} />
+          )}
+          {modal.kind === "rate-grid" && <RateGridForm workspace={data} variantIds={modal.variantIds} formRef={productForm}
+            save={saveRates} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
+          {modal.kind === "fast-entry" && (
+            <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
+              initialCategory={scope === "category" && productDepartment(filter) ? filter :
+                (scope === "department" && departments[filter]?.[0]) || departments[orderedDepartments[0]]?.[0] || ""}
+              initialCollection={scope === "collection" && data.collections.includes(filter) ? filter : undefined}
+              onSave={save} close={() => D(null)} />
+          )}
+          {modal.kind === "excel" && (
+            <CatalogueExcelDialog workspace={data} save={save} close={() => D(null)} />
+          )}
+          {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} />}
+          {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}
+          {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save}
+            records={recordTransport.current} edit={family => open({ kind: "product", family })} />}
         </Dialog>
       )}
     </div>
@@ -826,25 +878,28 @@ type BuyerProduct = Pick<
   Product,
   "id" | "familyId" | "name" | "variant" | "category" | "unit" | "photo"
 >;
-function Buyer() {
+function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession: () => Promise<void> }) {
   const raw =
     new URLSearchParams(location.search).get("collection") || "Full catalog";
   const group = raw;
   const [items, I] = useState<BuyerProduct[]>([]),
     [state, S] = useState("Loading catalog…"),
     [find, F] = useState(""),
-    [qty, Q] = useState<Record<string, number>>({});
+    [qty, Q] = useState<Record<string, number>>({}),
+    [copied, setCopied] = useState("");
   async function load() {
     S("Loading catalog…");
     try {
       const r = await fetch(
         "/api/buyer?collection=" + encodeURIComponent(group),
+        { headers: { "X-Owner-Profile": profile.id } },
       );
       if (r.status === 404) {
         I([]);
         S("This collection is unavailable.");
         return;
       }
+      if (r.status === 401 || r.status === 403) await checkSession();
       if (!r.ok) throw Error();
       const d = await r.json();
       I(d.products);
@@ -855,7 +910,7 @@ function Buyer() {
   }
   useEffect(() => {
     void load();
-  }, [group]);
+  }, [group, profile.id, checkSession]);
   const [sizeChoices, chooseSize] = useState<Record<string, string>>({});
   const buyerFamilies = new Map<string, BuyerProduct[]>();
   for (const item of items) {
@@ -872,7 +927,7 @@ function Buyer() {
   }
   const selected = items.filter((p) => qty[p.id] > 0);
   const message =
-    "Hello XL Traders, please quote the following items:\n" +
+    "Hello " + profile.business_name + ", please quote the following items:\n" +
     selected
       .map(
         (p) =>
@@ -898,7 +953,7 @@ function Buyer() {
           <div>
             <h1>{group}</h1>
             <p>
-              Select items and quantities to request a quote from XL Traders.
+              Select items and quantities for an enquiry.
             </p>
           </div>
         </div>
@@ -992,14 +1047,20 @@ function Buyer() {
         {selected.length > 0 && (
           <div className="enquiry">
             <b>{selected.length} selected</b>
-            <a
+            <button
               className="primary"
-              href={chat("919773239442", message)}
-              target="_blank"
-              rel="noreferrer"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(message);
+                  setCopied("Enquiry copied.");
+                } catch {
+                  setCopied("Could not copy the enquiry.");
+                }
+              }}
             >
-              <MessageCircle size={16} /> Enquire on WhatsApp
-            </a>
+              Copy enquiry
+            </button>
+            {copied && <span role="status">{copied}</span>}
           </div>
         )}
       </main>
@@ -1007,5 +1068,9 @@ function Buyer() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  location.pathname === "/buyer" ? <Buyer /> : <App />,
+  location.pathname === "/share" ? <SharedCatalogue /> : <SessionBoundary>
+    {(session) => location.pathname === "/buyer"
+      ? <Buyer key={session.profile.id} {...session} />
+      : <App key={session.profile.id} {...session} />}
+  </SessionBoundary>,
 );

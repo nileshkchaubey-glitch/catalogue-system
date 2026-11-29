@@ -1,25 +1,36 @@
-import taxonomy from "../shared/taxonomy.json";
+import taxonomy from "../shared/taxonomy.json" with { type: "json" };
+import type { QuoteDraft, QuoteSnapshot } from "../shared/quote-pricing.mjs";
+import type { ExtractionJob } from "./features/product-entry/extraction-contract";
+import type { ProductEntry, SellingUnit } from "./features/product-entry/entry";
 export const departments: Record<string, string[]> = taxonomy.departments;
 export const categories = Object.values(departments).flat();
-export const departmentOf = (category: string) =>
-  Object.keys(departments).find((key) => departments[key].includes(category)) ||
-  "";
+// JSONB preserves arrays, not object insertion order. Old workspaces have
+// no explicit order; keep their received order until the owner saves it.
+export const departmentNames = (tree: Workspace["departments"], order?: string[]) =>
+  order ?? Object.keys(tree);
+export const departmentOf = (tree: Workspace["departments"], category: string) =>
+  Object.entries(tree).find(([, names]) => names.includes(category))?.[0] ?? "";
 export const fullCatalog = "Full catalog";
+export const featuredCollection = "Restaurant & Takeaway";
 export type Collection = string;
 export type Variant = {
   id: string;
   variant: string;
   unit: string;
   overridePhoto: string;
+  purchase: string;
   ready: boolean;
   rate: string;
   history: { at: string; rate: string }[];
+  sku?: string;
+  piecesPerUnit?: number;
 };
 export type Family = {
   id: string;
   name: string;
   category: string;
   photo: string;
+  gallery: string[];
   collections: string[];
   variants: Variant[];
 };
@@ -47,13 +58,21 @@ export type Customer = {
   consent: boolean;
 };
 export type Workspace = {
-  schema: 2;
+  schema: 3;
+  departments: Record<string, string[]>;
+  departmentOrder?: string[];
   families: Family[];
   customers: Customer[];
   collections: string[];
+  quoteDrafts?: QuoteDraft[];
+  quoteSnapshots?: QuoteSnapshot[];
+  entryPresets?: { category: string; unit: SellingUnit; sizes: string[] }[];
+  entryRecovery?: { entry: ProductEntry; savedAt: string };
+  extractionJobs?: ExtractionJob[];
 };
 export const empty: Workspace = {
-  schema: 2,
+  schema: 3,
+  departments,
   families: [],
   customers: [],
   collections: Object.keys(taxonomy.legacyCollections),
@@ -73,16 +92,8 @@ export const digits = (s: string) => {
   const raw = s.replace(/[\s()-]/g, "");
   return /^\d{10}$/.test(raw) ? "91" + raw : raw.replace(/^\+/, "");
 };
-export const chat = (phone: string, message: string) =>
-  "https://wa.me/" + phone + "?text=" + encodeURIComponent(message);
 export const buyerLink = (collection: Collection) =>
   location.origin + "/buyer?collection=" + encodeURIComponent(collection);
-export const sampleDraft = (collection: Collection) =>
-  "Hello! Here is the " +
-  collection +
-  " catalog from XL Traders.\n" +
-  buyerLink(collection) +
-  "\nSelect items and quantities to request a quote.";
 export async function photograph(file: File): Promise<string> {
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
@@ -104,4 +115,16 @@ export async function photograph(file: File): Promise<string> {
   } finally {
     bmp.close();
   }
+}
+
+export async function uploadImage(file: File, profileId: string) {
+  const photo = await photograph(file);
+  const bytes = await (await fetch(photo)).blob();
+  const res = await fetch("/api/photos", {
+    method: "POST",
+    headers: { "Content-Type": "image/jpeg", "X-Owner-Profile": profileId },
+    body: bytes,
+  });
+  if (!res.ok) throw Error("Photo upload failed. Retry the selected file.");
+  return (await res.json()).photo as string;
 }

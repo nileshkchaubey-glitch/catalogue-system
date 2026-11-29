@@ -1,7 +1,10 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
+import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
+import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
+import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
+import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
-const categories = Object.values(taxonomy.departments).flat();
 const eligibleName = (s) =>
   typeof s === "string" &&
   s.length <= 100 &&
@@ -22,7 +25,7 @@ const error = (message, status) =>
     { error: message },
     { status, headers: { "Cache-Control": "no-store" } },
   );
-export function upgrade(doc) {
+function previous(doc) {
   if (doc.schema === 2) return doc;
   if (
     doc.schema != null ||
@@ -56,14 +59,37 @@ export function upgrade(doc) {
     })),
   };
 }
-function valid(doc) {
+export function upgrade(doc) {
+  if (doc.schema === 3) return doc;
+  const legacy = previous(doc);
+  return {
+    ...legacy,
+    schema: 3,
+    departments: structuredClone(taxonomy.departments),
+    families: legacy.families.map((family) => ({
+      ...family,
+      gallery: [],
+      variants: family.variants.map((variant) => ({ ...variant, purchase: "" })),
+    })),
+  };
+}
+const safeName=s=>name(s)&&s===s.trim()&&!["__proto__","constructor","prototype"].includes(s.toLowerCase());
+export function valid(doc) {
   if (
-    doc?.schema !== 2 ||
+    doc?.schema !== 3 ||
     !Array.isArray(doc.families) ||
     !Array.isArray(doc.collections) ||
     !Array.isArray(doc.customers)
   )
     return false;
+  if(!doc.departments||typeof doc.departments!=="object"||Array.isArray(doc.departments))return false;
+  const entries=Object.entries(doc.departments);if(!entries.length||!entries.every(([dept,cats])=>safeName(dept)&&Array.isArray(cats)&&cats.length&&cats.every(safeName)))return false;
+  const categories=Object.values(doc.departments).flat();if(!unique(categories.map(c=>c.toLowerCase()))||!unique(Object.keys(doc.departments).map(c=>c.toLowerCase())))return false;
+  if (Object.hasOwn(doc, "departmentOrder")) {
+    const order = doc.departmentOrder;
+    if (!Array.isArray(order) || order.length !== entries.length || !unique(order) ||
+        !order.every(key => typeof key === "string" && Object.hasOwn(doc.departments, key))) return false;
+  }
   const groups = doc.collections;
   if (
     !groups.every(
@@ -80,7 +106,7 @@ function valid(doc) {
         id(f.id) &&
         name(f.name) &&
         categories.includes(f.category) &&
-        photo(f.photo) &&
+        photo(f.photo) && Array.isArray(f.gallery) && f.gallery.every(pic=>pic&&photo(pic)) && unique(f.gallery) &&
         Array.isArray(f.collections) &&
         unique(f.collections) &&
         f.collections.every((g) => groups.includes(g)) &&
@@ -96,9 +122,12 @@ function valid(doc) {
               v.unit,
             ) &&
             typeof v.ready === "boolean" &&
+            (v.sku === undefined || typeof v.sku === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(v.sku)) &&
+            (v.piecesPerUnit === undefined || v.unit !== "Piece" && Number.isInteger(v.piecesPerUnit) &&
+              v.piecesPerUnit >= 1 && v.piecesPerUnit <= 999999) &&
             photo(v.overridePhoto) &&
             (!v.ready || v.overridePhoto || f.photo) &&
-            rate(v.rate) &&
+            rate(v.rate) && rate(v.purchase) &&
             Array.isArray(v.history) &&
             v.history.every(
               (h) => h && Number.isFinite(Date.parse(h.at)) && rate(h.rate),
@@ -111,6 +140,7 @@ function valid(doc) {
   return (
     unique(doc.families.map((f) => f.id)) &&
     unique(doc.families.flatMap((f) => f.variants.map((v) => v.id))) &&
+    unique(doc.families.flatMap(f => f.variants.filter(v => v.sku).map(v => v.sku.toLowerCase()))) &&
     doc.customers.every(
       (c) =>
         c &&
@@ -121,7 +151,8 @@ function valid(doc) {
         typeof c.consent === "boolean",
     ) &&
     unique(doc.customers.map((c) => c.id)) &&
-    unique(doc.customers.map((c) => c.phone))
+    unique(doc.customers.map((c) => c.phone)) &&
+    validQuoteWorkspace(doc) && validPrivateProductivity(doc)
   );
 }
 export function buyerProducts(doc, group) {
@@ -138,6 +169,7 @@ export function buyerProducts(doc, group) {
           variant: v.variant,
           unit: v.unit,
           photo: v.overridePhoto || f.photo,
+          gallery: f.gallery,
         })),
     );
 }
@@ -164,12 +196,80 @@ async function persistPhotos(doc, bucket) {
   }
   for (const family of doc.families) {
     family.photo = await store(family.photo);
+    const gallery = await Promise.all(family.gallery.map(store));
+    family.gallery = [...new Set(gallery.filter((picture) => picture !== family.photo))];
     for (const v of family.variants)
       v.overridePhoto = await store(v.overridePhoto);
   }
 }
+
+function photoReferences(doc) {
+  const recovery = doc.entryRecovery?.entry;
+  return new Set([...doc.families.flatMap(family => [family.photo, ...family.gallery,
+    ...family.variants.map(variant => variant.overridePhoto)]), ...(recovery ? [recovery.photo, ...recovery.gallery] : [])].filter(Boolean));
+}
+
+async function verifyPhotoReferences(previous, next, bucket, active) {
+  const known = active ? photoReferences(previous) : new Set();
+  const toVerify = [...new Set([...photoReferences(previous), ...photoReferences(next)])]
+    .filter(ref => !known.has(ref));
+  for (let index = 0; index < toVerify.length; index += 4) {
+    const verified = await Promise.all(toVerify.slice(index, index + 4).map(ref =>
+      urlPattern.test(ref) && bucket.verifyPhoto(ref.slice(-64))));
+    if (verified.includes(false)) return false;
+  }
+  return true;
+}
+
+async function saveRatePatch(bucket, revision, changes) {
+  if (!Array.isArray(changes) || !changes.length || changes.length > 1000) return null;
+  if (!changes.every(change => change?.kind === "variant" && !change.remove &&
+    id(change.id) && change.value?.id === change.id && (change.expected === undefined || uuid(change.expected))))
+    return error("Invalid rate changes.", 422);
+  const ids = changes.map(change => change.id);
+  if (!unique(ids)) return error("Choose distinct variants.", 422);
+  const basis = await bucket.rateBasis(ids);
+  if (!basis) return null;
+  if (basis.revision !== revision) return error("The workspace changed. Refresh before saving.", 409);
+  const prior = new Map(basis.items.map(row => [row.id, row]));
+  const accepted = [];
+  for (const { id, parent, position, value, expected } of changes) {
+    const row = prior.get(id);
+    if (!row || (expected !== undefined && expected !== row.revision))
+      return error("A variant changed. Review the rates again.", 409);
+    const { rate: nextRate, purchase, history, ...details } = value;
+    const { rate: lastRate, purchase: lastPurchase, history: lastHistory, ...lastDetails } = row.value;
+    if (parent !== row.parent || position !== row.position || !sameValue(details, lastDetails) ||
+        !rate(nextRate) || !rate(purchase) || !Array.isArray(history) ||
+        !lastHistory.every((entry, index) => sameValue(entry, history[index])))
+      return error("Review the changed rates and their history.", 422);
+    const appended = history.slice(lastHistory.length);
+    if (nextRate === lastRate ? appended.length !== 0 :
+      appended.length === 0 || appended.length > 2 || appended.at(-1)?.rate !== nextRate ||
+      (appended.length === 2 && appended[0]?.rate !== lastRate) ||
+      appended.some(entry => !entry || !Number.isFinite(Date.parse(entry.at)) || !rate(entry.rate)))
+      return error("Review the appended selling-rate history.", 422);
+    if (lastRate !== nextRate || lastPurchase !== purchase) accepted.push({ kind: "variant", id, parent, position, value, expected: row.revision });
+  }
+  if (!accepted.length) return Response.json({ revision, changes: [] });
+  const saved = await bucket.saveRecords(revision, null, accepted);
+  if (saved?.invalid) return error("The rates could not be reconciled.", 422);
+  if (!saved) return error("Another device saved changes. Review the rates again.", 409);
+  return Response.json({ revision: saved.etag, changes: accepted.map(({ expected, ...change }) => change) });
+}
+
 export async function handleAPI(request, bucket) {
   const url = new URL(request.url);
+  if(url.pathname==="/api/photos"&&request.method==="POST"){
+   if(request.headers.get("Origin")!==url.origin||request.headers.get("Content-Type")!=="image/jpeg")return error("Invalid photo request.",403);
+   if(Number(request.headers.get("Content-Length"))>2*1024*1024)return error("Photo too large.",413);
+   const bytes=await readBody(request.body, 2*1024*1024);
+   if(!bytes)return error("Photo too large.",413);
+   if(bytes[0]!==255||bytes[1]!==216||(bucket.relational&&!jpegBytes(bytes)))return error("Choose a JPEG photo.",422);
+   const digest=await sha256Hex(bytes);
+   await bucket.put("catalog-studio/photos/"+digest,bytes,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"image/jpeg"}});
+   return Response.json({photo:"/api/photos/"+digest});
+  }
   if (urlPattern.test(url.pathname) && request.method === "GET") {
     const asset = await bucket.get(
       "catalog-studio/photos/" + url.pathname.split("/").pop(),
@@ -187,6 +287,10 @@ export async function handleAPI(request, bucket) {
   if (!["/api/workspace", "/api/buyer"].includes(url.pathname))
     return error("Page unavailable.", 404);
   if (request.method === "GET") {
+    if(url.pathname==="/api/workspace" && request.headers.has("If-None-Match")){
+      const current=await bucket.head(KEY);
+      if(request.headers.get("If-None-Match")==='"'+(current?.etag||'new')+'"')return new Response(null,{status:304,headers:{'Cache-Control':'no-store'}});
+    }
     const object = await bucket.get(KEY),
       doc = upgrade(
         object ? await object.json() : { products: [], customers: [] },
@@ -206,11 +310,13 @@ export async function handleAPI(request, bucket) {
         headers: {
           "Cache-Control": "no-store",
           "X-Revision": object?.etag || "new",
+          ...(bucket.relational && { "X-Workspace-Transport": "records" }),
         },
       },
     );
   }
-  if (request.method !== "PUT" || url.pathname !== "/api/workspace")
+  const patch = bucket.relational && request.method === "PATCH";
+  if ((!patch && request.method !== "PUT") || url.pathname !== "/api/workspace")
     return error("Method unavailable.", 405);
   if (
     request.headers.get("Origin") !== url.origin ||
@@ -219,29 +325,65 @@ export async function handleAPI(request, bucket) {
     return error("Request unavailable.", 403);
   const revision = request.headers.get("X-Revision");
   if (!revision) return error("Refresh before saving.", 428);
-  const body = await request.text();
-  if (new TextEncoder().encode(body).length > 12 * 1024 * 1024)
+  const body = await readBody(request.body, 12 * 1024 * 1024);
+  if (!body)
     return error("Save fewer new photos at once.", 413);
-  let doc;
+  let payload;
   try {
-    doc = JSON.parse(body);
+    payload = JSON.parse(new TextDecoder().decode(body));
   } catch {
     return error("Invalid record.", 400);
   }
-  if (doc?.schema !== 2)
+  if (!patch && payload?.schema !== 3)
     return error(
       "Refresh the app to open the updated catalog before saving.",
       409,
     );
-  if (!valid(doc))
+  if (!patch && !valid(payload))
+    return error("Check product details, distinct size names, photos and collection selections.", 422);
+  if (patch && payload?.intent === "rates") {
+    const saved = await saveRatePatch(bucket, revision, payload.changes);
+    if (saved) return saved;
+  }
+  const current = await bucket.get(KEY);
+  if ((current?.etag || "new") !== revision)
+    return error("The workspace changed. Refresh before saving.", 409);
+  const previous = current ? upgrade(await current.json()) : upgrade({ products: [], customers: [] });
+  let doc = payload;
+  if (patch) {
+    try {
+      doc = applyRecordChanges(previous, payload?.changes);
+      if (payload.changes.some(change => change.expected !== undefined && change.expected !== null &&
+        !uuid(change.expected)))
+        return error("Invalid record revision.", 422);
+    } catch (issue) {
+      return error(issue.message, 422);
+    }
+  }
+  if (patch && !valid(doc))
     return error(
       "Check product details, distinct size names, photos and collection selections.",
       422,
     );
-  const metadata = await bucket.head(KEY);
-  if ((metadata?.etag || "new") !== revision)
-    return error("The workspace changed. Refresh before saving.", 409);
-  await persistPhotos(doc, bucket);
+  if (!validQuoteTransition(previous, doc))
+    return error("Refresh and review the saved quotation draft before confirming.", 422);
+  // Confirmation preserves the stored catalogue, including its existing media references.
+  if ((doc.quoteSnapshots?.length ?? 0) === (previous.quoteSnapshots?.length ?? 0))
+    await persistPhotos(doc, bucket);
+  if (bucket.relational) {
+    if (!await verifyPhotoReferences(previous, doc, bucket, current?.active))
+      return error("A photo is missing, damaged, or unavailable to this owner.", 422);
+    const changes = recordChanges(previous, doc);
+    const expected = new Map((patch ? payload.changes : []).filter(change => Object.hasOwn(change, "expected"))
+      .map(row => [`${row.kind}:${row.id}`, row.expected]));
+    const result = await bucket.saveRecords(current?.etag ?? null, current ? null : previous,
+      changes.map(row => expected.has(`${row.kind}:${row.id}`)
+        ? { ...row, expected: expected.get(`${row.kind}:${row.id}`) } : row));
+    if (result?.invalid) return error("The record could not be reconciled. Review its history and try again.", 422);
+    if (!result) return error("Another device saved changes. Reopen the form with the latest data.", 409);
+    return Response.json(patch ? { revision: result.etag, changes } : { revision: result.etag, workspace: doc },
+      { headers: { "Cache-Control": "no-store" } });
+  }
   const result = await bucket.put(KEY, JSON.stringify(doc), {
     onlyIf:
       revision === "new"

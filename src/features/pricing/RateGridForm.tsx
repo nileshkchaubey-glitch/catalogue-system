@@ -1,0 +1,57 @@
+import { useMemo, useRef, useState } from "react";
+import type { Ref } from "react";
+import type { Workspace } from "../../model";
+import { money, variantsOf } from "../../model";
+import { applyRateGrid, previewRateGrid } from "./rate-grid";
+import type { RateChange, RateEdit } from "./rate-grid";
+const pageSize=30;
+export function RateGridForm({ workspace, variantIds, formRef, save, close, cancel }: {
+  workspace:Workspace; variantIds:string[]; formRef:Ref<HTMLFormElement>;
+  save:(workspace:Workspace,message:string)=>Promise<void>; close:()=>void; cancel:()=>void;
+}) {
+  const [base]=useState(workspace);
+  const [query,Q]=useState(""),[page,P]=useState(0),[edits,E]=useState<Record<string,RateEdit>>({});
+  const [preview,V]=useState<RateChange[]|null>(null),[issue,I]=useState(""),[busy,B]=useState(false);
+  const saving=useRef(false);
+  const candidates=useMemo(()=>{
+    const ids=new Set(variantIds);
+    return base.families.flatMap(variantsOf).filter(p=>ids.has(p.id));
+  },[base,variantIds]);
+  const visible=candidates.filter(p=>[p.name,p.variant,p.category,p.unit,p.sku].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
+  const pages=Math.max(1,Math.ceil(visible.length/pageSize));
+  const editCount=Object.values(edits).filter(e=>e.purchase.trim()||e.rate.trim()).length;
+  function patch(id:string,field:"purchase"|"rate",value:string) {
+    E(old=>({...old,[id]:{...(old[id]??{id,purchase:"",rate:""}),[field]:value}})); I("");
+  }
+  function review() {
+    try {V(previewRateGrid(base,Object.values(edits)));I("");}
+    catch(e){I((e as Error).message);}
+  }
+  async function confirm() {
+    if(!preview?.length||saving.current)return;
+    saving.current=true;B(true);I("");
+    try {await save(applyRateGrid(workspace,preview,new Date().toISOString()),preview.length+" variant rates updated.");close();}
+    catch(e){I((e as Error).message);}finally{saving.current=false;B(false);}
+  }
+  return <form ref={formRef} data-dirty={editCount>0} data-working={busy} noValidate onSubmit={e=>{e.preventDefault();if(!preview)review();else void confirm();}}>
+    {!preview ? <>
+      <p className="muted">Enter new purchase or selling prices for any listed variant. Blank fields keep existing prices. Review all changes before saving.</p>
+      <label>Find variant<input autoFocus value={query} onChange={e=>{Q(e.target.value);P(0);}}/></label>
+      <p>{visible.length} matching variants · {editCount} edited</p>
+      <div className="fast-entry-grid">
+      {visible.slice(page*pageSize,(page+1)*pageSize).map(p=><div className="rate-grid-row" key={p.id}>
+        <div><strong>{p.name} {p.variant}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
+        <label>New cost (INR)<input aria-label={"New cost for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
+        <label>New rate (INR)<input aria-label={"New rate for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
+      </div>)}
+      </div>
+      <div className="card-actions"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>
+      </> : <><h3>Review rate changes</h3><p>{preview.length} variants will change. Existing prices and all untouched records are preserved.</p>
+      <div className="checks">{preview.map(r=><div className="sizebox" key={r.id}><strong>{r.name} {r.variant} · {r.unit}</strong>
+        <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small></div>)}</div></>}
+    {issue&&<p role="alert">{issue}</p>}
+    <footer><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
+      {preview&&<button type="button" className="secondary" disabled={busy} onClick={()=>{V(null);I("");}}>Back</button>}
+      <button className="primary" disabled={busy||(!preview?!editCount:!preview.length)}>{busy?"Saving…":preview?"Confirm rates":"Review rates"}</button></footer>
+  </form>;
+}
