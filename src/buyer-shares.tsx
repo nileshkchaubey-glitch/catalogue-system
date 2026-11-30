@@ -72,13 +72,17 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
     if (!enabled) return;
     const check = () => { void refresh(); };
     const checkVisible = () => { if (!document.hidden) check(); };
+    // A focus event is a new freshness boundary: an earlier in-flight read
+    // may have started before the owner changed the link on another device.
+    const checkFresh = () => { void refresh(true); };
+    const freshVisible = () => { if (!document.hidden) checkFresh(); };
     if (visible) check();
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", checkVisible);
+    window.addEventListener("focus", checkFresh);
+    document.addEventListener("visibilitychange", freshVisible);
     const timer = visible ? window.setInterval(checkVisible, 20_000) : undefined;
     return () => {
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", checkVisible);
+      window.removeEventListener("focus", checkFresh);
+      document.removeEventListener("visibilitychange", freshVisible);
       window.clearInterval(timer);
     };
   }, [enabled, visible, refresh]);
