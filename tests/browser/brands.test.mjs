@@ -67,3 +67,45 @@ test("brand entry, shared photos, fallback and independent price edits", {timeou
   await screenshot(page,"desktop-brand-products");
   assert.deepEqual(page.errors,[]);
 });
+
+for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:true}]) {
+ test("entry workspace "+viewport.width+" supports fast safe row creation and photo overview", {timeout:60000},async t=>{
+  const app=await createLocalFixture(t,{relational:true}),browser=await launchChromium(),owner=owners.desktop;
+  t.after(()=>browser.close());
+  const page=await browser.newPage(app.origin,viewport);
+  await page.navigate();await fill(page,"input[name=email]",owner.email);await fill(page,"input[name=password]",owner.password);
+  await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product",".heading-actions")),"workspace");
+  await page.click(button("New product",".heading-actions"));
+  await fill(page,"dialog input[maxlength='100']","Synthetic workspace sample");
+  const row=(i,key)=>".fast-entry-row:nth-child("+i+") [data-field="+key+"]";
+  await fill(page,row(1,"brand"),"Fixture brand");
+  if(!viewport.mobile) {
+   await page.key("Enter");assert.equal(await page.evaluate("document.activeElement.dataset.field"),"size");
+   await page.type("5 L");await page.key("Enter");assert.equal(await page.evaluate("document.activeElement.dataset.field"),"unit");
+  }else await fill(page,row(1,"size"),"5 L");
+  await select(page,row(1,"unit"),"Pack");await fill(page,row(1,"purchase"),"50");await fill(page,row(1,"rate"),"100");await fill(page,row(1,"mrp"),"120");
+  await page.click(element("[aria-label='Copy setup for variant 1']"));
+  await waitFor(()=>page.visible(element(row(2,"size"))),"new variant row");
+  assert.equal(await page.evaluate(element(row(2,"brand"))+".value"),"Fixture brand");
+  assert.equal(await page.evaluate(element(row(2,"unit"))+".value"),"Pack");
+  for(const field of ["size","purchase","rate","mrp"]) assert.equal(await page.evaluate(element(row(2,field))+".value"),"");
+  await fill(page,row(2,"size"),"10 L");await fill(page,row(2,"rate"),"190");
+  const overview=element(".entry-metrics");
+  assert.deepEqual(await page.evaluate("[..."+overview+".querySelectorAll('dd')].map(e=>e.textContent)"),["2","1","2/2","0/2"]);
+  assert.ok(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth+1})()"),"dialog has no horizontal overflow");
+  assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.fast-entry-row input,.fast-entry-row select,.entry-row-actions button')].filter(e=>e.getBoundingClientRect().height<44||e.getBoundingClientRect().width<44).map(e=>e.getAttribute('aria-label'))"),[]);
+  await screenshot(page,viewport.mobile?"mobile-fast-entry-workspace":"desktop-fast-entry-workspace");
+  await page.click(button("Save Draft","dialog"));await closed(page);
+  const family=app.rows.get(owner.id).document.families.find(f=>f.name==="Synthetic workspace sample");
+  assert.ok(family);assert.deepEqual(family.variants.map(v=>[v.brand,v.variant,v.unit,v.rate]),[["Fixture brand","5 L","Pack","100.00"],["Fixture brand","10 L","Pack","190.00"]]);
+  await page.click(element("[aria-label='Edit Synthetic workspace sample']"));
+  await waitFor(()=>page.visible(element(".variant-picker")),"visual variant picker");
+  await page.click(element(".variant-picker button:nth-child(2)"));
+  assert.equal(await page.evaluate(element(".variant-picker button[aria-pressed=true] b")+".textContent"),"Fixture brand · 10 L");
+  assert.ok(await page.evaluate("document.querySelector('.active-variant-heading').innerText.includes('10 L')"));
+  assert.ok(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth+1})()"),"editor has no horizontal overflow");
+  await screenshot(page,viewport.mobile?"mobile-edit-workspace":"desktop-edit-workspace");
+  await page.key("Escape");await closed(page);
+  assert.deepEqual(page.errors,[]);
+ });
+}

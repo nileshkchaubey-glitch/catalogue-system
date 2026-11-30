@@ -1580,3 +1580,16 @@ dialog .share-workflow { padding: 0; border: 0; }
   .entry-workspace .entry-savebar { position:static; }
   .entry-savebar > small { flex:1 0 100%; }
 }
+
+@media(min-width:1000px) { .entry-pricing .entry-row-actions { grid-column:8; grid-row:1; } }
+.variant-picker.pills { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); gap:8px; }
+.variant-picker.pills button { min-width:0; display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:8px; padding:8px; background:#fff; border:1px solid #94a3b8; border-radius:8px; }
+.variant-picker.pills button[aria-pressed=true] { background:#eef2ff; border:2px solid #4f46e5; padding:7px; color:#312e81; }
+.variant-picker-info { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.variant-picker-info b { font-size:13px; }
+.variant-status { color:#92400e; background:#fef3c7; border-radius:4px; padding:3px 7px; width:fit-content; font-weight:650; }
+.variant-status[data-ready=true] { color:#166534; background:#dcfce7; }
+.active-variant-heading { display:flex; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:10px; overflow-wrap:anywhere; }
+.entry-price-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:10px; background:#f1f5f9; border-radius:8px; }
+.entry-price-fields label { min-width:0; }
+@media(max-width:620px) { .entry-price-fields { grid-template-columns:minmax(0,1fr); } }

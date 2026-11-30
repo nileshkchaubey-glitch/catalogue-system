@@ -152,7 +152,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.equal(await page.evaluate("document.querySelector('.readiness').textContent"), "Partly ready");
   assert.deepEqual(app.rows.get(fixtureOwner.id).document.families[0].variants.map(size => size.ready), [true, false]);
   await page.click(button("Mark ready"));
-  assert.equal(await page.evaluate("document.querySelector('dialog .pills button[aria-pressed=true]').textContent"), "Large");
+  assert.equal(await page.evaluate("document.querySelector('dialog .variant-picker button[aria-pressed=true] b').textContent"), "Large");
   await page.click(verification);
   await page.click(button("Save product", "dialog"));
   await closed(page);

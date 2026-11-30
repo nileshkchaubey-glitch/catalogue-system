@@ -1,6 +1,7 @@
 import { labels } from "./labels";
 import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
+import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
@@ -188,7 +189,7 @@ export function FamilyForm({
     }
   }
   return (
-    <form ref={formRef} noValidate onSubmit={submit} data-dirty={dirty} data-working={busy}
+    <form className="entry-workspace family-entry-workspace" ref={formRef} noValidate onSubmit={submit} data-dirty={dirty} data-working={busy}
       onKeyDown={(event) => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
         event.preventDefault();
@@ -197,7 +198,7 @@ export function FamilyForm({
       }}>
       <small className="state-pill" role="status">{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
       <fieldset disabled={busy} className="fields">
-        <section className="sizebox product-details">
+        <div className="entry-top"><section className="sizebox product-details">
           <h3>Product details</h3>
           <label>
             Product name
@@ -267,7 +268,7 @@ export function FamilyForm({
               </div>
             </section>
           )}
-        </section>
+        </section><EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/></div>
         <Gallery
           profileId={profileId}
           pictures={[f.photo, ...f.gallery].filter(Boolean)}
@@ -306,7 +307,7 @@ export function FamilyForm({
         </details>
         <section className="sizebox">
           <header>
-            <h3>Sizes and rates</h3>
+            <h3>Brands, sizes and rates</h3>
             <button
               className="link"
               type="button"
@@ -322,7 +323,7 @@ export function FamilyForm({
           </header>
           {!readyVariantId && <p className="muted">{labels.readiness.visibility}</p>}
           {f.variants.length > 1 && (
-            <div className="pills">
+            <div className="variant-picker pills" aria-label="Choose variant to edit">
               {f.variants.map((item, i) => (
                 <button
                   type="button"
@@ -330,11 +331,12 @@ export function FamilyForm({
                   key={item.id}
                   onClick={() => select(item.id)}
                 >
-                  {[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}
+                  <VariantImage product={f} variant={item}/><span className="variant-picker-info"><b>{[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small>{item.unit} · {item.rate?money(item.rate):"Rate pending"}</small><small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
                 </button>
               ))}
             </div>
           )}
+          <div className="active-variant-heading"><b>Editing {[v.brand,v.variant].filter(Boolean).join(" · ")||"new variant"}</b><small className="variant-status" data-ready={v.ready}>{v.ready?"Ready":"Draft"}</small></div>
           <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
           <div className="pair">
             <label>
@@ -368,8 +370,7 @@ export function FamilyForm({
                 onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
             </label>}
           </div>
-          <div className="pair">
-            <label>
+          <div className="entry-price-fields"><label>
               Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
               <input
                 inputMode="decimal"
@@ -386,8 +387,7 @@ export function FamilyForm({
                 onChange={(e) => patchVariant(v.id, { rate: e.target.value })}
               />
             </label>
-          </div>
-          <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label>
+          <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
           {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
@@ -462,7 +462,8 @@ export function FamilyForm({
         </section>
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      <footer>
+      <footer className="entry-savebar">
+        <small>{f.variants.length} {f.variants.length===1?"variant":"variants"} · {f.variants.filter(item=>item.ready).length} ready</small>
         <button
           type="button"
           className="secondary"
