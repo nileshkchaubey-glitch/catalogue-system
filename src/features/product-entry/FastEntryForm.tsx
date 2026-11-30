@@ -128,12 +128,12 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
         <div className="fast-entry-grid" role="group" aria-label="Variant rows">
           {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id}>
-            <label>Brand <small>Optional</small><input maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
-            <label>Size {i+1}<input maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label>Brand <small>Optional</small><input data-field="brand" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
+            <label>Size {i+1}<input data-field="size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label>Unit<select value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label>Purchase cost<input inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label>Selling rate<input inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
-            <label>MRP <small>Optional</small><input inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
+            <label>Purchase cost<input data-field="purchase" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
+            <label>Selling rate<input data-field="rate" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label>MRP <small>Optional</small><input data-field="mrp" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
             {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
             <button type="button" className="link" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}>Remove</button>
           </div>)}

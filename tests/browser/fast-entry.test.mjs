@@ -23,11 +23,11 @@ test("Fast Entry saves consecutive drafts, preserving category, units and price 
   await waitFor(()=>page.visible(dialog),"Fast Entry dialog");
   await page.focus(name);
   await page.type("Synthetic quick tray");
-  await page.focus('document.querySelector(".fast-entry-row input")');
+  await page.focus('document.querySelector(".fast-entry-row input[data-field=size]")');
   await page.type("250 ml");
-  await page.focus('document.querySelectorAll(".fast-entry-row input")[1]');
+  await page.focus('document.querySelector(".fast-entry-row input[data-field=purchase]")');
   await page.type("4.25");
-  await page.focus('document.querySelectorAll(".fast-entry-row input")[2]');
+  await page.focus('document.querySelector(".fast-entry-row input[data-field=rate]")');
   await page.type("5.50");
   await page.click(button("Save & Next"));
   await waitFor(async()=>await page.evaluate('document.body.innerText.includes("Saved. Enter the next product.")'),"save and next");

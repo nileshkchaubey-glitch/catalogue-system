@@ -78,6 +78,6 @@ test("Excel and TSV keep brand identity and prices with legacy formats",async()=
  assert.equal(preview[0].brand,"Sample B");
  const next=applyRateGrid(ws,preview,at);
  assert.equal(next.families[0].variants[0].rate,"100.00");assert.equal(next.families[0].variants[1].rate,"155.00");
- assert.equal(catalogueView(ws,{brand:"sample a",query:"sample b"}).length,0);
- assert.equal(catalogueView(ws,{brand:"sample a",query:"5 l"}).length,1);
+ assert.equal(catalogueView(ws,{brand:"brand:sample a",query:"sample b"}).length,0);
+ assert.equal(catalogueView(ws,{brand:"brand:sample a",query:"5 l"}).length,1);
 });

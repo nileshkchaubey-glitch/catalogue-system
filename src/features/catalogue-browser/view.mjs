@@ -36,7 +36,7 @@ export function catalogueView(workspace, filters = {}) {
     if (filters.category && family.category !== filters.category) return false;
     if (filters.collection && filters.collection !== "Full catalog" && !family.collections.includes(filters.collection)) return false;
     if (filters.readiness && productReadiness(family) !== filters.readiness) return false;
-    const variants = family.variants.filter(v=>!filters.brand || (filters.brand===":unbranded" ? !brandKey(v.brand) : brandKey(v.brand)===filters.brand));
+    const variants = family.variants.filter(v=>!filters.brand || (filters.brand===":unbranded" ? !brandKey(v.brand) : "brand:"+brandKey(v.brand)===filters.brand));
     if (!variants.length) return false;
     const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();
     return !query.length || variants.some(variant => {

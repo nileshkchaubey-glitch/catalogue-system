@@ -94,10 +94,10 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Add first product", guide));
   await page.focus(element("dialog input[maxlength='100']"));
   await page.type("Synthetic sample tray");
-  await page.focus(element(".fast-entry-row input"));
+  await page.focus(element(".fast-entry-row input[data-field=size]"));
   await page.type("Small");
   await page.click(button("Add size", "dialog"));
-  await page.focus(element(".fast-entry-row:nth-child(2) input"));
+  await page.focus(element(".fast-entry-row:nth-child(2) input[data-field=size]"));
   await page.type("Large");
   await page.click(button("Save Draft", "dialog"));
   await closed(page);
@@ -311,7 +311,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   assert.ok(await page.evaluate("document.querySelector('.product-row .thumb').getBoundingClientRect().width >= 60"));
   await assertLayout(page);
   await page.click(button("New product", ".heading-actions"));
-  const lastInput = element(".fast-entry-row label:nth-child(4) input");
+  const lastInput = element(".fast-entry-row input[data-field=rate]");
   await page.click(lastInput);
   await page.type("12.50");
   assert.equal(await page.evaluate("(" + lastInput + ").value"), "12.50");
