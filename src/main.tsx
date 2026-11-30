@@ -830,7 +830,7 @@ function App({ profile, signOut, checkSession }: {
           close={() => void closeDialog()}
           restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
-            ? "workspace-editor" : undefined}
+            ? modal.kind==="rate-grid"?"workspace-editor":"workspace-editor wide-entry-editor" : undefined}
         >
           {modal.kind === "product" && (
             <FamilyForm

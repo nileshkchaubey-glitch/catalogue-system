@@ -6,6 +6,10 @@ export type SellingUnit = typeof sellingUnits[number];
 export type EntryRow = { id: string; variant: string; unit: SellingUnit; purchase: string; rate: string; mrp?: string; brand?: string };
 export type ProductEntry = { name: string; category: string; collections: string[]; photo: string; gallery: string[]; brandImages?: BrandImages[]; rows: EntryRow[] };
 export const newRow = (unit: SellingUnit = "Piece"): EntryRow => ({ id: crypto.randomUUID(), variant: "", unit, purchase: "", rate: "" });
+// Copy setup only; never copy a size, prices, media or an existing ID.
+export function copyRowSetup(row:EntryRow):EntryRow {
+  return {...newRow(row.unit),...(row.brand?{brand:row.brand}:{})};
+}
 export function newEntry(category: string, collections: string[] = [], unit: SellingUnit = "Piece"): ProductEntry {
   return { name: "", category, collections: [...collections], photo: "", gallery: [], rows: [newRow(unit)] };
 }

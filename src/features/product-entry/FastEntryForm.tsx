@@ -3,11 +3,13 @@ import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
+import { EntryPreview, VariantImage } from "./EntryPreview";
+import { Copy, Trash2, Plus } from "lucide-react";
 import { BrandGallery } from "./BrandGallery";
 import { confirmAction } from "../../confirm";
 import { departmentNames, departmentOf } from "../../model";
 import type { Workspace } from "../../model";
-import { duplicateEntry, newEntry, newRow, parseVariantPaste, prepareNewProduct, sellingUnits } from "./entry";
+import { copyRowSetup, duplicateEntry, newEntry, newRow, parseVariantPaste, prepareNewProduct, sellingUnits } from "./entry";
 import type { EntryRow, ProductEntry, SellingUnit } from "./entry";
 
 export function FastEntryForm({ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close }: {
@@ -21,12 +23,20 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   const [source, setSource] = useState(""), [reuse, setReuse] = useState(false);
   const [remember, setRemember] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
   const patch = (next: Partial<ProductEntry>) => { setDraft(old => ({ ...old, ...next })); setDirty(true); setIssue(""); };
   const rowPatch = (id: string, next: Partial<EntryRow>) => {
     setDraft(old => ({ ...old, rows: old.rows.map(r => r.id === id ? { ...r, ...next } : r) }));
     setDirty(true); setIssue("");
   };
+  function appendRow(source?:EntryRow) {
+    if (busy || saving.current || draft.rows.length>=200) return;
+    const row=source?copyRowSetup(source):newRow(unit);
+    setDraft(old=>old.rows.length>=200?old:{...old,rows:[...old.rows,row]});setDirty(true);setIssue("");
+    requestAnimationFrame(()=>gridRef.current?.querySelector<HTMLInputElement>(`[data-row-id="${row.id}"] input[data-field="${source?"size":"brand"}"]`)?.focus());
+  }
   const preset = workspace.entryPresets?.find(item => item.category === draft.category);
   function applyPreset() {
     if (!preset) return;
@@ -80,7 +90,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     } catch (error) { setIssue(error instanceof Error ? error.message : "Invalid paste."); }
   }
   const department = departmentOf(workspace.departments, draft.category);
-  return <form ref={formRef} noValidate data-dirty={dirty || !!paste.trim()} data-working={busy}
+  return <form className="entry-workspace fast-entry-workspace" ref={formRef} noValidate data-dirty={dirty || !!paste.trim()} data-working={busy}
     onSubmit={e => { e.preventDefault(); void save(false); }}
     onKeyDown={e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat || document.querySelector("dialog[data-confirm][open]")) return;
@@ -97,7 +107,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         if (!departmentOf(workspace.departments, recovered.category)) { setIssue("The saved category is unavailable."); return; }
         setDraft(recovered); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
-      <section className="sizebox product-details">
+      <div className="entry-top"><section className="sizebox product-details">
         <h3>Product details</h3>
         <label>Product name<input ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
         <div className="pair">
@@ -114,31 +124,40 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           <button type="button" className="secondary" disabled={!source} onClick={() => void copy()}>Copy as new draft</button>
           <small>Prices, variant photos, readiness and history are never copied.</small>
         </details>
-      </section>
-      <section className="sizebox">
-        <h3>Brands, sizes and rates</h3>
+      </section><EntryPreview product={draft} variants={draft.rows.map(row=>({...row,overridePhoto:""}))}/></div>
+      <section className="sizebox entry-pricing">
+        <header><h3>Brands, sizes and rates</h3><small>{draft.rows.length} of 200 variants</small></header>
         <p className="muted">Add one row per brand and size. Prices in INR are optional for a draft.</p>
         {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
           <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
-        <label>Default selling unit<select value={unit} onChange={e => {
+        <div className="entry-grid-tools"><label>Default selling unit<select value={unit} onChange={e => {
           const selected = e.target.value as SellingUnit;
           setUnit(selected);
           if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate && !draft.rows[0].mrp)
             rowPatch(draft.rows[0].id, {unit:selected});
         }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-        <div className="fast-entry-grid" role="group" aria-label="Variant rows">
-          {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id}>
-            <label>Brand <small>Optional</small><input data-field="brand" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
-            <label>Size {i+1}<input data-field="size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
-            <label>Unit<select value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label>Purchase cost<input data-field="purchase" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label>Selling rate<input data-field="rate" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
-            <label>MRP <small>Optional</small><input data-field="mrp" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
+        <small className="entry-key-tip">Enter: next cell · Ctrl+S: save · Ctrl+Enter: save &amp; next</small></div>
+        <div className="entry-column-head" aria-hidden="true"><span>Photo</span><span>Brand</span><span>Size</span><span>Unit</span><span>Cost (₹)</span><span>Rate (₹)</span><span>MRP (₹)</span><span>Actions</span></div>
+        <div ref={gridRef} className="fast-entry-grid" role="group" aria-label="Variant rows" onKeyDown={event=>{
+          if(event.key!=="Enter"||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.nativeEvent.isComposing||!(event.target instanceof HTMLInputElement))return;
+          event.preventDefault();
+          const cells=Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[data-field]:enabled,select[data-field]:enabled"));
+          const index=cells.indexOf(event.target);
+          if(index>=0)(cells[index+1]??addRef.current)?.focus();
+        }}>
+          {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
+            <VariantImage product={draft} variant={{...r,overridePhoto:""}}/>
+            <label><span className="entry-cell-label">Brand <small>Optional</small></span><input aria-label={"Brand"+" for variant "+(i+1)} data-field="brand" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
+            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
+            <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
             {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
-            <button type="button" className="link" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}>Remove</button>
+            <div className="entry-row-actions"><button type="button" className="secondary iconbtn" title="Copy brand and unit into a new row" aria-label={"Copy setup for variant "+(i+1)} disabled={draft.rows.length>=200} onClick={()=>appendRow(r)}><Copy size={16} aria-hidden="true"/></button><button type="button" className="secondary iconbtn remove-entry" title="Remove draft variant" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}><Trash2 size={16} aria-hidden="true"/></button></div>
           </div>)}
         </div>
-        <button type="button" className="secondary" disabled={draft.rows.length>=200} onClick={() => patch({ rows:[...draft.rows,newRow(unit)] })}>Add size</button>
+        <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>
         <label className="check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
           <label>Size, Unit, Purchase, Selling, optional MRP, optional Brand (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
@@ -156,7 +175,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </details>
     </fieldset>
     {issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
-    <footer><button type="button" className="secondary" disabled={busy} onClick={() => { if (!dirty && !paste.trim()) close(); else void confirmAction("Discard unsaved product entry?").then(ok=>{if(ok)close();}); }}>Cancel</button>
+    <footer className="entry-savebar"><small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Save as private draft</small><button type="button" className="secondary" disabled={busy} onClick={() => { if (!dirty && !paste.trim()) close(); else void confirmAction("Discard unsaved product entry?").then(ok=>{if(ok)close();}); }}>Cancel</button>
       <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => void keepForLater()}>Keep for later</button>
       <button type="submit" className="secondary" disabled={busy}>Save Draft</button>
       <button type="button" className="primary" disabled={busy} onClick={() => void save(true)}>{busy?"Working…":"Save & Next"}</button></footer>
