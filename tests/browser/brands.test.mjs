@@ -41,6 +41,7 @@ test("brand entry, shared photos, fallback and independent price edits", {timeou
   await fill(page,row(2,"brand"),"Sample B");await fill(page,row(2,"size"),"5 L");await fill(page,row(2,"rate"),"150");await fill(page,row(2,"mrp"),"180");
   await page.click(button("Add size","dialog"));
   await fill(page,row(3,"brand"),"Sample A");await fill(page,row(3,"size"),"10 L");await fill(page,row(3,"rate"),"190");
+  assert.deepEqual(await page.evaluate("[...document.querySelectorAll(\".fast-entry-row\")].map(row=>[row.querySelector(\"[data-field=brand]\").value,row.querySelector(\"[data-field=size]\").value,row.querySelector(\"[data-field=rate]\").value])"),[["Sample A","5 L","100"],["Sample B","5 L","150"],["Sample A","10 L","190"]]);
   // Main gallery and brand gallery both use the real private upload API.
   await page.click("[...document.querySelectorAll('dialog summary')].find(e=>e.textContent.includes('Shared images'))");
   await upload(page,"dialog details:not(.brand-gallery) input[type=file]","#64748b");

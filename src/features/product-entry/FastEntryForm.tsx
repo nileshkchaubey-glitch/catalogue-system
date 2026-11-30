@@ -1,6 +1,6 @@
 import { labels } from "../../labels";
 import { aboveMrp } from "../../../shared/mrp.mjs";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
 import { EntryPreview, VariantImage } from "./EntryPreview";
@@ -25,6 +25,13 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
+  const pendingFocus = useRef<{id:string;field:"size"|"brand"}|null>(null);
+  useLayoutEffect(()=>{
+    const target=pendingFocus.current;
+    if(!target)return;
+    pendingFocus.current=null;
+    gridRef.current?.querySelector<HTMLInputElement>(`[data-row-id="${target.id}"] input[data-field="${target.field}"]`)?.focus();
+  },[draft.rows]);
   const saving = useRef(false);
   const patch = (next: Partial<ProductEntry>) => { setDraft(old => ({ ...old, ...next })); setDirty(true); setIssue(""); };
   const rowPatch = (id: string, next: Partial<EntryRow>) => {
@@ -34,8 +41,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   function appendRow(source?:EntryRow) {
     if (busy || saving.current || draft.rows.length>=200) return;
     const row=source?copyRowSetup(source):newRow(unit);
+    pendingFocus.current={id:row.id,field:source?"size":"brand"};
     setDraft(old=>old.rows.length>=200?old:{...old,rows:[...old.rows,row]});setDirty(true);setIssue("");
-    requestAnimationFrame(()=>gridRef.current?.querySelector<HTMLInputElement>(`[data-row-id="${row.id}"] input[data-field="${source?"size":"brand"}"]`)?.focus());
   }
   const preset = workspace.entryPresets?.find(item => item.category === draft.category);
   function applyPreset() {
