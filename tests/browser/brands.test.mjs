@@ -7,7 +7,10 @@ import { join } from "node:path";
 
 const element = s => "document.querySelector("+JSON.stringify(s)+")";
 const button = (label,scope="body") => "[...document.querySelectorAll("+JSON.stringify(scope+" button")+")].find(e=>e.textContent.trim()==="+JSON.stringify(label)+"&&!e.disabled&&e.getClientRects().length)";
-const closed = page=>waitFor(async()=>!(await page.visible(element("dialog[open]"))),"dialog closed");
+const closed = async page=>{
+  try { await waitFor(async()=>!(await page.visible(element("dialog[open]"))),"dialog closed"); }
+  catch(error){const details=await page.evaluate("({alert:document.querySelector(\"dialog[open] [role=alert]\")?.textContent,working:document.querySelector(\"dialog[open] form\")?.dataset.working,dirty:document.querySelector(\"dialog[open] form\")?.dataset.dirty})");throw Error(error.message+"; synthetic fixture state: "+JSON.stringify(details));}
+};
 async function fill(page,selector,value) {
   await page.focus(element(selector));await page.type(value);
 }
@@ -45,7 +48,7 @@ test("brand entry, shared photos, fallback and independent price edits", {timeou
   await page.click(element(".brand-gallery summary"));
   await select(page,".brand-gallery select","sample a");
   await upload(page,".brand-gallery input[type=file]","#4f46e5");
-  await waitFor(()=>page.visible(element(".brand-gallery .gallery-photo")),"brand photo uploaded");
+  await waitFor(async()=>await page.visible(element(".brand-gallery .gallery-photo"))&&await page.evaluate("document.querySelector(\".fast-entry-workspace\").dataset.working===\"false\""),"brand photo uploaded and entry idle");
   await screenshot(page,"desktop-branded-entry");
   await page.click(button("Save Draft","dialog"));await closed(page);
   const family=app.rows.get(owner.id).document.families.find(f=>f.name==="Synthetic branded sample");

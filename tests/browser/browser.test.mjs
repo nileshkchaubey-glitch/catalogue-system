@@ -317,11 +317,12 @@ test("Chromium product editor creates taxonomy inline, confirms draft removal an
       await page.click(button("Remove variant"));
       await expectVisible(page, confirmation, "variant removal requires confirmation");
       await page.key("Escape");
-      await expectVisible(page, button("Temporary"), "cancel preserves draft variant");
+      const temporary = `[...document.querySelectorAll(".variant-picker button")].find(element=>element.querySelector("b")?.textContent==="Temporary")`;
+      await expectVisible(page, temporary, "cancel preserves draft variant");
       await page.click(button("Remove variant"));
       await page.click(button("Confirm"));
       await waitFor(async () => !(await page.visible(confirmation)), "variant confirmation closes");
-      assert.equal(await page.visible(button("Temporary")), false);
+      assert.equal(await page.visible(temporary), false);
       await page.key("Escape");
       await expectVisible(page, confirmation, "discarding dirty product requires confirmation");
       await page.key("Escape");
