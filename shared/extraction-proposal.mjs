@@ -1,3 +1,4 @@
+import { validBrandImages } from "./brands.mjs";
 const id = /^[A-Za-z0-9-]{1,64}$/;
 const digest = /^[a-f0-9]{64}$/;
 const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
@@ -41,12 +42,12 @@ export function validPrivateProductivity(doc) {
     if (!keys(entryRecovery, ["savedAt", "entry"]) || !timestamp(entryRecovery.savedAt)) return false;
     const draft = entryRecovery.entry;
     const ref = value => value === "" || typeof value === "string" && /^\/api\/photos\/[a-f0-9]{64}$/.test(value);
-    if (!keys(draft, ["name", "category", "collections", "photo", "gallery", "rows"]) || !text(draft.name, 100) ||
+    if (!(keys(draft, ["name", "category", "collections", "photo", "gallery", "rows"]) || keys(draft, ["name", "category", "collections", "photo", "gallery", "rows","brandImages"])) || !validBrandImages(draft,ref) || !text(draft.name, 100) ||
       !text(draft.category, 100) || !Array.isArray(draft.collections) || draft.collections.length > 100 ||
       !draft.collections.every(value => text(value, 100)) || !ref(draft.photo) || !Array.isArray(draft.gallery) ||
       draft.gallery.length > 30 || !draft.gallery.every(ref) || !Array.isArray(draft.rows) ||
       draft.rows.length < 1 || draft.rows.length > 200 || !draft.rows.every(row =>
-        (keys(row, ["id", "variant", "unit", "purchase", "rate"]) || keys(row, ["id", "variant", "unit", "purchase", "rate", "mrp"]) && text(row.mrp, 20)) && typeof row.id === "string" && id.test(row.id) &&
+        obj(row) && keys(row, ["id","variant","unit","purchase","rate",...(Object.hasOwn(row,"mrp")?["mrp"]:[]),...(Object.hasOwn(row,"brand")?["brand"]:[])]) && (!Object.hasOwn(row,"mrp")||text(row.mrp,20)) && (!Object.hasOwn(row,"brand")||text(row.brand,100)) && typeof row.id === "string" && id.test(row.id) &&
         text(row.variant, 100) && units.includes(row.unit) && text(row.purchase, 20) && text(row.rate, 20))) return false;
   }
   if (extractionJobs === undefined) return true;

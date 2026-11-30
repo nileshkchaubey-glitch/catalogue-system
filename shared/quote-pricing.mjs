@@ -1,3 +1,4 @@
+import { validBrand } from "./brands.mjs";
 import { sameValue } from "./workspace-records.mjs";
 
 const identifier = /^[a-zA-Z0-9-]{1,64}$/;
@@ -45,7 +46,7 @@ function workspaceVariants(workspace) {
 
 export function quotableProducts(workspace) {
   return workspaceVariants(workspace).filter((variant) => variant.ready).map(
-    ({ id, name, variant, rate, unit }) => ({ id, name, variant, rate, unit }),
+    ({ id, name, variant, rate, unit, brand }) => ({ id, name, variant, rate, unit, ...(brand?{brand}:{}) }),
   );
 }
 
@@ -61,7 +62,8 @@ function validDraft(draft) {
 }
 
 function validSnapshotLine(line) {
-  return hasKeys(line, ["variantId", "name", "variant", "unit", "quantity", "rate", "subtotal"]) &&
+  return hasKeys(line, ["variantId", "name", "variant", "unit", "quantity", "rate", "subtotal",...(line && Object.hasOwn(line,"brand")?["brand"]:[])]) &&
+    (line.brand===undefined||validBrand(line.brand)&&!!line.brand) &&
     validId(line.variantId) && textField(line.name) && !!line.name.trim() &&
     textField(line.variant) && units.includes(line.unit) && validQuantity(line.quantity) &&
     validPrice(line.rate) && line.rate === decimal(hundredths(line.rate)) &&
@@ -108,6 +110,7 @@ export function buildQuoteSnapshot(workspace, draft, confirmedAt) {
       variantId: product.id,
       name: product.name,
       variant: product.variant,
+      ...(product.brand?{brand:product.brand}:{}),
       unit: product.unit,
       quantity: line.quantity,
       rate: decimal(cents),
@@ -158,7 +161,7 @@ export function quoteText(snapshot) {
     snapshot.confirmedAt.slice(0, 10),
     "",
     ...snapshot.lines.map((line) => {
-      const item = [line.name, line.variant].map(singleLine).filter(Boolean).join(" · ");
+      const item = [line.name, line.brand, line.variant].filter(Boolean).map(singleLine).join(" · ");
       return `${item} — ${line.quantity} × INR ${line.rate} per ${line.unit.toLowerCase()} = INR ${line.subtotal}`;
     }),
     "",
@@ -178,6 +181,7 @@ export function buildBulkPreview(workspace, variantIds, percent) {
       id: variant.id,
       name: variant.name,
       variant: variant.variant,
+      ...(variant.brand?{brand:variant.brand}:{}),
       purchase: variant.purchase,
       before: variant.rate,
       after: next,

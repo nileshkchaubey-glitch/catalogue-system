@@ -1,4 +1,5 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
+import { effectiveMedia } from "../shared/brands.mjs";
 import type { QuoteDraft, QuoteSnapshot } from "../shared/quote-pricing.mjs";
 import type { ExtractionJob } from "./features/product-entry/extraction-contract";
 import type { ProductEntry, SellingUnit } from "./features/product-entry/entry";
@@ -22,17 +23,20 @@ export type Variant = {
   ready: boolean;
   rate: string;
   history: { at: string; rate: string }[];
+  brand?: string;
   mrp?: string;
   mrpHistory?: { at: string; mrp: string }[];
   sku?: string;
   piecesPerUnit?: number;
 };
+export type BrandImages = { brand: string; pictures: string[] };
 export type Family = {
   id: string;
   name: string;
   category: string;
   photo: string;
   gallery: string[];
+  brandImages?: BrandImages[];
   collections: string[];
   variants: Variant[];
 };
@@ -50,7 +54,7 @@ export const variantsOf = (family: Family): Product[] =>
     name: family.name,
     category: family.category,
     collections: family.collections,
-    photo: v.overridePhoto || family.photo,
+    photo: effectiveMedia(family,v).photo,
   }));
 export type Customer = {
   id: string;

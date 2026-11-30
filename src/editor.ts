@@ -1,6 +1,7 @@
 import { english } from "./model.ts";
 import type { Family } from "./model.ts";
 import { mrpFields } from "../shared/mrp.mjs";
+import { validBrand, variantKey, effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { normalizeRate, validPrice } from "./pricing.ts";
 
 type PreparedFamily = { family: Family } | { error: string; variantId?: string };
@@ -12,19 +13,23 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
   const sizes = new Set<string>();
   for (const item of family.variants) {
     const size = item.variant.trim().toLowerCase();
+    const key = variantKey(item);
+    const brand = item.brand?.trim() ?? "";
     const error = item.purchase && !validPrice(item.purchase)
       ? "Enter a positive purchase price with up to two decimal places."
       : item.rate && !validPrice(item.rate)
         ? "Enter a positive rate with up to two decimal places."
         : item.mrp?.trim() && !validPrice(item.mrp.trim())
           ? "Enter a positive MRP with up to two decimal places."
+        : !validBrand(brand)
+          ? "Enter a brand name in English, up to 100 characters."
         : !english(item.variant)
           ? "Enter the size in English."
           : !size && family.variants.length > 1
             ? "Give each size a name."
-            : sizes.has(size)
-              ? "Each size needs a distinct name."
-              : item.ready && !item.overridePhoto && !family.photo
+            : sizes.has(key)
+              ? "Each size needs a distinct name within its brand."
+              : item.ready && !effectiveMedia(family,item).photo
                 ? "Add a photo for the verified size."
                 : "";
     if (error) return { error, variantId: item.id };
@@ -33,7 +38,7 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
     if (item.piecesPerUnit !== undefined && (item.unit === "Piece" || !Number.isInteger(item.piecesPerUnit) ||
         item.piecesPerUnit < 1 || item.piecesPerUnit > 999999))
       return { error: "Enter the verified number of pieces per selling unit, from 1 to 999999.", variantId: item.id };
-    sizes.add(size);
+    sizes.add(key);
   }
 
   return {
@@ -44,9 +49,12 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
         const prior = original?.variants.find(({ id }) => id === item.id);
         const previous = prior?.rate ?? "";
         const rate = normalizeRate(item.rate, previous);
-        const { mrp, mrpHistory: _history, ...details } = item;
+        const { mrp, mrpHistory: _history, brand, ...details } = item;
+        const normalizedBrand=brand?.trim();
         return {
           ...details,
+          ...(normalizedBrand?{brand:normalizedBrand}:{}),
+          ...(original && brandNeedsReview(original,prior,family,item)?{ready:false}:{}),
           ...mrpFields(mrp, prior, at),
           variant: item.variant.trim(),
           purchase: normalizeRate(item.purchase, prior?.purchase ?? ""),

@@ -21,13 +21,13 @@ export function buyerProjection(doc, businessName, { collection, quoteId }) {
     if (!quote || !quoteRecipientAllowed(doc, quote) || !quote.lines.every(line => ready.has(line.variantId)))
       throw Error("Select a confirmed quotation with current consent and verified products.");
     return { payload: { businessName, title: "Quotation", date: quote.confirmedAt, total: quote.total,
-      items: quote.lines.map(({ name, variant, unit, quantity, rate, subtotal }) =>
-        ({ name, variant, unit, quantity, rate, subtotal })) }, customerId: quote.customerId,
+      items: quote.lines.map(({ name, variant, unit, quantity, rate, subtotal,brand }) =>
+        ({ name, variant, unit, quantity, rate, subtotal,...(brand?{brand}:{}) })) }, customerId: quote.customerId,
       recipientPhone: quote.customerPhone };
   }
   if (collection !== "Full catalog" && !doc.collections.includes(collection)) throw Error("Choose a collection.");
   const items = (collection === "Full catalog" ? verified : buyerProducts(doc, collection))
-    .map(({ name, category, variant, unit }) => ({ name, category, variant, unit }));
+    .map(({ name, category, variant, unit,brand }) => ({ name, category, variant, unit,...(brand?{brand}:{}) }));
   if (!items.length) throw Error("Verify at least one product in this collection before sharing.");
   return { payload: { businessName, title: collection, items } };
 }

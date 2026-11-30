@@ -3,6 +3,7 @@ import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-prici
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
 import { validMrp, validMrpTransition, validWorkspaceMrpTransition } from "../shared/mrp.mjs";
+import { validBrand, variantKey, effectiveMedia, validBrandImages, validBrandTransition } from "../shared/brands.mjs";
 import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
@@ -108,6 +109,7 @@ export function valid(doc) {
         name(f.name) &&
         categories.includes(f.category) &&
         photo(f.photo) && Array.isArray(f.gallery) && f.gallery.every(pic=>pic&&photo(pic)) && unique(f.gallery) &&
+        validBrandImages(f, s=>urlPattern.test(s)) &&
         Array.isArray(f.collections) &&
         unique(f.collections) &&
         f.collections.every((g) => groups.includes(g)) &&
@@ -118,6 +120,7 @@ export function valid(doc) {
             v &&
             id(v.id) &&
             eligibleName(v.variant) &&
+            (v.brand === undefined || validBrand(v.brand) && !!v.brand) &&
             (f.variants.length === 1 || v.variant.trim()) &&
             ["Piece", "Pack", "Box", "Carton", "Roll", "Set"].includes(
               v.unit,
@@ -127,14 +130,14 @@ export function valid(doc) {
             (v.piecesPerUnit === undefined || v.unit !== "Piece" && Number.isInteger(v.piecesPerUnit) &&
               v.piecesPerUnit >= 1 && v.piecesPerUnit <= 999999) &&
             photo(v.overridePhoto) &&
-            (!v.ready || v.overridePhoto || f.photo) &&
+            (!v.ready || effectiveMedia(f,v).photo) &&
             rate(v.rate) && rate(v.purchase) && validMrp(v) &&
             Array.isArray(v.history) &&
             v.history.every(
               (h) => h && Number.isFinite(Date.parse(h.at)) && rate(h.rate),
             ),
         ) &&
-        unique(f.variants.map((v) => v.variant.trim().toLowerCase())),
+        unique(f.variants.map(variantKey)),
     )
   )
     return false;
@@ -168,9 +171,10 @@ export function buyerProducts(doc, group) {
           name: f.name,
           category: f.category,
           variant: v.variant,
+          ...(v.brand?{brand:v.brand}:{}),
           unit: v.unit,
-          photo: v.overridePhoto || f.photo,
-          gallery: f.gallery,
+          photo: effectiveMedia(f,v).photo,
+          gallery: effectiveMedia(f,v).gallery,
         })),
     );
 }
@@ -207,7 +211,7 @@ async function persistPhotos(doc, bucket) {
 function photoReferences(doc) {
   const recovery = doc.entryRecovery?.entry;
   return new Set([...doc.families.flatMap(family => [family.photo, ...family.gallery,
-    ...family.variants.map(variant => variant.overridePhoto)]), ...(recovery ? [recovery.photo, ...recovery.gallery] : [])].filter(Boolean));
+    ...family.variants.map(variant => variant.overridePhoto), ...(family.brandImages??[]).flatMap(set=>set.pictures)]), ...(recovery ? [recovery.photo, ...recovery.gallery,...(recovery.brandImages??[]).flatMap(set=>set.pictures)] : [])].filter(Boolean));
 }
 
 async function verifyPhotoReferences(previous, next, bucket, active) {
@@ -366,6 +370,7 @@ export async function handleAPI(request, bucket) {
       "Check product details, distinct size names, photos and collection selections.",
       422,
     );
+  if (!validBrandTransition(previous,doc)) return error("Save changed brand details or photos as Draft, then verify again.",422);
   if (!validWorkspaceMrpTransition(previous,doc)) return error("Review MRP values and append-only MRP history.",422);
   if (!validQuoteTransition(previous, doc))
     return error("Refresh and review the saved quotation draft before confirming.", 422);

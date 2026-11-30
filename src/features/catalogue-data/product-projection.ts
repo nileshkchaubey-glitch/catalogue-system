@@ -1,7 +1,7 @@
 import type { Family, Workspace, Variant } from "../../model.ts";
 
 type Scope = { ownerId: string; position: number };
-export type FamilyRow = Scope & Pick<Family,"id"|"name"|"category"|"photo">;
+export type FamilyRow = Scope & Pick<Family,"id"|"name"|"category"|"photo"|"brandImages">;
 export type VariantRow = Scope & Omit<Variant,"history"> & { familyId: string };
 export type GalleryRow = Scope & { familyId: string; photo: string };
 export type MembershipRow = Scope & { familyId: string; collection: string };
@@ -39,11 +39,11 @@ export function projectProducts(workspace:Workspace,ownerId:string):ProductProje
   require(ownerId.trim(),"Owner scope is required.");
   const out:ProductProjection={ownerId,families:[],variants:[],gallery:[],memberships:[],priceEvents:[]};
   workspace.families.forEach((f,position)=>{
-    out.families.push({ownerId,position,id:f.id,name:f.name,category:f.category,photo:f.photo});
+    out.families.push({ownerId,position,id:f.id,name:f.name,category:f.category,photo:f.photo,...(f.brandImages!==undefined?{brandImages:f.brandImages}:{})});
     f.gallery.forEach((photo,position)=>out.gallery.push({ownerId,position,familyId:f.id,photo}));
     f.collections.forEach((collection,position)=>out.memberships.push({ownerId,position,familyId:f.id,collection}));
     f.variants.forEach((v,position)=>{
-      out.variants.push({ownerId,position,familyId:f.id,id:v.id,variant:v.variant,unit:v.unit,purchase:v.purchase,rate:v.rate,ready:v.ready,overridePhoto:v.overridePhoto,...(v.mrp!==undefined?{mrp:v.mrp,mrpHistory:v.mrpHistory}:{})});
+      out.variants.push({ownerId,position,familyId:f.id,id:v.id,variant:v.variant,unit:v.unit,purchase:v.purchase,rate:v.rate,ready:v.ready,overridePhoto:v.overridePhoto,...(v.brand!==undefined?{brand:v.brand}:{}),...(v.mrp!==undefined?{mrp:v.mrp,mrpHistory:v.mrpHistory}:{})});
       v.history.forEach(({at,rate},position)=>out.priceEvents.push({ownerId,position,variantId:v.id,at,rate}));
     });
   });
@@ -64,11 +64,12 @@ export function restoreProducts(rows:ProductProjection,ownerId:string):Family[] 
   const children=group(rows.variants,v=>v.familyId),gallery=group(rows.gallery,v=>v.familyId);
   const memberships=group(rows.memberships,v=>v.familyId),history=group(rows.priceEvents,v=>v.variantId);
   return byPosition(rows.families).map(f=>({
-    id:f.id,name:f.name,category:f.category,photo:f.photo,
+    id:f.id,name:f.name,category:f.category,photo:f.photo,...(f.brandImages!==undefined?{brandImages:f.brandImages}:{}),
     gallery:byPosition(gallery.get(f.id)??[]).map(r=>r.photo),
     collections:byPosition(memberships.get(f.id)??[]).map(r=>r.collection),
     variants:byPosition(children.get(f.id)??[]).map(v=>({
       id:v.id,variant:v.variant,unit:v.unit,purchase:v.purchase,rate:v.rate,ready:v.ready,overridePhoto:v.overridePhoto,
+      ...(v.brand!==undefined?{brand:v.brand}:{}),
       ...(v.mrp!==undefined?{mrp:v.mrp,mrpHistory:v.mrpHistory}:{}),
       history:byPosition(history.get(v.id)??[]).map(r=>({at:r.at,rate:r.rate})),
     })),

@@ -22,6 +22,7 @@ export type QuoteSnapshot = {
     variantId: string;
     name: string;
     variant: string;
+    brand?: string;
     unit: string;
     quantity: string;
     rate: string;
@@ -36,6 +37,7 @@ export type BulkPreview = {
     id: string;
     name: string;
     variant: string;
+    brand?: string;
     purchase: string;
     before: string;
     after: string;
@@ -49,6 +51,7 @@ export function quotableProducts(workspace: Workspace): {
   id: string;
   name: string;
   variant: string;
+  brand?: string;
   rate: string;
   unit: string;
 }[];
