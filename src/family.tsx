@@ -1,6 +1,8 @@
 import { labels } from "./labels";
 import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
+import { BrandGallery } from "./features/product-entry/BrandGallery";
+import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
 import { prepareFamily } from "./editor";
 import { markedUp, normalizeRate } from "./pricing";
@@ -108,6 +110,7 @@ export function FamilyForm({
     [active, select] = useState(readyVariantId ?? f.variants[0].id),
     [markup, setMarkup] = useState("");
   const v = f.variants.find((x) => x.id === active) || f.variants[0];
+  const media = effectiveMedia(f,v);
   const department = departmentOf(departments, f.category);
   const suggestedRate = markedUp(v.purchase, markup);
   const dirty = departments !== original.tree || groups !== original.groups ||
@@ -157,7 +160,7 @@ export function FamilyForm({
     B(true);
     E("");
     try {
-      patchVariant(variantId, { overridePhoto: await uploadImage(file, profileId) });
+      patchVariant(variantId, { overridePhoto: await uploadImage(file, profileId), ...(f.variants.find(item=>item.id===variantId)?.brand?{ready:false}:{}) });
     } catch (e) {
       E((e as Error).message);
     } finally {
@@ -268,10 +271,15 @@ export function FamilyForm({
         <Gallery
           profileId={profileId}
           pictures={[f.photo, ...f.gallery].filter(Boolean)}
-          change={([photo = "", ...gallery]) => set((old) => ({ ...old, photo, gallery }))}
+          change={([photo = "", ...gallery]) => set(old=>{
+            const next={...old,photo,gallery};return {...next,variants:next.variants.map(item=>brandNeedsReview(old,item,next,item)?{...item,ready:false}:item)};
+          })}
           busy={busy}
           setBusy={B}
         />
+        <BrandGallery brands={f.variants.map(item=>item.brand??"")} sets={f.brandImages} profileId={profileId} busy={busy} setBusy={B} change={brandImages=>set(old=>{
+          const next={...old,brandImages};return {...next,variants:next.variants.map(item=>brandNeedsReview(old,item,next,item)?{...item,ready:false}:item)};
+        })}/>
         <details className="fold">
           <summary>
             Buyer collections <small>{f.collections.length} selected</small>
@@ -322,11 +330,12 @@ export function FamilyForm({
                   key={item.id}
                   onClick={() => select(item.id)}
                 >
-                  {item.variant || "Size " + (i + 1)}
+                  {[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}
                 </button>
               ))}
             </div>
           )}
+          <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
           <div className="pair">
             <label>
               Size or variant
@@ -335,7 +344,7 @@ export function FamilyForm({
                 value={v.variant}
                 placeholder="Optional for a single size"
                 onChange={(e) =>
-                  patchVariant(v.id, { variant: e.target.value })
+                  patchVariant(v.id, { variant: e.target.value, ...(v.brand?{ready:false}:{}) })
                 }
               />
             </label>
@@ -400,12 +409,12 @@ export function FamilyForm({
             <summary>
               Size photo{" "}
               <small>
-                {v.overridePhoto ? "Custom photo" : "Uses shared photo"}
+                {media.source==="variant"?"Size photo":media.source==="brand"?"Brand photo":media.source==="main"?"Main photo":"No photo"}
               </small>
             </summary>
             <PhotoField
               label="Photo for this size"
-              value={v.overridePhoto || f.photo}
+              value={media.photo}
               busy={busy}
               choose={(file) => void upload(file, v.id)}
             />
@@ -415,7 +424,7 @@ export function FamilyForm({
                 type="button"
                 onClick={async () => {
                   if (await confirmAction("Replace this size photo with the shared cover?"))
-                    patchVariant(v.id, { overridePhoto: "" });
+                    patchVariant(v.id, { overridePhoto: "", ...(v.brand?{ready:false}:{}) });
                 }}
               >
                 Use shared photo
@@ -423,7 +432,7 @@ export function FamilyForm({
             )}
           </details>
           {readyVariantId && (
-            <p className="muted">{v.overridePhoto || f.photo
+            <p className="muted">{media.photo
               ? labels.readiness.check
               : labels.readiness.photoRequired}</p>
           )}

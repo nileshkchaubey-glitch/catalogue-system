@@ -67,7 +67,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
       <div className="checks">
         {preview.rows.map((row) => (
           <div className="sizebox" key={row.id}>
-            <strong>{[row.name, row.variant].filter(Boolean).join(" · ")}</strong>
+            <strong>{[row.name,row.brand, row.variant].filter(Boolean).join(" · ")}</strong>
             {row.status === "missing-cost" && <small>Skipped. Enter a purchase cost to calculate a rate.</small>}
             {row.status === "out-of-range" && <small>Skipped. The calculated rate exceeds the supported range.</small>}
             {row.status === "unchanged" && <small>{money(row.before)} · Unchanged</small>}
@@ -113,7 +113,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
                 setSelected((ids) => checked ? [...ids, product.id] : ids.filter((id) => id !== product.id));
               }} />
               <span>
-                {[product.name, product.variant, product.unit].filter(Boolean).join(" · ")}
+                {[product.name, product.brand, product.variant, product.unit].filter(Boolean).join(" · ")}
                 <br />
                 <small>{product.purchase ? `Purchase cost ${money(product.purchase)}` : "Purchase cost pending"}</small>
               </span>

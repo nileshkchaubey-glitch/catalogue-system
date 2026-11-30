@@ -218,7 +218,7 @@ export function QuotationForm({ workspace, customerId, save }: {
           <option value="">Choose a verified item</option>
           {products.filter((product) => !chosen.has(product.id)).map((product) => (
             <option key={product.id} value={product.id}>
-              {[product.name, product.variant, product.unit].filter(Boolean).join(" · ")}
+              {[product.name, product.brand, product.variant, product.unit].filter(Boolean).join(" · ")}
             </option>
           ))}
         </select>
@@ -232,7 +232,7 @@ export function QuotationForm({ workspace, customerId, save }: {
       </div>
       {draft.lines.map((line) => {
         const product = productsById.get(line.variantId);
-        const label = product ? [product.name, product.variant].filter(Boolean).join(" · ") : "Unavailable product";
+        const label = product ? [product.name, product.brand, product.variant].filter(Boolean).join(" · ") : "Unavailable product";
         return (
           <section className="sizebox" key={line.variantId} aria-label={label}>
             <strong>{label}</strong>

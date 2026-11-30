@@ -8,7 +8,7 @@ import { confirmAction } from "./confirm";
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
 type SharePayload = { businessName: string; title: string; date?: string; total?: string;
-  items: { name: string; category?: string; variant: string; unit: string;
+  items: { name: string; category?: string; brand?: string; variant: string; unit: string;
     quantity?: string; rate?: string; subtotal?: string }[] };
 
 type ShareListing = { state: "pending" | "loaded" | "unavailable"; shares: ShareEvent[] };
@@ -299,7 +299,7 @@ export function SharedCatalogue() {
       </header>
       <ul className="shared-items">{snapshot.items.map((item, index) => <li key={index}>
         <strong>{item.name}</strong>
-        <p>{[item.category, item.variant, item.unit].filter(Boolean).join(" · ")}</p>
+        <p>{[item.category, item.brand, item.variant, item.unit].filter(Boolean).join(" · ")}</p>
         {item.rate && <p>{item.quantity} × {money(item.rate)} · {money(item.subtotal ?? "")}</p>}
       </li>)}</ul>
       {snapshot.total && <p><strong>Total {money(snapshot.total)}</strong></p>}

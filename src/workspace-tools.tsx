@@ -1,3 +1,4 @@
+import { effectiveMedia } from "../shared/brands.mjs";
 import { useEffect, useState } from "react";
 import type { Customer, Family, Variant, Workspace } from "./model";
 import { confirmAction } from "./confirm";
@@ -61,7 +62,7 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
 
 function Health({ workspace, edit, images }: { workspace: Workspace; edit: (family: Family) => void; images: () => void }) {
   const checks = [
-    { title: "Missing effective photo", match: (family: Family, variant: Variant) => !family.photo && !variant.overridePhoto },
+    { title: "Missing effective photo", match: (family: Family, variant: Variant) => !effectiveMedia(family,variant).photo },
     { title: "Unverified sizes", match: (_: Family, variant: Variant) => !variant.ready },
     { title: "Missing selling rate", match: (_: Family, variant: Variant) => !variant.rate },
   ];
@@ -118,7 +119,7 @@ function ImageManager({ workspace, profileId, save }: { workspace: Workspace; pr
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [issue, setIssue] = useState("");
-  const used = new Set(workspace.families.flatMap(family => [family.photo, ...family.gallery, ...family.variants.map(item => item.overridePhoto)]));
+  const used = new Set(workspace.families.flatMap(family => [family.photo, ...family.gallery, ...family.variants.map(item => item.overridePhoto),...(family.brandImages??[]).flatMap(set=>set.pictures)]));
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
@@ -255,7 +256,7 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
         const sizes = [...parent.variants];
         sizes.splice(row.position, 0, row.value);
         return { ...workspace, families: workspace.families.map(family => family.id === parent.id ? { ...family, variants: sizes } : family) };
-      }, "Variant restored.")}>Restore {parent.name} · {row.value.variant || row.value.unit}</button>;
+      }, "Variant restored.")}>Restore {parent.name} · {[row.value.brand,row.value.variant||row.value.unit].filter(Boolean).join(" · ")}</button>;
     })}
     {variants.nextCursor && <button className="link" onClick={() => setPage({ ...page, variant: variants.nextCursor! })}>More archived variants</button>}
     {(page.family || page.variant) && <button className="link" onClick={() => setPage({})}>Back to first archive page</button>}

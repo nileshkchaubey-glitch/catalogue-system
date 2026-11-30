@@ -3,6 +3,7 @@ import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
+import { BrandGallery } from "./BrandGallery";
 import { confirmAction } from "../../confirm";
 import { departmentNames, departmentOf } from "../../model";
 import type { Workspace } from "../../model";
@@ -74,7 +75,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   async function applyPaste() {
     try {
       const rows = parseVariantPaste(paste, unit);
-      if (draft.rows.some(r => r.variant || r.purchase || r.rate || r.mrp) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
+      if (draft.rows.some(r => r.variant || r.purchase || r.rate || r.mrp || r.brand) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
       patch({ rows }); setPaste("");
     } catch (error) { setIssue(error instanceof Error ? error.message : "Invalid paste."); }
   }
@@ -115,8 +116,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         </details>
       </section>
       <section className="sizebox">
-        <h3>Sizes and rates</h3>
-        <p className="muted">Add one row per size. Prices in INR are optional for a draft.</p>
+        <h3>Brands, sizes and rates</h3>
+        <p className="muted">Add one row per brand and size. Prices in INR are optional for a draft.</p>
         {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
           <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
         <label>Default selling unit<select value={unit} onChange={e => {
@@ -127,6 +128,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
         <div className="fast-entry-grid" role="group" aria-label="Variant rows">
           {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id}>
+            <label>Brand <small>Optional</small><input maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
             <label>Size {i+1}<input maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label>Unit<select value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
             <label>Purchase cost<input inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
@@ -139,7 +141,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         <button type="button" className="secondary" disabled={draft.rows.length>=200} onClick={() => patch({ rows:[...draft.rows,newRow(unit)] })}>Add size</button>
         <label className="check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
-          <label>Size, Unit, Purchase, Selling, optional MRP (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
+          <label>Size, Unit, Purchase, Selling, optional MRP, optional Brand (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
         </details>
       </section>
@@ -147,6 +149,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         <Gallery profileId={profileId} pictures={[draft.photo,...draft.gallery].filter(Boolean)}
           change={([photo="",...gallery]) => patch({ photo,gallery })} busy={busy} setBusy={setBusy}/>
       </details>
+      <BrandGallery brands={draft.rows.map(row=>row.brand??"")} sets={draft.brandImages} change={brandImages=>patch({brandImages})} profileId={profileId} busy={busy} setBusy={setBusy}/>
       <details className="fold"><summary>Collections ({draft.collections.length})</summary>
         {workspace.collections.map(c => <label className="check" key={c}><input type="checkbox" checked={draft.collections.includes(c)}
           onChange={e => patch({ collections: e.target.checked ? [...draft.collections,c] : draft.collections.filter(x => x !== c) })}/>{c}</label>)}

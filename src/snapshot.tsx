@@ -46,7 +46,7 @@ export async function renderSnapshot(p: Product, date: string, businessName: str
   ctx.font = "32px Arial";
   const details = lines(
     ctx,
-    [p.variant, p.category].filter(Boolean).join("  ·  "),
+    [p.brand, p.variant, p.category].filter(Boolean).join("  ·  "),
     870,
   );
   c.height = 960 + name.length * 56 + details.length * 42;
@@ -102,7 +102,7 @@ export async function renderSnapshot(p: Product, date: string, businessName: str
   );
   return new File(
     [blob],
-    (businessName + "-" + p.name + "-" + (p.variant || p.unit))
+    (businessName + "-" + p.name + "-" + ([p.brand,p.variant||p.unit].filter(Boolean).join("-")))
       .replace(/[^a-z0-9-]+/gi, "-")
       .slice(0, 110) + ".png",
     { type: "image/png" },
@@ -137,6 +137,7 @@ export function Snapshot({
         product.rate,
         product.name,
         product.variant,
+        product.brand,
         product.category,
         product.unit,
         date,
@@ -173,7 +174,7 @@ export function Snapshot({
           {eligible.map((p) => (
             <option value={p.id} key={p.id}>
               {p.name}
-              {p.variant ? " · " + p.variant : ""} · {money(p.rate)} /{" "}
+              {p.brand ? " · " + p.brand : ""}{p.variant ? " · " + p.variant : ""} · {money(p.rate)} /{" "}
               {p.unit.toLowerCase()}
             </option>
           ))}

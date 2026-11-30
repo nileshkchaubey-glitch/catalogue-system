@@ -3,7 +3,8 @@ import { ImagePlus } from "lucide-react";
 import { confirmAction } from "./confirm";
 import { uploadImage } from "./model";
 
-export function Gallery({ pictures, change, busy, setBusy, profileId }: {
+export function Gallery({ pictures, change, busy, setBusy, profileId, title = "Product gallery" }: {
+  title?: string;
   pictures: string[];
   change: (pictures: string[]) => void;
   busy: boolean;
@@ -60,7 +61,7 @@ export function Gallery({ pictures, change, busy, setBusy, profileId }: {
 
   return (
     <section className="fold">
-      <h3>Product gallery</h3>
+      <h3>{title}</h3>
       <p className="muted">The first photo is the cover. Drag photos to reorder them or use the move buttons.</p>
       <label
         className={fileHover ? "upload active-drop" : "upload"}

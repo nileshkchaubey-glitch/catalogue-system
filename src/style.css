@@ -1517,3 +1517,8 @@ dialog .share-workflow { padding: 0; border: 0; }
 @media(min-width:801px) { .workspace-editor .rate-grid-row { grid-template-columns:1.4fr repeat(3,minmax(0,1fr)); } }
 .rate-values { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .rate-values dd { overflow-wrap:anywhere; }
+
+/* Brand identity and galleries share private form controls. */
+@media(min-width:1000px) { .workspace-editor .fast-entry-row { grid-template-columns:repeat(6,minmax(0,1fr)) auto; } }
+.brand-gallery { border-color:var(--line); }
+.brand-gallery select { min-height:44px; }

@@ -303,7 +303,7 @@ function App({ profile, signOut, checkSession }: {
             ? productDepartment(p.category) === filter
             : p.category === filter)) &&
       matches(
-        [p.name, p.variant, p.category, p.sku, productDepartment(p.category)].join(" "),
+        [p.name, p.brand, p.variant, p.category, p.sku, productDepartment(p.category)].join(" "),
       ),
   );
   const familyById = new Map(data.families.map(family => [family.id, family]));
@@ -644,14 +644,14 @@ function App({ profile, signOut, checkSession }: {
                       const hasReadySize = rowVariants.some(variant => variant.ready);
                       const readiness = draftSize ? (hasReadySize ? labels.readiness.mixed : labels.readiness.draft) : labels.readiness.ready;
                       const photo = inRates ? p.photo : family.photo || p.photo;
-                      const name = inRates ? [p.name, p.variant].filter(Boolean).join(" · ") : p.name;
+                      const name = inRates ? [p.name, p.brand, p.variant].filter(Boolean).join(" · ") : p.name;
                       return <div className={inRates ? "row rate-row" : "row product-row"} key={inRates ? p.id : family.id}>
                         <div className="row-identity">
                           {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> :
                             <CategoryIcon category={p.category} />}
                           <div className="grow">
                             <b>{p.name}</b>
-                            <small>{inRates ? [p.variant, p.unit].filter(Boolean).join(" · ") :
+                            <small>{inRates ? [p.brand,p.variant, p.unit].filter(Boolean).join(" · ") :
                               p.category + " · " + quantity(family.variants.length, "size")}</small>
                             <span className="readiness" data-ready={!draftSize}>{readiness}</span>
                           </div>
@@ -1004,7 +1004,7 @@ function App({ profile, signOut, checkSession }: {
 }
 type BuyerProduct = Pick<
   Product,
-  "id" | "familyId" | "name" | "variant" | "category" | "unit" | "photo"
+  "id" | "familyId" | "name" | "variant" | "category" | "unit" | "photo" | "brand"
 >;
 function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession: () => Promise<void> }) {
   const raw =
@@ -1043,7 +1043,7 @@ function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession:
   const buyerFamilies = new Map<string, BuyerProduct[]>();
   for (const item of items) {
     if (
-      ![item.name, item.variant, item.category]
+      ![item.name, item.brand, item.variant, item.category]
         .join(" ")
         .toLowerCase()
         .includes(find.trim().toLowerCase())
@@ -1059,7 +1059,7 @@ function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession:
     selected
       .map(
         (p) =>
-          p.name +
+          p.name + (p.brand ? " · " + p.brand : "") +
           (p.variant ? " — " + p.variant : "") +
           " · " +
           qty[p.id] +
@@ -1115,7 +1115,7 @@ function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession:
                     <h3>{p.name}</h3>
                     {variants.length > 1 && (
                       <label>
-                        Size
+                        Brand and size
                         <select
                           value={p.id}
                           onChange={(e) =>
@@ -1127,13 +1127,14 @@ function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession:
                         >
                           {variants.map((v) => (
                             <option key={v.id} value={v.id}>
-                              {v.variant}
+                              {[v.brand,v.variant,v.unit].filter(Boolean).join(" · ")}
                             </option>
                           ))}
                         </select>
                       </label>
                     )}
                     <p>
+                      {variants.length === 1 && p.brand ? p.brand+" · " : ""}
                       {variants.length === 1 && p.variant
                         ? p.variant + " · "
                         : ""}
