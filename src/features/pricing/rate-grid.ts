@@ -3,7 +3,7 @@ import { normalizeRate, validPrice } from "../../pricing.ts";
 import { mrpFields } from "../../../shared/mrp.mjs";
 
 export type RateEdit = { id: string; purchase: string; rate: string; mrp?: string };
-export type RateChange = { id: string; familyId: string; name: string; variant: string; unit: string; beforePurchase: string; beforeRate: string; purchase: string; rate: string; beforeMrp: string; mrp: string };
+export type RateChange = { id: string; familyId: string; name: string; brand?: string; variant: string; unit: string; beforePurchase: string; beforeRate: string; purchase: string; rate: string; beforeMrp: string; mrp: string };
 export function previewRateGrid(workspace: Workspace, edits: RateEdit[]): RateChange[] {
   if (edits.length > 2000) throw Error("Review up to 2,000 variants at a time.");
   const byId = new Map(workspace.families.flatMap(f => f.variants.map(v => [v.id, { f, v }] as const)));
@@ -21,7 +21,7 @@ export function previewRateGrid(workspace: Workspace, edits: RateEdit[]): RateCh
     const selling = rate ? normalizeRate(rate, v.rate) : v.rate;
     const nextMrp = mrp ? normalizeRate(mrp, v.mrp ?? "") : v.mrp ?? "";
     if (purchase === v.purchase && selling === v.rate && nextMrp === (v.mrp ?? "")) continue;
-    changes.push({ id:v.id, familyId:f.id, name:f.name, variant:v.variant, unit:v.unit, beforePurchase:v.purchase, beforeRate:v.rate, purchase, rate:selling, beforeMrp:v.mrp??"", mrp:nextMrp });
+    changes.push({ id:v.id, familyId:f.id, name:f.name, ...(v.brand?{brand:v.brand}:{}), variant:v.variant, unit:v.unit, beforePurchase:v.purchase, beforeRate:v.rate, purchase, rate:selling, beforeMrp:v.mrp??"", mrp:nextMrp });
   }
   return changes;
 }

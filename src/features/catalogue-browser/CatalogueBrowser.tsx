@@ -1,3 +1,4 @@
+import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 import { useState } from "react";
 import type { Ref } from "react";
 import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
@@ -35,17 +36,19 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
   const tiles = collectionTiles(workspace).filter(tile => tile.name.toLowerCase().includes(query.trim().toLowerCase()));
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
   const categories = filters.department ? workspace.departments[filters.department] ?? [] : departments.flatMap(name => workspace.departments[name] ?? []);
-  const filtered = !!(query.trim() || filters.department || filters.category || filters.collection || filters.readiness);
+  const brands = new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)));
+  const filtered = !!(query.trim() || filters.brand || filters.department || filters.category || filters.collection || filters.readiness);
   const clear = () => {changeFilters({}); setQuery("");};
   return <section className="catalogue-browser" aria-label={mode === "products" ? "Product catalogue" : "Collections"}>
     <div className="catalogue-toolbar">
       <div className="searchpad">
-        <div className="search"><Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Search products, sizes, SKU..." : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
+        <div className="search"><Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Search products, brands, sizes, SKU..." : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
       </div>
       {mode === "products" ? <>
         <div className="catalogue-filters">
           <label>Department<select aria-label="Filter by department" value={filters.department ?? ""} onChange={event => changeFilters({...filters, department:event.target.value, category:""})}><option value="">All departments</option>{departments.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Category<select aria-label="Filter by category" value={filters.category ?? ""} onChange={event => changeFilters({...filters,category:event.target.value})}><option value="">All categories</option>{categories.map(name => <option key={name}>{name}</option>)}</select></label>
+          <label>Brand<select aria-label="Filter by brand" value={filters.brand??""} onChange={event=>changeFilters({...filters,brand:event.target.value})}><option value="">All brands</option><option value=":unbranded">Unbranded</option>{[...brands].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
           <label>Collection<select aria-label="Filter by collection" value={filters.collection ?? ""} onChange={event => changeFilters({...filters,collection:event.target.value})}><option value="">All collections</option>{workspace.collections.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Status<select aria-label="Filter by status" value={filters.readiness ?? ""} onChange={event => changeFilters({...filters,readiness:event.target.value as CatalogueReadiness | ""})}><option value="">All statuses</option><option value="ready">Ready</option><option value="partial">Partly ready</option><option value="draft">Draft</option></select></label>
           <label>Sort by<select aria-label="Sort products" value={filters.sort ?? "name-asc"} onChange={event => changeFilters({...filters, sort:event.target.value as CatalogueFilters["sort"]})}><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="category">Category</option></select></label>
@@ -64,8 +67,10 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
       {families.length ? <div className="rows catalogue-products" data-view={view}>
         {families.map(family => {
-          const state = productReadiness(family), photo = productPhoto(family);
-          const draft = family.variants.find(variant => !variant.ready);
+          const shown=filters.brand?{...family,variants:family.variants.filter(v=>filters.brand===":unbranded"?!v.brand:brandKey(v.brand)===filters.brand)}:family;
+          const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
+          const draft = shown.variants.find(variant => !variant.ready);
+          const names=[...new Map(shown.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)).values()];
           return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id}>
             <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family)}>
               {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
@@ -73,12 +78,13 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
             <div className="catalogue-card-body">
               <span className="readiness" data-state={state} data-ready={state === "ready"}>{states[state]}</span>
               <h3>{family.name}</h3>
-              <small>{family.category} · {family.variants.length} {family.variants.length === 1 ? "size" : "sizes"}</small>
-              <Rates family={family} />
+              <small>{family.category} · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
+              {names.length>0&&<small>{names.join(" · ")}</small>}
+              <Rates family={shown} />
               <div className="catalogue-card-actions">
                 <button className="iconbtn" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family)}><Pencil size={17} aria-hidden="true" /></button>
                 {draft && <button type="button" className="secondary mark-ready" onClick={() => edit(family, draft.id)}>{labels.readiness.mark}</button>}
-                <MoreMenu actions={[{label:"Edit details",run:() => edit(family)},{label:"Update product rates",run:() => rates(family)}]} />
+                <MoreMenu actions={[{label:"Edit details",run:() => edit(family)},{label:"Update product rates",run:() => rates(shown)}]} />
               </div>
             </div>
           </article>;

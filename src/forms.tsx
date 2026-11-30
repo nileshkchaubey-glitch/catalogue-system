@@ -153,7 +153,7 @@ export function RateForm({
     <form noValidate onSubmit={submit}>
       <strong>{p.name}</strong>
       <p>
-        {p.variant || p.category} · Current rate: {money(p.rate)} per{" "}
+        {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · Current rate: {money(p.rate)} per{" "}
         {p.unit.toLowerCase()}
       </p>
       <label>

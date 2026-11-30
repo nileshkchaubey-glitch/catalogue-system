@@ -1,3 +1,4 @@
+import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 // Read-only owner catalogue projection. No persistence, public buyer fields or price changes.
 export function productReadiness(family) {
   const ready = family.variants.filter(v => v.ready === true).length;
@@ -5,7 +6,7 @@ export function productReadiness(family) {
 }
 
 export function productPhoto(family) {
-  return family.photo || family.variants.find(v => v.overridePhoto)?.overridePhoto || "";
+  return family.photo || family.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean) || "";
 }
 
 export function rateSummary(family, field = "rate") {
@@ -35,9 +36,11 @@ export function catalogueView(workspace, filters = {}) {
     if (filters.category && family.category !== filters.category) return false;
     if (filters.collection && filters.collection !== "Full catalog" && !family.collections.includes(filters.collection)) return false;
     if (filters.readiness && productReadiness(family) !== filters.readiness) return false;
+    const variants = family.variants.filter(v=>!filters.brand || (filters.brand===":unbranded" ? !brandKey(v.brand) : brandKey(v.brand)===filters.brand));
+    if (!variants.length) return false;
     const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();
-    return !query.length || family.variants.some(variant => {
-      const searchable = [base, variant.variant, variant.unit, variant.sku ?? ""].join(" ").toLowerCase();
+    return !query.length || variants.some(variant => {
+      const searchable = [base, variant.brand, variant.variant, variant.unit, variant.sku ?? ""].join(" ").toLowerCase();
       return query.every(token => searchable.includes(token));
     });
   });

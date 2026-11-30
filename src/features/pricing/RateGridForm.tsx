@@ -6,6 +6,7 @@ import { money, variantsOf } from "../../model";
 import { applyRateGrid, previewRateGrid } from "./rate-grid";
 import type { RateChange, RateEdit } from "./rate-grid";
 const pageSize=30;
+const variantLabel = (p:{name:string;brand?:string;variant:string}) => [p.name,p.brand,p.variant].filter(Boolean).join(" ");
 export function RateGridForm({ workspace, variantIds, formRef, save, close, cancel }: {
   workspace:Workspace; variantIds:string[]; formRef:Ref<HTMLFormElement>;
   save:(workspace:Workspace,message:string)=>Promise<void>; close:()=>void; cancel:()=>void;
@@ -18,7 +19,7 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
     const ids=new Set(variantIds);
     return base.families.flatMap(variantsOf).filter(p=>ids.has(p.id));
   },[base,variantIds]);
-  const visible=candidates.filter(p=>[p.name,p.variant,p.category,p.unit,p.sku].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
+  const visible=candidates.filter(p=>[p.name,p.brand,p.variant,p.category,p.unit,p.sku].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
   const pages=Math.max(1,Math.ceil(visible.length/pageSize));
   const editCount=Object.values(edits).filter(e=>e.purchase.trim()||e.rate.trim()||e.mrp?.trim()).length;
   function patch(id:string,field:"purchase"|"rate"|"mrp",value:string) {
@@ -42,15 +43,15 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
       {!visible.length && <p className="muted">No variants match this search.</p>}
       <div className="fast-entry-grid">
       {visible.slice(page*pageSize,(page+1)*pageSize).map(p=><div className="rate-grid-row" key={p.id}>
-        <div><strong>{p.name} {p.variant}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
-        <label>Purchase cost<input aria-label={"New cost for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
-        <label>Selling rate<input aria-label={"New rate for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
-        <label>MRP<input aria-label={"New MRP for "+p.name+" "+p.variant} inputMode="decimal" placeholder={p.mrp||"Unknown"} value={edits[p.id]?.mrp??""} onChange={e=>patch(p.id,"mrp",e.target.value)}/></label>
+        <div><strong>{variantLabel(p)}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
+        <label>Purchase cost<input aria-label={"New cost for "+variantLabel(p)} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
+        <label>Selling rate<input aria-label={"New rate for "+variantLabel(p)} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
+        <label>MRP<input aria-label={"New MRP for "+variantLabel(p)} inputMode="decimal" placeholder={p.mrp||"Unknown"} value={edits[p.id]?.mrp??""} onChange={e=>patch(p.id,"mrp",e.target.value)}/></label>
       </div>)}
       </div>
       {pages > 1 && <div className="card-actions rate-pagination"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>}
       </> : <><h3>Review rate changes</h3><p>{preview.length} variants will change. Confirm to save the prices shown below.</p>
-      <div className="checks">{preview.map(r=><div className="sizebox" key={r.id}><strong>{r.name} {r.variant} · {r.unit}</strong>
+      <div className="checks">{preview.map(r=><div className="sizebox" key={r.id}><strong>{variantLabel(r)} · {r.unit}</strong>
         <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small><small>MRP: {r.beforeMrp?money(r.beforeMrp):"Unknown"} → {r.mrp?money(r.mrp):"Unknown"}</small>{aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}</div>)}</div></>}
     {issue&&<p role="alert">{issue}</p>}
     <footer><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>

@@ -4,8 +4,9 @@ import type { Family, Variant, Workspace } from "./model.ts";
 import { validPrice } from "./pricing.ts";
 
 export const productsSheet = "Products";
-export const excelColumns = ["Product ID", "Variant ID", "Product name", "Category", "Variant", "Unit", "Purchase price (INR)", "Selling price (INR)", "MRP (INR)"];
-export const legacyExcelColumns = excelColumns.slice(0,-1);
+export const excelColumns = ["Product ID", "Variant ID", "Product name", "Category", "Variant", "Unit", "Purchase price (INR)", "Selling price (INR)", "MRP (INR)", "Brand"];
+export const legacyExcelColumns = excelColumns.slice(0,8);
+export const mrpExcelColumns = excelColumns.slice(0,9);
 const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
 const maxImportRows = 2_000;
 type ExcelRow = readonly unknown[];
@@ -20,7 +21,7 @@ export function productExcelRows(workspace: Workspace, template: boolean) {
   return [excelColumns, ...(template ? [] : workspace.families.flatMap((product) =>
     product.variants.map((variant) => [
       product.id, variant.id, product.name, product.category, variant.variant, variant.unit,
-      variant.purchase ? Number(variant.purchase) : null, variant.rate ? Number(variant.rate) : null, variant.mrp ? Number(variant.mrp) : null,
+      variant.purchase ? Number(variant.purchase) : null, variant.rate ? Number(variant.rate) : null, variant.mrp ? Number(variant.mrp) : null, variant.brand ?? null,
     ]),
   ))];
 }
@@ -56,7 +57,7 @@ type ProductDraft = {
 
 export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], now: string): ExcelPreview {
   const [header, ...rows] = sheet;
-  const columns = [excelColumns,legacyExcelColumns].find(candidate => header?.length===candidate.length && candidate.every((column,index)=>header[index]===column));
+  const columns = [excelColumns,mrpExcelColumns,legacyExcelColumns].find(candidate => header?.length===candidate.length && candidate.every((column,index)=>header[index]===column));
   if (!columns) {
     throw Error("Use the Products sheet from the Catalogue Studio Excel template and keep the column headers.");
   }
@@ -84,7 +85,8 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
       const unit = units.find((item) => item.toLowerCase() === text(row[5], "Unit").toLowerCase());
       const purchase = price(row[6], "Purchase price");
       const rate = price(row[7], "Selling price");
-      const mrp = columns.length === excelColumns.length ? price(row[8], "MRP") : "";
+      const mrp = columns.length >= 9 ? price(row[8], "MRP") : "";
+      const brand = columns.length === 10 ? text(row[9],"Brand") : "";
       if (!name || name.length > 100 || !english(name)) throw Error("Enter a product name in English, up to 100 characters.");
       if (!category) throw Error("Choose an existing category from the Reference sheet.");
       if (variant.length > 100 || !english(variant)) throw Error("Enter the variant in English, up to 100 characters.");
@@ -113,6 +115,8 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
         purchase: purchase || previous?.purchase || "",
         rate: rate || previous?.rate || "",
         ...(mrp ? {mrp} : {}),
+        ...(brand ? {brand} : {}),
+        ...(previous && brand && brand !== previous.brand ? {ready:false}:{}),
       };
       if (previous) {
         draft.family.variants[draft.family.variants.findIndex((item) => item.id === previous.id)] = next;

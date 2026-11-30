@@ -68,7 +68,7 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
       await writeExcelFile([
         {
           sheet: productsSheet, stickyRowsCount: 1,
-          columns: [39, 39, 33, 29, 22, 15, 25, 25, 20].map((width) => ({ width })),
+          columns: [39, 39, 33, 29, 22, 15, 25, 25, 20, 25].map((width) => ({ width })),
           data: spreadsheetRows(productExcelRows(workspace, template)),
         },
         {
@@ -137,7 +137,7 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
       </label>
       <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 2,000 rows per file.</p>
       <details className="fold"><summary>Paste multiple products from Excel</summary>
-        <p className="muted">For new items, paste six columns (Product name, Category, Variant, Unit, Purchase price, Selling price) or add MRP as the seventh. For updates, copy all nine columns (older eight-column exports are also supported) from the exported Products sheet, including both IDs. Include blank cells. Plain tab-separated rows only.</p>
+        <p className="muted">For new items, paste the six original columns, optionally MRP as the seventh. To include Brand as the eighth, include the exported header row (without IDs). For updates, copy the full exported Products sheet with both IDs (older eight- and nine-column exports are supported). Blank Brand keeps an existing brand. Include blank cells. Plain tab-separated rows only.</p>
         <label>Product rows<textarea rows={5} value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setPreview(null);setIssue("");}}/></label>
         <button type="button" className="secondary" disabled={!!busy||!paste.trim()} onClick={inspectPaste}>Review pasted products</button>
       </details>

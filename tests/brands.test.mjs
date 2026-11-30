@@ -61,3 +61,23 @@ test("new brand media references require existing owner-scoped byte verification
  const result=await handleAPI(new Request("https://catalogue.test/api/workspace",{method:"PATCH",headers:{Origin:"https://catalogue.test","Content-Type":"application/json","X-Revision":revision},body:JSON.stringify({changes:recordChanges(ws,next)})}),bucket);
  assert.equal(result.status,422);assert.equal(written,false);
 });
+
+test("Excel and TSV keep brand identity and prices with legacy formats",async()=>{
+ const {excelColumns,mrpExcelColumns,legacyExcelColumns,previewCatalogueExcel,productExcelRows}=await import("../src/catalogue-excel.ts");
+ const {previewCataloguePaste}=await import("../src/features/product-entry/catalogue-paste.ts");
+ const {previewRateGrid,applyRateGrid}=await import("../src/features/pricing/rate-grid.ts");
+ const {catalogueView}=await import("../src/features/catalogue-browser/view.mjs");
+ assert.deepEqual(previewCatalogueExcel(ws,productExcelRows(ws,false),at).workspace,ws);
+ for(const header of [legacyExcelColumns,mrpExcelColumns]){
+  const next=previewCatalogueExcel(ws,[header,["f","a","Synthetic cleaner","Cleaner","5 L","Piece",null,105]],at).workspace;
+  assert.equal(next.families[0].variants[0].brand,"Sample A");
+ }
+ const pasted=previewCataloguePaste(ws,excelColumns.slice(2).join("\t")+"\nNew cleaner\tCleaner\t5 L\tPiece\t10\t20\t30\tSample A\nNew cleaner\tCleaner\t5 L\tPiece\t15\t25\t35\tSample B",at).workspace;
+ assert.deepEqual(pasted.families.at(-1).variants.map(v=>v.brand),["Sample A","Sample B"]);
+ const preview=previewRateGrid(ws,[{id:"b",purchase:"",rate:"155"}]);
+ assert.equal(preview[0].brand,"Sample B");
+ const next=applyRateGrid(ws,preview,at);
+ assert.equal(next.families[0].variants[0].rate,"100.00");assert.equal(next.families[0].variants[1].rate,"155.00");
+ assert.equal(catalogueView(ws,{brand:"sample a",query:"sample b"}).length,0);
+ assert.equal(catalogueView(ws,{brand:"sample a",query:"5 l"}).length,1);
+});

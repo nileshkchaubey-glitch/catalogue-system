@@ -1,6 +1,6 @@
 import type { Family, Workspace } from "../../model";
 export type CatalogueReadiness = "draft" | "partial" | "ready";
-export type CatalogueFilters = { query?: string; department?: string; category?: string; collection?: string; readiness?: CatalogueReadiness | ""; sort?: "name-asc" | "name-desc" | "category" };
+export type CatalogueFilters = { query?: string; brand?: string; department?: string; category?: string; collection?: string; readiness?: CatalogueReadiness | ""; sort?: "name-asc" | "name-desc" | "category" };
 export function productReadiness(family: Family): CatalogueReadiness;
 export function productPhoto(family: Family): string;
 export function rateSummary(family: Family, field?: "rate" | "mrp"): {ranges: {unit: string; low: string; high: string}[]; missing: number};
