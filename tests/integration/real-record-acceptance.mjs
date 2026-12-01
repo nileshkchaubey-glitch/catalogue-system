@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { buildQuoteSnapshot } from "../../shared/quote-pricing.mjs";
+import { mrpFields } from "../../shared/mrp.mjs";
+import { restoreArchivedVariant } from "../../shared/brands.mjs";
 
 export async function acceptRelationalRecords({ step, recordOrigin, app, api, login, sessionCookies, expectStatus,
   expectNoRows, jsonRequest, active, userA, userB, bob, profileA, profileB, current, writeKey, query,
@@ -138,7 +140,67 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     assert.deepEqual((await legacy.json())[0].document, document);
     const switched = await patch(alice, profileA, restored, []);
     expectStatus(switched, 200);
+    revision = (await switched.json()).revision;
     assert.deepEqual(await (await read(alice)).json(), document);
+  });
+
+  await step("branded records, MRP audit, private media, archive and quotation acceptance", async () => {
+    const stamp = "2026-12-01T00:00:00.000Z";
+    const idA=randomUUID(), idB=randomUUID(), familyId=randomUUID();
+    const base={variant:"5 L",unit:"Piece",purchase:"30.00",rate:"50.00",ready:true,history:[],overridePhoto:""};
+    const family={id:familyId,name:"Synthetic branded cleaner",category:document.families[0].category,
+      photo:photoRoute,gallery:[],collections:[],brandImages:[{brand:"Synthetic A",pictures:[photoRoute]}],
+      variants:[{...base,id:idA,brand:"Synthetic A",...mrpFields("70.00",undefined,stamp)},
+        {...base,id:idB,brand:"Synthetic B",rate:"60.00",...mrpFields("80.00",undefined,stamp)}]};
+    const next={...document,families:[...document.families,family]};
+    const missing=structuredClone(next);
+    missing.families.at(-1).brandImages[0].pictures=["/api/photos/"+"f".repeat(64)];
+    expectStatus(await patch(alice,profileA,revision,recordChanges(document,missing)),422);
+    const created=await patch(alice,profileA,revision,recordChanges(document,next));
+    expectStatus(created,200);revision=(await created.json()).revision;document=await(await read(alice)).json();
+    assert.deepEqual(document,next);
+    const mrpUpdate=structuredClone(document);
+    const target=mrpUpdate.families.at(-1).variants[1];
+    Object.assign(target,mrpFields("85.00",target,"2026-12-01T00:05:00.000Z"));
+    const changes=recordChanges(document,mrpUpdate);
+    assert.equal(changes.length,1);
+    const rated=await mutate(alice,profileA,"/api/workspace",{intent:"rates",changes},revision,"PATCH");
+    expectStatus(rated,200);revision=(await rated.json()).revision;document=await(await read(alice)).json();
+    assert.deepEqual(document,mrpUpdate);
+    assert.equal(query("select count(*) from catalogue_private.relational_mrp_audit where owner_id = '"+userA.id+"'"),"3");
+    const removed=structuredClone(document);removed.families.at(-1).variants.pop();
+    const archived=await patch(alice,profileA,revision,recordChanges(document,removed));
+    expectStatus(archived,200);revision=(await archived.json()).revision;document=await(await read(alice)).json();
+    const rows=await page(alice,"kind=variant&archived=true&parent="+familyId+"&limit=100");
+    assert.equal(rows.items.length,1);assert.equal(rows.items[0].id,idB);
+    const old=rows.items[0].value;
+    const restore=structuredClone(document);restore.families.at(-1).variants.push(old);
+    expectStatus(await patch(alice,profileA,revision,recordChanges(document,restore)),422);
+    restore.families.at(-1).variants[1]=restoreArchivedVariant(old);
+    const restored=await patch(alice,profileA,revision,recordChanges(document,restore));
+    expectStatus(restored,200);revision=(await restored.json()).revision;document=await(await read(alice)).json();
+    assert.deepEqual(document,restore);assert.equal(query("select count(*) from catalogue_private.relational_mrp_audit where owner_id = '"+userA.id+"'"),"3");
+    const review=structuredClone(document);review.families.at(-1).variants[1].ready=true;
+    const ready=await patch(alice,profileA,revision,recordChanges(document,review));
+    expectStatus(ready,200);revision=(await ready.json()).revision;document=await(await read(alice)).json();
+    const draft={id:randomUUID(),customerId:document.customers[0].id,lines:[{variantId:idA,quantity:"1",rateOverride:""},{variantId:idB,quantity:"1",rateOverride:""}]};
+    const prepared={...document,quoteDrafts:[...document.quoteDrafts,draft]};
+    const savedDraft=await patch(alice,profileA,revision,recordChanges(document,prepared));
+    expectStatus(savedDraft,200);revision=(await savedDraft.json()).revision;
+    const quote=buildQuoteSnapshot(prepared,draft,stamp);
+    assert.deepEqual(quote.lines.map(row=>row.brand),["Synthetic A","Synthetic B"]);
+    assert.equal(quote.total,"110.00");
+    const confirmed={...prepared,quoteDrafts:document.quoteDrafts,quoteSnapshots:[...document.quoteSnapshots,quote]};
+    const confirm=await patch(alice,profileA,revision,recordChanges(prepared,confirmed));
+    expectStatus(confirm,200);revision=(await confirm.json()).revision;document=await(await read(alice)).json();
+    assert.deepEqual(document,confirmed);
+    const response=await mutate(alice,profileA,"/api/shares",{action:"prepare",quoteId:quote.id,days:1});
+    expectStatus(response,200);const link=await response.json();
+    const buyer=await publicOpen(link.token);expectStatus(buyer,200);
+    const payload=await buyer.json();assert.deepEqual(payload.items.map(row=>row.brand),["Synthetic A","Synthetic B"]);
+    assert.ok(payload.items.every(row=>!("mrp" in row)&&!("purchase" in row)&&!("mrpHistory" in row)));
+    expectStatus(await mutate(alice,profileA,"/api/shares",{action:"revoke",id:link.id}),200);
+    assert.deepEqual((await page(bob,"kind=variant&archived=true&limit=100")).items,[]);
   });
 
   await step("new owner's first record save without a legacy document", async () => {
