@@ -23,6 +23,7 @@ const migrationFiles = [
   "20261127000300_catalogue_worker_write_boundary.sql",
   "20261128194321_catalogue_relational_repository.sql",
   "20261128195112_catalogue_buyer_shares.sql",
+  "20261201031304_mrp_archive_guard.sql",
 ];
 const localOrigin = "http://127.0.0.1:54321";
 const revisionPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -382,6 +383,10 @@ async function integrate(settings) {
   await step("record repository, rate audit, quote integrity and rollback SQL fixture", () => {
     const fixture = readFileSync(new URL("./record-repository.sql", import.meta.url), "utf8");
     query(fixture);
+  });
+
+  await step("MRP database audit, archived restoration and advanced rollback guard", () => {
+    query(readFileSync(new URL("./mrp-archive-guard.sql", import.meta.url), "utf8"));
   });
 
   query("notify pgrst, 'reload schema';");
