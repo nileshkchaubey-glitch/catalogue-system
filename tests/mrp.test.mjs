@@ -73,3 +73,7 @@ test("MRP bulk preview and legacy spreadsheets preserve fields and reject stale 
  assert.equal(paste.workspace.families[0].variants[0].mrp,"11.00");
  assert.throws(()=>previewCatalogueExcel(saved,[excelColumns,["f","v","Synthetic tray","Trays","Small","Piece",null,null,0]],later),/MRP/);
 });
+
+test("MRP history rejects a calendar date that JavaScript would normalize",()=>{
+ assert.equal(validMrp({...withMrp,mrpHistory:[{at:"2026-02-30T09:00:00.000Z",mrp:withMrp.mrp}]}),false);
+});

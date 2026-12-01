@@ -1,6 +1,6 @@
 import { validPrice } from "./quote-pricing.mjs";
 import { sameValue } from "./workspace-records.mjs";
-const instant = value => typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));
+const instant = value => typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString()===value;
 const amount = value => value === "" || validPrice(value);
 // Legacy records omit both fields. Explicit clearing retains the independent
 // MRP history. Selling price and purchase price are never inferred from MRP.

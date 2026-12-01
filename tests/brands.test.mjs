@@ -81,3 +81,12 @@ test("Excel and TSV keep brand identity and prices with legacy formats",async()=
  assert.equal(catalogueView(ws,{brand:"brand:sample a",query:"sample b"}).length,0);
  assert.equal(catalogueView(ws,{brand:"brand:sample a",query:"5 l"}).length,1);
 });
+
+test("archived branded variants restore privately without changing price or identity",async()=>{
+ const {restoreArchivedVariant}=await import("../shared/brands.mjs");
+ const old={...v, mrp:"120.00",mrpHistory:[{at,mrp:"120.00"}]};
+ const restored=restoreArchivedVariant(old);
+ assert.deepEqual(restored,{...old,ready:false});assert.equal(old.ready,true);
+ const legacy={...v,brand:undefined};assert.strictEqual(restoreArchivedVariant(legacy),legacy);
+ assert.strictEqual(restoreArchivedVariant(restored),restored);
+});

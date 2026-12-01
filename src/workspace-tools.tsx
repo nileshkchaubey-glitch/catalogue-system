@@ -1,4 +1,4 @@
-import { effectiveMedia } from "../shared/brands.mjs";
+import { effectiveMedia, restoreArchivedVariant } from "../shared/brands.mjs";
 import { useEffect, useState } from "react";
 import type { Customer, Family, Variant, Workspace } from "./model";
 import { confirmAction } from "./confirm";
@@ -222,20 +222,34 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
   async function restoreFamily(row: Archived<Omit<Family, "variants">>) {
     return change(async () => {
       const restored: Archived<Variant>[] = [];
+      const seen=new Set<string>();
       let cursor: string | undefined;
-      do {
+      if (!row.archiveBatch) throw Error("The archive batch could not be verified.");
+      for (let pages=0;;pages++) {
+        if(pages>=100)throw Error("Too many archived variants to verify safely. No changes were saved.");
         const results = await archivedPage<Variant>("variant", profileId, cursor, row.id);
-        restored.push(...results.items.filter(item => item.archiveBatch === row.archiveBatch));
-        cursor = results.nextCursor ?? undefined;
-      } while (cursor);
+        if(!Array.isArray(results.items)||results.items.length>50 ||
+          !(results.nextCursor===null||typeof results.nextCursor==="string"&&/^[A-Za-z0-9-]{1,64}$/.test(results.nextCursor)))
+          throw Error("The archived variant page could not be verified.");
+        for(const item of results.items) {
+          if(!item||!item.value||item.value.id!==item.id||item.parent!==row.id||seen.has(item.id))
+            throw Error("The archived variant page could not be verified.");
+          seen.add(item.id);
+          if(item.archiveBatch===row.archiveBatch)restored.push(item);
+        }
+        if(results.nextCursor===null)break;
+        if(!results.items.length||results.nextCursor!==results.items.at(-1)?.id||results.nextCursor===cursor)
+          throw Error("The archive cursor could not be verified.");
+        cursor=results.nextCursor;
+      }
       if (!restored.length) throw Error("The archived product has no restorable variants.");
       if (!Object.values(workspace.departments).flat().includes(row.value.category)) throw Error("Restore the product’s category first.");
       if (row.value.collections.some(collection => !workspace.collections.includes(collection))) throw Error("Restore the product’s original collections first.");
-      const family = { ...row.value, variants: restored.sort((a, b) => a.position - b.position).map(item => item.value) };
+      const family = { ...row.value, variants: restored.sort((a, b) => a.position - b.position).map(item => restoreArchivedVariant(item.value)) };
       const products = [...workspace.families];
       products.splice(row.position, 0, family);
       return { ...workspace, families: products };
-    }, "Product restored.");
+    }, "Product restored. Recheck any branded variants before marking Ready.");
   }
 
   return <section className="fields">
@@ -246,6 +260,7 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
       await change(async () => ({ ...workspace, families: workspace.families.filter(family => !ids.has(family.id)) }), "Products archived.");
     }}>Archive selected products</button>
     <h3>Archived products</h3>
+    <p className="muted">Branded variants are restored as Draft. Review their current photos and availability before marking Ready again.</p>
     {families.items.map(row => <button className="secondary" key={row.id} disabled={busy} onClick={() => void restoreFamily(row)}>Restore {row.value.name}</button>)}
     {families.nextCursor && <button className="link" onClick={() => setPage({ ...page, family: families.nextCursor! })}>More archived products</button>}
     <h3>Archived variants</h3>
@@ -254,9 +269,9 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
       if (!parent) return null;
       return <button className="secondary" key={row.id} disabled={busy} onClick={() => void change(async () => {
         const sizes = [...parent.variants];
-        sizes.splice(row.position, 0, row.value);
+        sizes.splice(row.position, 0, restoreArchivedVariant(row.value));
         return { ...workspace, families: workspace.families.map(family => family.id === parent.id ? { ...family, variants: sizes } : family) };
-      }, "Variant restored.")}>Restore {parent.name} · {[row.value.brand,row.value.variant||row.value.unit].filter(Boolean).join(" · ")}</button>;
+      }, row.value.brand ? "Branded variant restored. Review it before marking Ready." : "Variant restored.")}>Restore {parent.name} · {[row.value.brand,row.value.variant||row.value.unit].filter(Boolean).join(" · ")}</button>;
     })}
     {variants.nextCursor && <button className="link" onClick={() => setPage({ ...page, variant: variants.nextCursor! })}>More archived variants</button>}
     {(page.family || page.variant) && <button className="link" onClick={() => setPage({})}>Back to first archive page</button>}

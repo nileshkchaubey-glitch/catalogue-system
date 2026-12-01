@@ -45,3 +45,10 @@ export function validBrandTransition(previous,next) {
     return !v.ready||!old||!brandNeedsReview(old.f,old.v,f,v);
   }));
 }
+
+// An archived branded variant cannot inherit the approval of a photo set that
+// might have changed while it was archived. Never modify its recorded prices,
+// history, ID or other metadata during restoration.
+export function restoreArchivedVariant(variant) {
+  return brandKey(variant.brand) && variant.ready ? {...variant,ready:false} : variant;
+}

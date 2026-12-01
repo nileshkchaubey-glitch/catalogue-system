@@ -7,3 +7,5 @@ export function effectiveMedia(family:Pick<Family,"photo"|"gallery"|"brandImages
 export function validBrandImages(family:Pick<Family,"brandImages">,validPhoto:(value:string)=>boolean):boolean;
 export function brandNeedsReview(beforeFamily:Family,before:Variant|undefined,afterFamily:Family,after:Variant):boolean;
 export function validBrandTransition(previous:Workspace,next:Workspace):boolean;
+
+export function restoreArchivedVariant(variant:Variant):Variant;
