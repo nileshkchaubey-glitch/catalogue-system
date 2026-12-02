@@ -4,7 +4,8 @@ import { validExtractionProposal } from "../../../shared/extraction-proposal.mjs
 import { validPrice } from "../../pricing";
 import { prepareNewProduct, sellingUnits } from "./entry";
 import type { SellingUnit } from "./entry";
-import { reviewedProductToEntry } from "./extraction-contract";
+import { reviewedProductToEntry, extractionPrompt } from "./extraction-contract";
+import { categorySuggestions } from "./ai-import-review";
 import type { ExtractionJob, ExtractionProposalV1, ProposedField } from "./extraction-contract";
 
 const MAX_SOURCE = 10 * 1024 * 1024;
@@ -18,6 +19,22 @@ async function sha256(source: Blob) {
 export function ExtractionReview({ workspace, save }: { workspace: Workspace; save: Save }) {
   const [proposalText, setProposalText] = useState("");
   const [source, setSource] = useState<Blob | null>(null);
+  const [kind,setKind]=useState<ExtractionProposalV1["source"]["kind"]>("supplier-sheet");
+  const [prompt,setPrompt]=useState("");
+  const [copyNotice,setCopyNotice]=useState("");
+  async function preparePrompt(){
+    if(!source||busy)return;
+    setIssue("");setPrompt("");setCopyNotice("");setBusy(true);
+    try{
+      if(!source.size||source.size>MAX_SOURCE)throw Error("Choose a non-empty source file up to 10 MiB.");
+      setPrompt(extractionPrompt(kind,await sha256(source),Object.values(workspace.departments).flat()));
+    }catch(error){setIssue((error as Error).message)}
+    finally{setBusy(false)}
+  }
+  async function copyPrompt(){
+    try{await navigator.clipboard.writeText(prompt);setCopyNotice("Prompt copied. Attach only the chosen source in ChatGPT.")}
+    catch{setCopyNotice("Select and copy the prompt manually.")}
+  }
   const [jobId, setJobId] = useState("");
   const [issue, setIssue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,7 +52,7 @@ export function ExtractionReview({ workspace, save }: { workspace: Workspace; sa
         size: field("Sample pack", "B"), unit: field("Pack", "C"), purchase: field(null, "D"), selling: field(null, "E"),
       }] }],
     };
-    setSource(bytes); setProposalText(JSON.stringify(proposal, null, 2)); setIssue("");
+    setSource(bytes); setProposalText(JSON.stringify(proposal, null, 2)); setIssue("");setPrompt("");setCopyNotice("");
   }
 
   async function importProposal() {
@@ -52,7 +69,7 @@ export function ExtractionReview({ workspace, save }: { workspace: Workspace; sa
       if (jobs.length >= 100) throw Error("This workspace has reached its extraction job limit.");
       const entry: ExtractionJob = { id: crypto.randomUUID(), version: 1, proposal, createdAt: new Date().toISOString(), state: "review" };
       await save({ ...workspace, extractionJobs: [...jobs, entry] }, "Extraction proposal saved privately.");
-      setJobId(entry.id); setProposalText(""); setSource(null);
+      setJobId(entry.id); setProposalText(""); setSource(null);setPrompt("");setCopyNotice("");
     } catch (error) { setIssue(error instanceof SyntaxError ? "Enter valid proposal JSON." : (error as Error).message); }
     finally { setBusy(false); }
   }
@@ -62,10 +79,19 @@ export function ExtractionReview({ workspace, save }: { workspace: Workspace; sa
     <ReviewJob key={job.id} job={job} workspace={workspace} save={save} />
   </section>;
   return <section className="fields">
-    <p>Import a proposal, verify its source file on this device, and review every product you want to add.</p>
+    <h3>Source evidence review</h3>
+    <p>Choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. No AI API is called by this app. The source file is not uploaded by this app.</p>
+    <p className="muted">The checksum matches file bytes, not the accuracy of AI claims. Review every field against the original. This evidence format supports name, category, size, unit, purchase and selling prices; use guided TSV for brand and MRP.</p>
     <form className="fields" onSubmit={event => { event.preventDefault(); void importProposal(); }}>
-      <label>Original source file<input type="file" onChange={event => setSource(event.target.files?.[0] ?? null)} /></label>
-      <label>Proposal JSON<textarea rows={5} maxLength={240000} value={proposalText} onChange={event => setProposalText(event.target.value)} /></label>
+      <label>Original source file<input type="file" disabled={busy} onChange={event => {setSource(event.target.files?.[0] ?? null);setPrompt("");setCopyNotice("");setIssue("")}} /></label>
+      <label>Source type<select value={kind} disabled={busy} onChange={event=>{setKind(event.target.value as ExtractionProposalV1["source"]["kind"]);setPrompt("");setCopyNotice("")}}><option value="supplier-sheet">Supplier catalogue or spreadsheet</option><option value="invoice">Invoice</option><option value="product-photo">Product photograph</option></select></label>
+      <button type="button" className="secondary" disabled={busy||!source} onClick={()=>void preparePrompt()}>Prepare evidence prompt</button>
+      {prompt&&<div className="fields evidence-prompt">
+        <label>Evidence prompt<textarea aria-label="Evidence prompt" rows={6} value={prompt} readOnly onFocus={e=>e.target.select()}/></label>
+        <div className="card-actions"><button type="button" className="secondary" onClick={()=>void copyPrompt()}>Copy evidence prompt</button><a className="secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></div>
+        {copyNotice&&<small role="status">{copyNotice}</small>}
+      </div>}
+      <label>Proposal JSON<textarea aria-label="Proposal JSON" rows={5} maxLength={240000} disabled={busy} value={proposalText} onChange={event => setProposalText(event.target.value)} /></label>
       <div className="top-actions"><button type="button" className="secondary" disabled={busy} onClick={() => void sample()}>Load synthetic example</button>
         <button className="primary" disabled={busy || !proposalText.trim() || !source}>Import proposal</button></div>
     </form>
@@ -123,11 +149,16 @@ function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Wo
 
   if (job.state === "applied") return <p role="status" className="status-message" data-tone="success">Applied {new Date(job.appliedAt!).toLocaleString()} · {job.appliedFamilyIds?.length} private product drafts</p>;
   return <form className="fields" onSubmit={event => { event.preventDefault(); void apply(); }}>
-    <p>Check each product you approve. Unknown prices may stay blank. Added products start as private drafts.</p>
+    <p>Check each product you approve. Unknown prices may stay blank. Added products start as private drafts. Source locators and confidence are proposal claims, not independent verification.</p>
     {products.map((product, index) => {
       const suggested = job.proposal.products[index];
+      const categoriesSuggested=categorySuggestions(workspace,product.name);
+      const normalized=(value:string)=>value.trim().toLowerCase().replace(/\s+/g," ");
+      const duplicate=!!product.name.trim()&&workspace.families.some(f=>normalized(f.name)===normalized(product.name)&&(!product.category||f.category===product.category));
       return <fieldset className="sizebox" key={index} disabled={busy}>
         <legend>{product.name || "Unnamed product"}</legend>
+        {duplicate&&<p data-tone="pending" className="status-message">Possible existing product. Review before creating another draft.</p>}
+        {categoriesSuggested.length>0&&<div className="ai-suggestions"><small>Category suggestions:</small>{categoriesSuggested.map(c=><button className="secondary" type="button" key={c} onClick={()=>patch(index,{category:c})}>{c}</button>)}</div>}
         <label className="check"><input type="checkbox" checked={product.include} onChange={event => patch(index, { include: event.target.checked })} />Approve this product for draft entry</label>
         <div className="pair"><label>Product name<input maxLength={100} value={product.name} data-field-state={product.name.trim()?"filled":"missing"} placeholder="Enter product name" onChange={event => patch(index, { name: event.target.value })} /><Evidence field={suggested.name} /></label>
           <label>Category<select value={product.category} data-field-state={product.category?"filled":"missing"} onChange={event => patch(index, { category: event.target.value })}>

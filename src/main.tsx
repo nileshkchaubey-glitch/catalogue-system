@@ -70,7 +70,7 @@ type Modal =
   | { kind: "fast-entry" }
   | { kind: "shares" }
   | { kind: "help" }
-  | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" }
+  | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" | "Extraction review" }
   | { kind: "taxonomy" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
@@ -453,7 +453,7 @@ function App({ profile, signOut, checkSession }: {
         </header>
         {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} loaded={!!revision} records={recordTransport.current}
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
-          importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})}
+          importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
           rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={family=>open({kind:"product",family,drawer:true})}
           board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)} builder={()=>open({kind:"collection"})}/>

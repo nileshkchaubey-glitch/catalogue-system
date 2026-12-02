@@ -289,8 +289,8 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
 }
 
 export function WorkspaceTools({ workspace, profileId, save, edit, records, initialTool, formRef }: { workspace: Workspace; profileId: string;
-  save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager"; formRef?:RefObject<HTMLFormElement|null> }) {
-  const [tool, setTool] = useState<string>(() => records && initialTool === "Image manager" ? initialTool : "Catalogue health");
+  save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager" | "Extraction review"; formRef?:RefObject<HTMLFormElement|null> }) {
+  const [tool, setTool] = useState<string>(() => records && (initialTool === "Image manager" || initialTool === "Extraction review") ? initialTool : "Catalogue health");
   const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review"] : [])];
   return <div className="fields workspace-tools-body">
     <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;if(formRef?.current?.dataset.working==="true")return;if(formRef?.current?.dataset.dirty==="true"&&!await confirmAction("Discard pending photo assignments?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
