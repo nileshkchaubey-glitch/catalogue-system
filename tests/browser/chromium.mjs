@@ -156,6 +156,13 @@ export async function launchChromium({ executable = findChromium() } = {}) {
   }
 }
 
+// CDP may invalidate an interception when the browser has already canceled
+// a same-origin GET (for example, during account switch or navigation).
+export function isCanceledLocalRead({allowed, method, canceled, message}) {
+  return allowed === true && method === "GET" && canceled === true &&
+    message === "Fetch.continueRequest: Invalid InterceptionId.";
+}
+
 const keys = { Tab: 9, Enter: 13, Escape: 27, Space: 32, KeyS: 83, ArrowUp: 38, ArrowDown: 40, End: 35, Home: 36 };
 
 async function newPage(debug, origin, { width, height, mobile = false }) {
@@ -165,20 +172,34 @@ async function newPage(debug, origin, { width, height, mobile = false }) {
   const send = (method, params) => debug.send(method, params, sessionId);
   const errors = [];
   const outside = [];
+  const pendingLocalReads = new Map();
   debug.sessions.set(sessionId, (method, params) => {
     if (method === "Runtime.exceptionThrown")
       errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
+    if (method === "Network.loadingFailed") {
+      const pending = pendingLocalReads.get(params.requestId);
+      if (pending && params.canceled === true && params.errorText === "net::ERR_ABORTED")
+        pending.canceled = true;
+    }
     if (method !== "Fetch.requestPaused") return;
     const { url } = params.request;
     const requestId = params.requestId;
     const allowed = new URL(url).origin === origin || url.startsWith("data:");
+    const pending = {allowed: new URL(url).origin === origin, method: params.request.method, canceled: false};
+    const track = pending.allowed && pending.method === "GET" && params.networkId;
+    if (track) pendingLocalReads.set(params.networkId, pending);
     const order = allowed ? send("Fetch.continueRequest", { requestId }) :
       send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
     if (!allowed) outside.push(url);
-    order.catch((error) => errors.push(error.message));
+    order.catch((error) => {
+      if (!isCanceledLocalRead({...pending, message: error.message})) errors.push(error.message);
+    }).finally(() => {
+      if (track && pendingLocalReads.get(params.networkId) === pending) pendingLocalReads.delete(params.networkId);
+    });
   });
   await send("Runtime.enable");
   await send("Page.enable");
+  await send("Network.enable");
   await send("Fetch.enable", { patterns: [{ urlPattern: "http*" }] });
   await send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: 1 });
   if (mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true });
