@@ -81,6 +81,47 @@ const navigation = [
   { name: labels.customers, Icon: Users },
   { name: labels.send, Icon: Send },
 ] as const;
+// Some touch browsers omit a native click immediately after an unrelated drag.
+ // Handle a stationary primary touch tap on workspace navigation itself, without
+ // interfering with keyboard, mouse, screen-reader clicks or scrolling gestures.
+function WorkspaceNavButton({name, Icon, active, select}: {
+  name: (typeof navigation)[number]["name"];
+  Icon: (typeof navigation)[number]["Icon"];
+  active: boolean;
+  select: () => void;
+}) {
+  const touch = useRef<{id:number;x:number;y:number;valid:boolean}|null>(null);
+  const consumeTouchClick = useRef(false);
+  return <button type="button" aria-current={active?"page":undefined} className={active?"active":""}
+    onPointerDown={event=>{
+      consumeTouchClick.current=false;
+      touch.current=event.pointerType==="touch"&&event.isPrimary&&event.button===0
+        ? {id:event.pointerId,x:event.clientX,y:event.clientY,valid:true}:null;
+    }}
+    onPointerMove={event=>{
+      const start=touch.current;
+      if(start?.id===event.pointerId&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>10)start.valid=false;
+    }}
+    onPointerCancel={()=>{touch.current=null;consumeTouchClick.current=false}}
+    onPointerUp={event=>{
+      const start=touch.current;
+      touch.current=null;
+      if(event.pointerType!=="touch"||start?.id!==event.pointerId)return;
+      consumeTouchClick.current=true;
+      const rect=event.currentTarget.getBoundingClientRect();
+      if(start.valid&&Math.hypot(event.clientX-start.x,event.clientY-start.y)<=10&&
+        event.clientX>=rect.left&&event.clientX<=rect.right&&event.clientY>=rect.top&&event.clientY<=rect.bottom)select();
+    }}
+    onClick={event=>{
+      const native=event.nativeEvent as PointerEvent;
+      const duplicate=consumeTouchClick.current&&event.detail>0&&
+        (native.pointerType==="touch"||!native.pointerType);
+      consumeTouchClick.current=false;
+      if(!duplicate)select();
+    }}>
+    <Icon size={19}/>{name}
+  </button>;
+}
 function quantity(count: number, single: string, plural = single + "s") {
   return count + " " + (count === 1 ? single : plural);
 }
@@ -376,15 +417,7 @@ function App({ profile, signOut, checkSession }: {
         <span className="rail-label">WORKSPACE</span>
         <nav aria-label="Workspace">
           {navigation.map(({ name, Icon }) => (
-            <button
-              key={name}
-              aria-current={tab === name ? "page" : undefined}
-              className={tab === name ? "active" : ""}
-              onClick={() => navigate(name)}
-            >
-              <Icon size={19} />
-              {name}
-            </button>
+            <WorkspaceNavButton key={name} name={name} Icon={Icon} active={tab===name} select={()=>navigate(name)}/>
           ))}
         </nav>
         <div className="rail-foot">

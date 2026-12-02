@@ -19,6 +19,13 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    await page.focus(el("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product")),"workspace");
    await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-stat-grid")),"dashboard");
+   if(mobile){
+    await page.drag(navButton("Products"),navButton("Rates"));
+    assert.equal(await page.evaluate("document.querySelector('.rail nav [aria-current=page]').textContent.trim()"),"Dashboard","moving across navigation does not activate a tab");
+   }else{
+    await page.focus(navButton("Products"));await page.key("Enter");await waitFor(()=>page.visible(button("New product")),"keyboard navigation");
+    await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-stat-grid")),"dashboard after keyboard navigation");
+   }
    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.smart-stat strong')].map(e=>e.textContent)"),["1","1","0","0",String(app.rows.get(owner.id).document.collections.length),"0"]);
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"smart-dashboard-"+(mobile?"mobile":"desktop")+".png"));
@@ -37,9 +44,11 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    }
    assert.deepEqual(await page.evaluate(noteOrder),["First reminder","Second reminder"]);
    await page.evaluate("document.querySelector('.smart-note-grid').scrollIntoView({block:'center'})");
+   await page.evaluate(`(()=>{window.__noteTrace=[];for(const type of ['pointerdown','pointerup','pointercancel','gotpointercapture','lostpointercapture','touchstart','touchend','touchcancel','click','focusin'])document.addEventListener(type,e=>{const t=e.target;window.__noteTrace.push({type,target:t?.closest?.('button')?.textContent?.trim()||t?.tagName,scroll:scrollY,x:e.clientX,y:e.clientY,prevented:e.defaultPrevented});},{capture:true});})()`);
    await page.drag(noteButton("Drag note 1"),el(".smart-note:nth-child(2)"));
    await page.click(navButton("Products"));
-   await waitFor(()=>page.visible(button("New product")),`${mobile ? "touch" : "mouse"} navigation after note drag`);
+   try{await waitFor(()=>page.visible(button("New product")),`${mobile ? "touch" : "mouse"} navigation after note drag`);}
+   catch(error){console.log("NOTE_TRACE",mobile,JSON.stringify(await page.evaluate("window.__noteTrace")));throw error;}
    await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-note-grid")),"notes reopened");
    assert.deepEqual(await page.evaluate(noteOrder),["Second reminder","First reminder"]);
 

@@ -1097,27 +1097,43 @@ p[role="alert"] {
 .rate-grid-row label { min-width:0; }
 .rate-grid-row input { width:100%; min-width:0; }
 @media(max-width:650px){.rate-grid-row{grid-template-columns:1fr 1fr;} .rate-grid-row>div{grid-column:1/-1;}}
-.shared-catalogue { max-width: 54rem; margin: auto; padding: clamp(1rem, 5vw, 3rem); }
+.shared-catalogue { max-width: 70rem; margin: auto; padding: clamp(1rem, 4vw, 2.5rem); color:#172033; }
+.shared-hero { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; background:white; border:1px solid #dbe3ef; border-top:4px solid #4f46e5; border-radius:14px; padding:clamp(16px,3vw,26px); overflow-wrap:anywhere; }
+.shared-identity { min-width:0; display:grid; gap:7px; }
+.shared-business { font-size:13px; font-weight:700; letter-spacing:.045em; color:#475569; }
+.shared-hero h1 { font-size:clamp(26px,4vw,38px); letter-spacing:-.035em; }
+.shared-count { font-size:13px; color:#475569; }
+.shared-print { min-height:44px; flex:none; }
+.prepared-link-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.prepared-link-actions > * { min-height:44px; }
+.shell .share-whatsapp { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; color:#334155; }
+@media(max-width:500px) { .shared-hero { gap:12px; } .shared-print { width:100%; } .prepared-link-actions > * { flex:1; } }
 .shared-items { display: grid; gap: .75rem; list-style: none; padding: 0; }
 .shared-items li { border-block-end: 1px solid #d8dee6; padding: .75rem 0; break-inside: avoid; }
 .shared-items p { margin: .25rem 0 0; }
 .shared-items[data-photos="true"] {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
 }
+@media(max-width:500px) { .shared-items[data-photos="true"] { grid-template-columns: repeat(auto-fill,minmax(min(100%,148px),1fr)); } }
 .shared-items[data-photos="true"] li {
-  border: 1px solid #d8dee6;
-  border-radius: .5rem;
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
   padding: .75rem;
+  background:white;
   overflow-wrap: anywhere;
 }
 .shared-items img {
   display: block;
   width: 100%;
-  height: 9rem;
+  height: auto;
+  aspect-ratio: 4/3;
   object-fit: contain;
-  background: #fff;
-  margin-bottom: .5rem;
+  background: #f8fafc;
+  border-radius:8px;
+  margin-bottom: .65rem;
 }
+.shared-items[data-photos="true"] strong { display:block; line-height:1.35; }
+.shared-items[data-photos="true"] p { font-size:13px; color:#475569; line-height:1.4; }
 .media-manager-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .75rem; }
 .media-manager-item { display: grid; gap: .3rem; }
 .media-manager-item img { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f2f5f8; border-radius: .5rem; }
@@ -1198,7 +1214,18 @@ p[role="alert"] {
 .buyer-shares :is(form, .prepared-link) > button { justify-self: start; }
 .buyer-shares p { margin: 0; }
 .buyer-shares .share-photo-option { align-items: center; justify-self: start; min-height: 44px; }
-.buyer-shares .share-photo-option input { margin: 0; }
+.shell .buyer-shares .share-photo-option input {
+  appearance:none; display:grid; place-items:center; flex:0 0 44px;
+  width:44px; height:44px; min-width:44px; min-height:44px; padding:0; margin:0;
+  border:0; background:transparent; box-shadow:none; cursor:pointer; border-radius:8px;
+}
+.shell .buyer-shares .share-photo-option input::before {
+  content:""; width:20px; height:20px; border:1.5px solid #64748b; border-radius:5px; background:white;
+}
+.shell .buyer-shares .share-photo-option input:checked::before {
+  background:#4f46e5; border-color:#4f46e5; box-shadow:inset 0 0 0 3px white;
+}
+.shell .buyer-shares .share-photo-option input:focus-visible {outline:2px solid #4f46e5; outline-offset:0;}
 .buyer-shares .pair { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .buyer-shares .pair > label { min-width: 0; }
 .link-activity { border-top: 1px solid var(--line); padding-top: 14px; }

@@ -269,7 +269,11 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
       </form>
       {currentLink && <div className="fields prepared-link">
         <label>{labels.shares.buyerLink}<input ref={linkField} value={currentLink.url} readOnly onFocus={event => event.target.select()} /></label>
-        <button ref={copyButton} type="button" className="primary" disabled={busy} onClick={() => void copyLink(currentLink)}>{labels.shares.copy}</button>
+        <div className="prepared-link-actions">
+          <button ref={copyButton} type="button" className="primary" disabled={busy} onClick={() => void copyLink(currentLink)}>{labels.shares.copy}</button>
+          {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>}
+        </div>
+        {!isQuote && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
       </div>}
       {matchingLink && !currentLink && !content.issue && !busy && !issue &&
         <p className="muted">{activity.state === "loaded" ? labels.shares.linkInactive : labels.shares.copyUnavailable}</p>}
@@ -345,8 +349,13 @@ export function SharedCatalogue() {
   }
   return <main className="shared-catalogue">
     {snapshot ? <>
-      <header><p>{snapshot.businessName}</p><h1>{snapshot.title}</h1>
-        {snapshot.date && <p>{new Date(snapshot.date).toLocaleDateString()}</p>}
+      <header className="shared-hero">
+        <div className="shared-identity">
+          <p className="shared-business">{snapshot.businessName}</p>
+          <h1>{snapshot.title}</h1>
+          {snapshot.date ? <p>{new Date(snapshot.date).toLocaleDateString()}</p> :
+            <p className="shared-count">{snapshot.items.length} verified product {snapshot.items.length===1?"size":"sizes"}</p>}
+        </div>
         <button className="secondary shared-print" onClick={() => window.print()}>Print or save PDF</button>
       </header>
       <ul className="shared-items" data-photos={!!snapshot.photos?.length}>{snapshot.items.map((item, index) => {

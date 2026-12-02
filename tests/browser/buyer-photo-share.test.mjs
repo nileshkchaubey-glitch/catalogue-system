@@ -23,6 +23,10 @@ test("opt-in photo snapshot opens anonymously, excludes private fields and is re
   await page.click(button("Prepare link"));
   await waitFor(()=>page.visible(button("Copy link")),"photo link prepared");
   const link=await page.evaluate("document.querySelector('.prepared-link input').value");
+  const wa=await page.evaluate("document.querySelector('.share-whatsapp').href");
+  assert.equal(new URL(wa).origin,"https://wa.me");
+  assert.equal(new URL(wa).searchParams.get("text"),"View the catalogue: "+link);
+  assert.equal(await page.evaluate("document.querySelector('.share-whatsapp').rel.includes('noreferrer')"),true);
   const share=app.shares.get(owner.id)[0];
   const json=JSON.stringify(share.payload);
   assert.match(json,/data:image\/jpeg;base64,/);
@@ -38,6 +42,7 @@ test("opt-in photo snapshot opens anonymously, excludes private fields and is re
   await waitFor(()=>buyer.evaluate("Boolean(document.querySelector('.shared-items img')?.naturalWidth)"),"buyer photo decoded");
   assert.equal(await buyer.evaluate("document.querySelector('.shared-items img').src.startsWith('data:image/jpeg;base64,')"),true);
   assert.equal(await buyer.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+  assert.equal(await buyer.evaluate("document.querySelector('.shared-count').textContent"),"1 verified product size");
   assert.equal(await buyer.evaluate("document.querySelector('.shared-items').innerText.includes('Desktop fixture tray')"),true);
   assert.equal(await buyer.evaluate("fetch("+JSON.stringify(photoRoute)+",{credentials:'omit'}).then(r=>r.status)"),401);
   if(process.env.CATALOGUE_SCREENSHOT_DIR)await buyer.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"buyer-photo-mobile.png"));
