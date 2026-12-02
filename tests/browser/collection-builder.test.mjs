@@ -11,7 +11,8 @@ test("collection builder drag, touch fallback, ready-only preview and saved shar
  const base=structuredClone(app.rows.get(owner.id).document.families[0]);
  for(const mobile of [false,true]){
   const draft={...structuredClone(base),id:"builder-draft",name:"Unverified builder product",collections:[],variants:base.variants.map(v=>({...v,id:"builder-draft-size",ready:false}))};
-  app.rows.get(owner.id).document.families=[structuredClone(base),draft];
+  const second={...structuredClone(base),id:"builder-second",name:"Second verified product",collections:[],variants:base.variants.map(v=>({...v,id:"builder-second-size"}))};
+  app.rows.get(owner.id).document.families=[structuredClone(base),draft,second];
   const page=await browser.newPage(app.origin,mobile?{width:390,height:844,mobile:true}:{width:1366,height:900});
   try{
    await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");
@@ -26,26 +27,33 @@ test("collection builder drag, touch fallback, ready-only preview and saved shar
      await page.evaluate("document.querySelector('.builder-layout').scrollIntoView({block:'center'})");
      await page.drag(el(readyDrag),el(".builder-lane:nth-child(2)"));
      await waitFor(()=>page.evaluate("document.querySelectorAll('.builder-lane:nth-child(2) .builder-product').length===1"),"drag staged");
-     await new Promise(resolve=>setTimeout(resolve,100));
    }else{
      await page.click(el('button[aria-label='+JSON.stringify("Add "+base.name)+']'));
    }
    assert.equal(app.rows.get(owner.id).document.collections.includes(name),false);
+   await page.click(el('button[aria-label="Add Second verified product"]'));
+   if(!mobile){
+     await page.evaluate("document.querySelector('.builder-lane:nth-child(2)').scrollIntoView({block:'center'})");
+     await page.drag(el('button[aria-label="Drag Second verified product"]'),el(".builder-lane:nth-child(2) .builder-product:first-child"));
+     await waitFor(()=>page.evaluate("document.querySelector('.builder-lane:nth-child(2) .builder-product:first-child strong').textContent.includes('Second verified product')"),"desktop drag reorder");
+   }else await page.click(el('button[aria-label="Move Second verified product earlier"]'));
    await page.click(el('button[aria-label="Add Unverified builder product"]'));
    await page.click(button("Show preview"));
    await waitFor(()=>page.visible(el(".builder-preview-items")),"preview");
-   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.builder-preview-items b')].map(e=>e.textContent)"),[base.name]);
+   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.builder-preview-items b')].map(e=>e.textContent)"),["Second verified product",base.name]);
    assert.equal(await page.evaluate("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth+2"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR)await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"collection-builder-"+(mobile?"mobile":"desktop")+".png"));
    await page.click(button("Save & Share"));
    await waitFor(()=>page.visible(el(".send-page .buyer-shares")),"share view");
    assert.equal(await page.evaluate("document.querySelector('.buyer-shares select').value"),"collection:"+name);
-   assert.equal(app.rows.get(owner.id).document.families.filter(f=>f.collections.includes(name)).length,2);
+   assert.equal(app.rows.get(owner.id).document.families.filter(f=>f.collections.includes(name)).length,3);
+   assert.deepEqual(app.rows.get(owner.id).document.collectionOrder.find(entry=>entry.name===name).familyIds,["builder-second",base.id,"builder-draft"]);
+   assert.deepEqual(app.rows.get(owner.id).document.families.map(f=>f.id),[base.id,"builder-draft","builder-second"]);
    await page.click(button("Prepare link",".send-page"));
    await waitFor(()=>page.visible(button("Copy link",".send-page")),"link prepared");
    const share=app.shares.get(owner.id)[0];
    assert.equal(share.payload.title,name);
-   assert.deepEqual(share.payload.items.map(v=>v.name),[base.name]);
+   assert.deepEqual(share.payload.items.map(v=>v.name),["Second verified product",base.name]);
    assert.equal("rate" in share.payload.items[0],false);
    assert.equal("photo" in share.payload.items[0],false);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);

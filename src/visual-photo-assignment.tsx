@@ -1,9 +1,10 @@
 import {useState} from "react";
-import {DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, useDraggable, useDroppable, DragOverlay, pointerWithin, rectIntersection} from "@dnd-kit/core";
+import {DndContext, KeyboardSensor, useSensor, useSensors, useDraggable, useDroppable, DragOverlay, pointerWithin, rectIntersection} from "@dnd-kit/core";
 import type {DragEndEvent, DragStartEvent, CollisionDetection} from "@dnd-kit/core";
 import type {Family,Workspace} from "./model";
 import {brandKey} from "../shared/brands.mjs";
 import {CategoryLabel} from "./ui";
+import {GripPointerSensor} from "./grip-pointer-sensor";
 import {targetId,targetLabel} from "./photo-assignments";
 import type {PhotoTarget,PhotoAssignment} from "./photo-assignments";
 
@@ -43,7 +44,7 @@ export function PhotoTargets({workspace,picked,chosen,choose,busy,stage}:{worksp
 }
 export function PhotoDragWorkspace({children,stage,busy}:{children:React.ReactNode;stage:(target:PhotoTarget,photos:string[])=>void;busy:boolean}){
   const [active,A]=useState("");
-  const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:7}}),useSensor(KeyboardSensor));
+  const sensors=useSensors(useSensor(GripPointerSensor,{distance:7}),useSensor(KeyboardSensor));
   function start(e:DragStartEvent){A(String(e.active.data.current?.photo||""))}
   function end(e:DragEndEvent){A("");const ref=e.active.data.current?.photo,target=e.over?.data.current?.target as PhotoTarget|undefined;if(!busy&&typeof ref==="string"&&target)stage(target,[ref])}
   return <DndContext sensors={sensors} collisionDetection={collision} onDragStart={start} onDragEnd={end} onDragCancel={()=>A("")}>{children}<DragOverlay dropAnimation={null}>{active?<img className="photo-drag-preview" src={active} alt="Moving photo"/>:null}</DragOverlay></DndContext>;

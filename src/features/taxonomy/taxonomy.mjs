@@ -79,6 +79,7 @@ export function planTaxonomy(workspace, command, archived = null) {
     if (action === "create") next.collections = [...workspace.collections,name];
     else if (action === "rename") {
       next.collections = replace(workspace.collections,current,name);
+      if (workspace.collectionOrder) next.collectionOrder = workspace.collectionOrder.map(entry => entry.name === current ? {...entry,name} : entry);
       next.families = workspace.families.map(f => affects(f) ? {...f,collections:replace(f.collections,current,name)} : f);
       next.customers = workspace.customers.map(c => c.collection === current ? {...c,collection:name} : c);
       if (draft) next.entryRecovery = {...workspace.entryRecovery,entry:{...recovery,collections:replace(recovery.collections,current,name)}};
@@ -86,6 +87,7 @@ export function planTaxonomy(workspace, command, archived = null) {
       if (customers && (!command.replacement || command.replacement === current ||
           ![FULL,...workspace.collections].includes(command.replacement))) throw Error("Choose a replacement collection for affected customers.");
       next.collections = workspace.collections.filter(c => c !== current);
+      if (workspace.collectionOrder) next.collectionOrder = workspace.collectionOrder.filter(entry => entry.name !== current);
       next.families = workspace.families.map(f => affects(f) ? {...f,collections:f.collections.filter(c => c !== current)} : f);
       next.customers = workspace.customers.map(c => c.collection === current ? {...c,collection:command.replacement} : c);
       if (draft) next.entryRecovery = {...workspace.entryRecovery,entry:{...recovery,collections:recovery.collections.filter(c => c !== current)}};

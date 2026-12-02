@@ -1,20 +1,25 @@
-import {useState} from "react";
+import {useState,useCallback} from "react";
 import type {RefObject} from "react";
-import {DndContext, PointerSensor, KeyboardSensor, useSensors,useSensor,useDraggable,useDroppable,DragOverlay,pointerWithin,rectIntersection} from "@dnd-kit/core";
+import {DndContext, KeyboardSensor, useSensors,useSensor,useDraggable,useDroppable,DragOverlay,pointerWithin,rectIntersection} from "@dnd-kit/core";
 import type {CollisionDetection,DragEndEvent} from "@dnd-kit/core";
 import {CategoryLabel} from "./ui";
 import {english,fullCatalog,variantsOf} from "./model";
 import type {Family,Workspace} from "./model";
+import {orderedCollectionFamilies} from "../shared/collection-order.mjs";
+import {arrayMove} from "@dnd-kit/sortable";
+import {GripPointerSensor} from "./grip-pointer-sensor";
 
-const collision:CollisionDetection=args=>{const hits=pointerWithin(args);return hits.length?hits:args.pointerCoordinates?[]:rectIntersection(args)};
-function ProductCard({family,selected,departments,busy,move}:{family:Family;selected:boolean;departments:Workspace["departments"];busy:boolean;move:()=>void}){
+const collision:CollisionDetection=args=>{const hits=args.pointerCoordinates?pointerWithin(args):rectIntersection(args);return [...hits].sort((a,b)=>Number(String(b.id).startsWith("order:"))-Number(String(a.id).startsWith("order:")))};
+function ProductCard({family,selected,departments,busy,move,position,earlier,later}:{family:Family;selected:boolean;departments:Workspace["departments"];busy:boolean;move:()=>void;position?:number;earlier?:()=>void;later?:()=>void}){
   const {attributes,listeners,setNodeRef,setActivatorNodeRef,isDragging}=useDraggable({id:family.id,data:{selected},disabled:busy});
+  const {setNodeRef:setDropRef,isOver}=useDroppable({id:"order:"+family.id,disabled:busy||!selected,data:{orderId:family.id}});
+  const registerCard=useCallback((node:HTMLElement|null)=>{setNodeRef(node);setDropRef(node)},[setNodeRef,setDropRef]);
   const variants=variantsOf(family);
   const ready=variants.filter(v=>v.ready).length;
-  return <article ref={setNodeRef} className="builder-product" data-dragging={isDragging}>
+  return <article ref={registerCard} className="builder-product" data-dragging={isDragging} data-order-over={selected&&isOver}>
     {variants.find(v=>v.photo)?.photo?<img loading="lazy" draggable={false} src={variants.find(v=>v.photo)!.photo} alt=""/>:<span className="builder-no-photo">No photo</span>}
-    <div className="builder-product-info"><strong>{family.name}</strong><CategoryLabel category={family.category} departments={departments}/><small data-tone={ready===variants.length?"success":ready?"pending":"missing"}>{ready}/{variants.length} ready</small></div>
-    <div className="builder-product-actions"><button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} className="secondary builder-grip" aria-label={"Drag "+family.name} disabled={busy}>Move</button><button type="button" className="secondary" disabled={busy} aria-label={(selected?"Remove ":"Add ")+family.name} onClick={move}>{selected?"Remove":"Add"}</button></div>
+    <div className="builder-product-info"><strong>{position!==undefined&&<span className="builder-position">{position}. </span>}{family.name}</strong><CategoryLabel category={family.category} departments={departments}/><small data-tone={ready===variants.length?"success":ready?"pending":"missing"}>{ready}/{variants.length} ready</small></div>
+    <div className="builder-product-actions"><button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} className="secondary builder-grip" aria-label={"Drag "+family.name} disabled={busy}>Move</button><button type="button" className="secondary" disabled={busy} aria-label={(selected?"Remove ":"Add ")+family.name} onClick={move}>{selected?"Remove":"Add"}</button>{selected&&<div className="builder-order-buttons"><button type="button" className="secondary" disabled={busy||!earlier} onClick={earlier} aria-label={"Move "+family.name+" earlier"}>↑</button><button type="button" className="secondary" disabled={busy||!later} onClick={later} aria-label={"Move "+family.name+" later"}>↓</button></div>}</div>
   </article>;
 }
 function Lane({id,title,count,children,busy}:{id:string;title:string;count:number;children:React.ReactNode;busy:boolean}){
@@ -24,18 +29,20 @@ function Lane({id,title,count,children,busy}:{id:string;title:string;count:numbe
 
 export function CollectionBuilder({workspace,current,onSave,onShare,close,cancel,formRef}:{workspace:Workspace;current?:string;onSave:(name:string,ids:string[])=>Promise<void>;onShare?:(name:string)=>void;close:()=>void;cancel:()=>void;formRef:RefObject<HTMLFormElement|null>}){
  const [name,N]=useState(current||"");
- const [ids,I]=useState(()=>workspace.families.filter(f=>current&&f.collections.includes(current)).map(f=>f.id));
+ const [ids,I]=useState(()=>current?orderedCollectionFamilies(workspace,current).map(f=>f.id):[]);
  const [find,F]=useState("");const [category,C]=useState("");const [readyOnly,R]=useState(false);
  const [limit,L]=useState(24);const [selectedLimit,SL]=useState(24);
  const [busy,B]=useState(false);const [issue,E]=useState("");const [active,A]=useState("");const [preview,P]=useState(false);
- const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:7}}),useSensor(KeyboardSensor));
- const selected=workspace.families.filter(f=>ids.includes(f.id));
+ const sensors=useSensors(useSensor(GripPointerSensor,{distance:7}),useSensor(KeyboardSensor));
+ const byId=new Map(workspace.families.map(f=>[f.id,f]));
+ const selected=ids.flatMap(id=>{const family=byId.get(id);return family?[family]:[]});
  const available=workspace.families.filter(f=>!ids.includes(f.id)&&(!category||f.category===category)&&(!readyOnly||f.variants.some(v=>v.ready))&&[f.name,f.category,...f.variants.flatMap(v=>[v.brand||"",v.variant])].join(" ").toLowerCase().includes(find.trim().toLowerCase()));
  const buyerItems=selected.flatMap(variantsOf).filter(v=>v.ready);
- const initial=workspace.families.filter(f=>current&&f.collections.includes(current)).map(f=>f.id);
- const dirty=name!== (current||"")||ids.length!==initial.length||ids.some(id=>!initial.includes(id));
+ const initial=current?orderedCollectionFamilies(workspace,current).map(f=>f.id):[];
+ const dirty=name!== (current||"")||ids.length!==initial.length||ids.some((id,index)=>id!==initial[index]);
  function move(id:string,to:string){I(old=>to==="builder-selected"?[...new Set([...old,id])]:old.filter(x=>x!==id))}
- function end(e:DragEndEvent){A("");if(!busy&&e.over&&["builder-selected","builder-library"].includes(String(e.over.id)))move(String(e.active.id),String(e.over.id))}
+ function reorder(id:string,delta:number){I(old=>{const index=old.indexOf(id);return index>=0&&index+delta>=0&&index+delta<old.length?arrayMove(old,index,index+delta):old})}
+ function end(e:DragEndEvent){A("");if(busy||!e.over)return;const id=String(e.active.id),dest=String(e.over.id);const orderId=e.over.data.current?.orderId as string|undefined;if(orderId){I(old=>{const to=old.indexOf(orderId),from=old.indexOf(id);if(to<0||from===to)return old;if(from>=0)return arrayMove(old,from,to);return [...old.slice(0,to),id,...old.slice(to)]});return;}if(["builder-selected","builder-library"].includes(dest))move(id,dest)}
  async function submit(share=false){
   if(busy)return;const n=name.trim();
   if(!n||!english(n)){E("Enter a collection name in English.");return;}
@@ -57,10 +64,10 @@ export function CollectionBuilder({workspace,current,onSave,onShare,close,cancel
       <div className="top-actions"><button type="button" className="secondary" disabled={busy||!available.length} onClick={()=>I(old=>[...new Set([...old,...available.map(f=>f.id)])])}>Add all matches</button>{available.length>limit&&<button type="button" className="secondary" onClick={()=>L(x=>x+24)}>Show more</button>}</div>
      </Lane>
      <Lane id="builder-selected" title="My collection" count={selected.length} busy={busy}>
-      <div className="builder-list">{selected.slice(0,selectedLimit).map(f=><ProductCard key={f.id} family={f} selected departments={workspace.departments} busy={busy} move={()=>move(f.id,"builder-library")}/>)}
+      <div className="builder-list">{selected.slice(0,selectedLimit).map((f,index)=><ProductCard key={f.id} family={f} selected departments={workspace.departments} busy={busy} position={index+1} earlier={index>0?()=>reorder(f.id,-1):undefined} later={index<selected.length-1?()=>reorder(f.id,1):undefined} move={()=>move(f.id,"builder-library")}/>)}
        {!selected.length&&<div className="smart-empty">Drop products here to build your catalogue.</div>}</div>
       {selected.length>selectedLimit&&<button type="button" className="secondary" onClick={()=>SL(x=>x+24)}>Show more</button>}
-      <small className="muted">Uses the saved product-library order. Independent collection ordering is not yet available.</small>
+      <small className="muted">Drag onto a product or use the arrow buttons to arrange this collection. Its saved order is used in new buyer links. Other collections stay unchanged.</small>
      </Lane>
     </div>
     <DragOverlay dropAnimation={null}>{activeFamily?<div className="builder-drag-preview">{activeFamily.name}</div>:null}</DragOverlay>

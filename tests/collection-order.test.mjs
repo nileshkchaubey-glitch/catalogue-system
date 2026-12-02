@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {orderedCollectionFamilies,saveCollectionOrder,validCollectionOrder} from "../shared/collection-order.mjs";
+import {recordChanges,applyRecordChanges} from "../shared/workspace-records.mjs";
+import {buyerProjection} from "../server/buyer-shares.mjs";
+import {planTaxonomy} from "../src/features/taxonomy/taxonomy.mjs";
+const family=(id,ready=true)=>({id,name:id,category:"Boxes",photo:"",gallery:[],collections:["A","B"],variants:[{id:id+"-size",variant:"",unit:"Box",ready,rate:"99",purchase:"20",overridePhoto:"",history:[]}]});
+const initial={schema:3,departments:{Packaging:["Boxes"]},families:[family("one"),family("two"),family("draft",false)],collections:["A","B"],customers:[]};
+test("collection order is persisted independently, projected to buyer links and backwards compatible",()=>{
+ const next=saveCollectionOrder(initial,"A",["two","draft","one"]);
+ assert.deepEqual(next.families,initial.families);
+ assert.equal(initial.collectionOrder,undefined);
+ assert.deepEqual(orderedCollectionFamilies(next,"A").map(f=>f.id),["two","draft","one"]);
+ assert.deepEqual(orderedCollectionFamilies(next,"B").map(f=>f.id),["one","two","draft"]);
+ assert.deepEqual(orderedCollectionFamilies(next,"Full catalog").map(f=>f.id),["one","two","draft"]);
+ const payload=buyerProjection(next,"XL Traders",{collection:"A"}).payload;
+ assert.deepEqual(payload.items.map(f=>f.name),["two","one"]);
+ assert.equal("rate" in payload.items[0],false);
+ assert.deepEqual(recordChanges(initial,next).map(r=>r.kind),["settings"]);
+ assert.deepEqual(applyRecordChanges(initial,recordChanges(initial,next)),next);
+ assert.equal(validCollectionOrder(next),true);
+ assert.equal(validCollectionOrder({...next,collectionOrder:[{name:"A",familyIds:["one","one"]}]}),false);
+ assert.equal(validCollectionOrder({...next,collectionOrder:[{name:"invalid",familyIds:[]}]}),false);
+ assert.equal(validCollectionOrder({...next,collectionOrder:[{name:"A",familyIds:["../private"]}]}),false);
+ assert.throws(()=>saveCollectionOrder(next,"A",["unknown"]),/Invalid/);
+});
+test("new members append, archived or removed members are not projected, rename and delete maintain metadata",()=>{
+ let next=saveCollectionOrder(initial,"A",["two","one","draft"]);
+ next={...next,families:[next.families[0],{...next.families[1],collections:["B"]},next.families[2],family("new")]};
+ assert.deepEqual(orderedCollectionFamilies(next,"A").map(f=>f.id),["one","draft","new"]);
+ next=planTaxonomy(next,{kind:"collection",action:"rename",current:"A",name:"C"},[]).next;
+ assert.equal(validCollectionOrder(next),true);
+ assert.deepEqual(orderedCollectionFamilies(next,"C").map(f=>f.id),["one","draft","new"]);
+ next=planTaxonomy(next,{kind:"collection",action:"delete",current:"C"},[]).next;
+ assert.deepEqual(next.collectionOrder,[]);
+ assert.deepEqual(next.families.map(f=>f.id),["one","two","draft","new"]);
+});

@@ -1,65 +1,15 @@
 import { useMemo, useState, useEffect, useRef, useId } from "react";
 import { DndContext, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
-import type { Activators, CollisionDetection, DragEndEvent, SensorProps } from "@dnd-kit/core";
+import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Package, Tags, Check, Users, Plus, Send, ImagePlus, LibraryBig, Pencil, LayoutGrid } from "lucide-react";
 import type { Family, Product, Workspace } from "./model";
 import { variantsOf } from "./model";
 import { validPrice } from "./pricing";
 import { CategoryLabel, StatusLegend } from "./ui";
+import { GripPointerSensor } from "./grip-pointer-sensor";
 
 type Note = { id: string; text: string; pinned: boolean };
-
-// Capture the gesture on the grip so the release stays with the note and the next tap is free to navigate.
-class NotePointerSensor {
-  static activators: Activators<Record<string, never>> = [{
-    eventName: "onPointerDown",
-    handler: ({ nativeEvent }: { nativeEvent: PointerEvent }, _options, { active }) =>
-      nativeEvent.isPrimary && nativeEvent.button === 0 && !!active.activatorNode.current,
-  }];
-
-  autoScrollEnabled = true;
-
-  constructor({ event, active, activeNode, onStart, onMove, onEnd, onCancel, onAbort }: SensorProps<Record<string, never>>) {
-    const handle = activeNode.activatorNode.current!;
-    const { pointerId, clientX, clientY } = event as PointerEvent;
-    const initial = { x: clientX, y: clientY };
-    const listeners = new AbortController();
-    const { signal } = listeners;
-    let dragging = false;
-
-    function finish(cancelled: boolean) {
-      listeners.abort();
-      if (cancelled && handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
-      if (!dragging) onAbort(active);
-      if (cancelled) onCancel();
-      else onEnd();
-    }
-
-    handle.setPointerCapture(pointerId);
-    handle.addEventListener("pointermove", move => {
-      if (move.pointerId !== pointerId) return;
-      const point = { x: move.clientX, y: move.clientY };
-      if (!dragging) {
-        if (Math.hypot(point.x - initial.x, point.y - initial.y) <= 6) return;
-        dragging = true;
-        onStart(initial);
-      }
-      onMove(point);
-    }, { signal });
-    handle.addEventListener("pointerup", up => {
-      if (up.pointerId === pointerId) finish(false);
-    }, { signal });
-    const cancelPointer = (cancel: PointerEvent) => {
-      if (cancel.pointerId === pointerId) finish(true);
-    };
-    handle.addEventListener("pointercancel", cancelPointer, { signal });
-    handle.addEventListener("lostpointercapture", cancelPointer, { signal });
-    handle.addEventListener("keydown", key => {
-      if (key.key === "Escape") finish(true);
-    }, { signal });
-  }
-}
 
 function readNotes(key: string): Note[] {
   try {
@@ -129,7 +79,7 @@ function PrivateNotes({ ownerId }: { ownerId: string }) {
   const [expanded, setExpanded] = useState(true);
   const [storageError, setStorageError] = useState(false);
   const [removeId, setRemoveId] = useState("");
-  const sensors = useSensors(useSensor(NotePointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(useSensor(GripPointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   useEffect(() => {
     try {

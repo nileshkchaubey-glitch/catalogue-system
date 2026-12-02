@@ -5,6 +5,26 @@ import {createLocalFixture,owners,photoRoute} from "./local-fixture.mjs";
 import {launchChromium,waitFor} from "./chromium.mjs";
 const button=(label,scope="body")=>'[...document.querySelectorAll('+JSON.stringify(scope+" button")+')].find(e=>e.textContent.trim()==='+JSON.stringify(label)+'&&!e.disabled&&e.getClientRects().length)';
 const el=s=>"document.querySelector("+JSON.stringify(s)+")";
+const photoCheckbox=el(".visual-media-item input[type=checkbox]");
+
+async function clickControl(page,expression,label){
+ assert.equal(await page.evaluate(`(() => {
+  const control = ${expression};
+  if (!control || control.disabled) return false;
+  control.scrollIntoView({block:"center",inline:"center",behavior:"instant"});
+  const {x,y,width,height} = control.getBoundingClientRect();
+  return control.contains(document.elementFromPoint(x+width/2,y+height/2));
+ })()`),true,`${label} is enabled and receives the click at its scrolled center`);
+ await page.click(expression);
+}
+
+async function assertPhotoSelection(page,selected){
+ assert.deepEqual(await page.evaluate(`(() => {
+  const checkbox = ${photoCheckbox};
+  return [checkbox.checked,checkbox.closest(".visual-media-item").dataset.selected];
+ })()`),[selected,String(selected)],"native checkbox and React photo selection agree");
+}
+
 test("visual image assignments stage, cancel, save and respect brand and size destinations", {timeout:60000},async t=>{
  const app=await createLocalFixture(t,{relational:true}),browser=await launchChromium(),owner=owners.desktop;
  t.after(()=>browser.close());
@@ -20,23 +40,29 @@ test("visual image assignments stage, cancel, save and respect brand and size de
    await page.click(button("Sign in"));await waitFor(()=>page.visible(button("Add photos")),"workspace");
    await page.click(button("Add photos"));await waitFor(()=>page.visible(el(".photo-drag-handle")),"private photo list");
    const target=".photo-drop-target:first-child";
+   const queueSelected=button("Queue selected photos",target);
    const record=()=>app.rows.get(owner.id).document.families.find(f=>f.id===family.id);
    if(!mobile){
     await page.evaluate("document.querySelector('.photo-drag-handle').scrollIntoView({block:'center'})");
     await page.drag(el(".photo-drag-handle"),el(target));
    }else{
-    await page.click(el(".visual-media-item input[type=checkbox]"));
-    await page.click(button("Queue selected photos",target));
+    await clickControl(page,photoCheckbox,"Mobile photo checkbox");
+    await assertPhotoSelection(page,true);
+    await clickControl(page,queueSelected,"Queue selected photos");
    }
-   await waitFor(()=>page.visible(button("Confirm assignments (1)")),"staged");
    assert.equal(record().photo,"");
    assert.equal(await page.evaluate("document.querySelectorAll('.photo-queue-thumbs img').length"),1);
-   if(process.env.CATALOGUE_SCREENSHOT_DIR){await page.evaluate("document.querySelector('.photo-queue').scrollIntoView({block:'center'})");await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"photo-assignment-"+(mobile?"mobile":"desktop")+".png"));}
-   await page.click(button("Clear queue"));
+   await clickControl(page,button("Clear queue"),"Clear queue");
+   assert.equal(await page.evaluate("document.querySelectorAll('.photo-queue-thumbs img').length"),0);
    assert.equal(record().photo,"");
-   // A selected image remains available after clearing a staged assignment.
-   if(!await page.evaluate("document.querySelector('.visual-media-item input').checked"))await page.click(el(".visual-media-item input[type=checkbox]"));
-   await page.click(button("Queue selected photos",target));
+   await assertPhotoSelection(page,mobile);
+   if(!mobile){
+    await clickControl(page,photoCheckbox,"Desktop photo checkbox after drop");
+    await assertPhotoSelection(page,true);
+   }
+   await clickControl(page,queueSelected,"Queue selected photos after clearing");
+   assert.equal(record().photo,"");
+   if(process.env.CATALOGUE_SCREENSHOT_DIR){await page.evaluate("document.querySelector('.photo-queue').scrollIntoView({block:'center'})");await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"photo-assignment-"+(mobile?"mobile":"desktop")+".png"));}
    await page.click(button("Confirm assignments (1)"));
    await waitFor(()=>record().photo===photoRoute,"shared photo saved");
    assert.equal(record().variants.every(v=>!v.ready),true);

@@ -70,6 +70,7 @@ export type Workspace = {
   families: Family[];
   customers: Customer[];
   collections: string[];
+  collectionOrder?: { name: string; familyIds: string[] }[];
   quoteDrafts?: QuoteDraft[];
   quoteSnapshots?: QuoteSnapshot[];
   entryPresets?: { category: string; unit: SellingUnit; sizes: string[] }[];

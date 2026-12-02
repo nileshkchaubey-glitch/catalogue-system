@@ -38,6 +38,7 @@ import { Dialog, CategoryIcon, CategoryLabel, MoreMenu, StatusLegend } from "./u
 import { CustomerForm, RateForm } from "./forms";
 import { FamilyForm } from "./family";
 import { CollectionBuilder } from "./collection-builder";
+import { saveCollectionOrder } from "../shared/collection-order.mjs";
 import { Snapshot } from "./snapshot";
 import { confirmAction } from "./confirm";
 import { SessionBoundary } from "./session";
@@ -914,19 +915,7 @@ function App({ profile, signOut, checkSession }: {
               onShare={recordTransport.current?(name)=>{shareActivity.setPrepared(null);D(null);navigate(labels.send);setShareGroup(name)}:undefined}
               onSave={(name, ids) =>
                 save(
-                  {
-                    ...data,
-                    collections: data.collections.includes(name)
-                      ? data.collections
-                      : [...data.collections, name],
-                    families: data.families.map((f) => ({
-                      ...f,
-                      collections: [
-                        ...f.collections.filter((g) => g !== name),
-                        ...(ids.includes(f.id) ? [name] : []),
-                      ],
-                    })),
-                  },
+                  saveCollectionOrder(data,name,ids),
                   "Collection saved.",
                 )
               }
