@@ -1,12 +1,16 @@
 import { excelColumns, mrpExcelColumns, legacyExcelColumns, previewCatalogueExcel } from "../../catalogue-excel.ts";
 import type { Workspace } from "../../model.ts";
-export function previewCataloguePaste(workspace:Workspace,source:string,at:string) {
+export function readCataloguePasteCells(source:string) {
   if(source.length>1_000_000)throw Error("Paste a smaller batch (up to 2,000 rows).");
   const normalized=source.replace(/\r\n/g,"\n");
   // AI responses may wrap the exact TSV in one code fence. Preserve tabs, including trailing blank cells.
   const fenced=/^\s*```(?:tsv|text)?[ \t]*\n([\s\S]*?)\n```[ \t]*\s*$/i.exec(normalized);
   const rows=(fenced?.[1]??normalized).split("\n").filter(line=>line.trim()).map(line=>line.split("\t").map(c=>c.trim()));
   if(!rows.length)throw Error("Paste product rows from Excel.");
+  return rows;
+}
+export function previewCataloguePaste(workspace:Workspace,source:string,at:string) {
+  const rows=readCataloguePasteCells(source);
   const fullFormats=[excelColumns,mrpExcelColumns,legacyExcelColumns];
   const formats=[...fullFormats,...fullFormats.map(columns=>columns.slice(2))];
   const explicit=formats.find(columns=>rows[0].length===columns.length&&columns.every((c,i)=>c===rows[0][i]));

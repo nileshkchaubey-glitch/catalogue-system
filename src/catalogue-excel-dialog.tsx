@@ -4,6 +4,9 @@ import type { Workspace } from "./model";
 import { excelColumns, excelReferenceRows, previewCatalogueExcel, productExcelRows, productsSheet } from "./catalogue-excel";
 import type { ExcelPreview } from "./catalogue-excel";
 import { previewCataloguePaste } from "./features/product-entry/catalogue-paste";
+import { AIImportReview } from "./features/product-entry/AIImportReview";
+import { readAIReview, aiReviewTSV } from "./features/product-entry/ai-import-review";
+import type { AIReviewRow } from "./features/product-entry/ai-import-review";
 
 const maxFileBytes = 5 * 1024 * 1024;
 const previewLimit = 25;
@@ -54,6 +57,7 @@ export function CatalogueExcelDialog({ workspace, save, close, assisted = false 
   const [copyNotice, setCopyNotice] = useState("");
   const [showAssistant, setShowAssistant] = useState(assisted);
   const [previewPage, setPreviewPage] = useState(0);
+  const [aiRows,setAIRows]=useState<AIReviewRow[]|null>(null);
   const issueRef = useRef<HTMLParagraphElement>(null);
   const previewRef = useRef<HTMLHeadingElement>(null);
   const newProducts = preview?.products.filter((product) => product.isNew).length ?? 0;
@@ -119,10 +123,11 @@ export function CatalogueExcelDialog({ workspace, save, close, assisted = false 
     }
   }
 
-  function inspectPaste() {
+  function organizeAI(){setPreview(null);setIssue("");try{setAIRows(readAIReview(paste))}catch(error){showIssue((error as Error).message)}}
+  function inspectPaste(source=paste) {
     setPreview(null); setIssue("");
     try {
-      setPreviewPage(0); setPreview(previewCataloguePaste(workspace,paste,new Date().toISOString()));
+      setPreviewPage(0); setPreview(previewCataloguePaste(workspace,source,new Date().toISOString()));
       requestAnimationFrame(()=>{previewRef.current?.focus();previewRef.current?.scrollIntoView({block:"start"});});
     } catch(error) { showIssue((error as Error).message); }
   }
@@ -170,9 +175,11 @@ export function CatalogueExcelDialog({ workspace, save, close, assisted = false 
       <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 2,000 rows per file.</p></>}
       <details className="fold" open={assisted || undefined}><summary>Paste multiple products from Excel or AI</summary>
         <p className="muted">{assisted ? "Paste the complete AI result, including its header and all tab-separated columns. Check every proposed value before confirming." : "Use the exported header when including Brand. For updates, retain both IDs. Blank rates and Brand preserve existing values. Include blank cells and use tab-separated rows."}</p>
-        <label>Product rows<textarea rows={7} data-field-state={paste.trim()?"filled":"optional"} placeholder="Paste product rows here" value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setPreview(null);setIssue("");}}/></label>
-        <button type="button" className="secondary" disabled={!!busy||!paste.trim()} onClick={inspectPaste}>Review pasted products</button>
+        <label>Product rows<textarea rows={7} data-field-state={paste.trim()?"filled":"optional"} placeholder="Paste product rows here" value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setAIRows(null);setPreview(null);setIssue("");}}/></label>
+        <button type="button" className="secondary" disabled={!!busy||!paste.trim()} onClick={()=>{setAIRows(null);inspectPaste()}}>Review pasted products</button>
+        {showAssistant&&<button type="button" className="secondary ai-entry-action" disabled={!!busy||!paste.trim()} onClick={organizeAI}>Organize AI rows</button>}
       </details>
+      {aiRows&&<AIImportReview workspace={workspace} rows={aiRows} busy={!!busy} change={rows=>{setAIRows(rows);setPreview(null);setIssue("")}} close={()=>{setAIRows(null);setPreview(null)}} review={()=>{try{inspectPaste(aiReviewTSV(aiRows))}catch(error){setPreview(null);showIssue((error as Error).message)}}}/> }
       {busy && <p role="status">{busy === "save" ? "Saving import…" : busy === "read" ? "Reading workbook…" : "Preparing download…"}</p>}
       {issue && <p className="excel-issue" ref={issueRef} tabIndex={-1} role="alert">{issue}</p>}
       {preview && (
