@@ -81,3 +81,15 @@ test("Excel rejects bad rows together and avoids silently duplicating existing i
     [null, null, "Duplicate sizes", "Trays", "regular", "Pack", null, 9],
   ]), at), /Row 3.*distinct name/);
 });
+
+import { previewCataloguePaste } from "../src/features/product-entry/catalogue-paste.ts";
+
+test("AI-assisted TSV accepts a fenced exact header and preserves unknown values for review", () => {
+  const header=excelColumns.slice(2).join("\t");
+  const source=["```tsv",header,["Catering tray","Trays","Large","Pack","","","15.00","Sample Brand"].join("\t"),"```"].join("\n");
+  const preview=previewCataloguePaste(workspace,source,at);
+  assert.equal(preview.rows,1);
+  assert.deepEqual(preview.reviewRows,[{product:"Catering tray",category:"Trays",brand:"Sample Brand",size:"Large",unit:"Pack",purchase:"",rate:"",mrp:"15.00",isNew:true}]);
+  assert.equal(preview.workspace.families.at(-1).variants[0].ready,false);
+  assert.equal(workspace.families.length,1);
+});

@@ -1607,3 +1607,84 @@ dialog .share-workflow { padding: 0; border: 0; }
 .entry-price-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:10px; background:#f1f5f9; border-radius:8px; }
 .entry-price-fields label { min-width:0; }
 @media(max-width:620px) { .entry-price-fields { grid-template-columns:minmax(0,1fr); } }
+
+/* Catalogue production workspace: shared dialog spacing and responsive tool panels. */
+.shell dialog { max-height:calc(100dvh - 32px); scroll-padding-top:76px; }
+.shell dialog > header { position:sticky; top:0; z-index:4; background:#fff; padding:12px 22px; gap:12px; }
+.shell dialog > header h2 { font-size:21px; line-height:1.25; }
+.shell dialog > header > .iconbtn { flex:none; }
+.shell .workspace-dialog { width:min(600px,calc(100vw - 24px)); }
+.shell .wide-tool-dialog { width:min(1000px,calc(100vw - 24px)); }
+.shell dialog > .fields { padding:20px 22px; }
+.shell dialog > .workspace-tools-body { gap:20px; }
+.shell .workspace-tools-body :is(form.fields,section.fields,div.fields) { padding:0; }
+.shell .workspace-tools-body > .tool-selector { max-width:420px; }
+.shell .workspace-tools-body fieldset { min-width:0; }
+.shell dialog :is(input,select,textarea) { max-width:100%; }
+.shell .workspace-dialog .excel-dialog { padding:20px 22px; }
+.shell .workspace-dialog .card-actions,.shell .workspace-dialog .top-actions { flex-wrap:wrap; }
+.shell .workspace-dialog .card-actions a { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; min-height:44px; }
+.shell .workspace-dialog .fold summary { min-height:44px; align-content:center; }
+.shell .workspace-dialog .fold[open] { display:grid; gap:10px; }
+.shell .workspace-dialog .fold[open] > summary { margin-bottom:6px; }
+.shell .workspace-dialog textarea { width:100%; resize:vertical; }
+.shell .workspace-dialog footer { padding-top:12px; border-top:1px solid var(--line); }
+.health-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.health-metric { display:grid; gap:5px; min-width:0; border:1px solid var(--line); border-radius:10px; padding:14px; background:#f8fafc; }
+.health-metric strong { font-size:26px; line-height:1.2; color:var(--ink); font-variant-numeric:tabular-nums; }
+.health-metric small { color:var(--muted); font-size:12px; }
+.health-product { width:100%; display:flex; align-items:center; justify-content:space-between; text-align:left; gap:10px; border:1px solid var(--line); border-radius:7px; background:#fff; padding:10px 12px; color:var(--ink); margin-top:8px; }
+.health-product span:first-child { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+.health-product span:last-child { color:var(--primary-hover); font-weight:600; }
+.health-product small { color:var(--muted); }
+.image-manager-layout { display:grid; grid-template-columns:minmax(0,3fr) minmax(240px,2fr); gap:16px; align-items:start; }
+.media-library-pane,.media-assignment-pane { min-width:0; }
+.media-upload { padding:14px; background:#f8fafc; border:1px dashed #94a3b8; border-radius:10px; display:grid; gap:6px; }
+.media-upload small,.assignment-summary small { color:var(--muted); }
+.media-manager-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,116px),1fr)); gap:10px; }
+.media-manager-item { border:1px solid var(--line); padding:6px; border-radius:10px; background:#fff; cursor:pointer; min-width:0; }
+.media-manager-item[data-selected="true"] { border-color:var(--primary); background:var(--selected); outline:2px solid #a5b4fc; }
+.media-manager-item img { border-radius:6px; }
+.media-manager-item span { font-size:12px; padding:3px; }
+.media-assignment-pane { border:1px solid var(--line); border-radius:10px; padding:12px !important; background:#f8fafc; }
+.media-assignment-pane .sizebox { background:#fff; }
+.media-assignment-pane .checks { max-height:300px; overflow:auto; }
+.assignment-summary { display:grid; gap:4px; padding:10px; background:#eef2ff; border-radius:8px; }
+.ai-import-panel { display:grid; gap:12px; background:#f5f7ff; border:1px solid #c7d2fe; padding:14px; border-radius:10px; }
+.shell .ai-entry-action { color:#4338ca; border-color:#a5b4fc; background:#eef2ff; }
+.import-intro { display:grid; gap:6px; }
+.shell .heading { margin-bottom:18px; }
+.shell .heading h1 { font-size:clamp(26px,2.5vw,38px); letter-spacing:-.035em; }
+.shell .catalogue-assembly { padding:14px; }
+.shell .assembly-actions { justify-content:flex-end; }
+.shell .start-guide { padding:12px 16px; margin-bottom:14px; }
+.shell .start-guide li { min-height:44px; }
+.shell .directory .row-actions { flex-wrap:wrap; }
+.shell .send-panel .link-activity { overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .image-manager-layout { grid-template-columns:minmax(0,1fr); }
+  .shell .workspace-dialog,.shell .wide-tool-dialog { width:calc(100vw - 16px); }
+  .shell dialog { max-height:calc(100dvh - 16px); }
+  .shell dialog > header { padding:10px 14px; }
+  .shell dialog > header h2 { font-size:18px; }
+  .shell dialog > .fields,.shell .workspace-dialog .excel-dialog { padding:14px; }
+  .health-overview { gap:6px; }
+  .health-metric { padding:9px; }
+  .health-metric strong { font-size:21px; }
+  .health-metric small { font-size:11px; }
+  .media-assignment-pane .checks { max-height:240px; }
+  .shell .assembly-actions { justify-content:stretch; }
+}
+@media (max-width:360px) {
+  .health-overview { grid-template-columns:minmax(0,1fr); }
+}
+
+.import-review-scroll { max-width:100%; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+.import-review-table { width:100%; min-width:830px; border-collapse:collapse; font-size:13px; text-align:left; background:#fff; }
+.import-review-table th { background:#f1f5f9; color:#334155; font-weight:650; }
+.import-review-table th,.import-review-table td { padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+.import-review-table td:nth-child(n+6):nth-child(-n+8) { font-variant-numeric:tabular-nums; text-align:right; }
+.import-pagination { justify-content:flex-end; }
+.import-pagination small { margin-right:auto; color:var(--muted); }
+
+.media-empty {grid-column:1/-1;padding:14px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;}

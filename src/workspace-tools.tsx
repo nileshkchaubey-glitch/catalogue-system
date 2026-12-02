@@ -66,12 +66,12 @@ function Health({ workspace, edit, images }: { workspace: Workspace; edit: (fami
     { title: "Unverified sizes", match: (_: Family, variant: Variant) => !variant.ready },
     { title: "Missing selling rate", match: (_: Family, variant: Variant) => !variant.rate },
   ];
-  return <div className="fields"><button className="secondary" onClick={images}>Open image manager</button>
+  return <div className="fields catalogue-health"><div className="health-overview">{checks.map(({title,match}) => <div key={title} className="health-metric"><small>{title}</small><strong>{workspace.families.filter(f=>f.variants.some(v=>match(f,v))).length}</strong><small>products</small></div>)}</div><button className="secondary" onClick={images}>Open image manager</button>
     {checks.map(({ title, match }) => {
       const affected = workspace.families.filter(family => family.variants.some(variant => match(family, variant)));
       return <details className="fold" key={title}><summary>{title} ({affected.length} products)</summary>
         {affected.length === 0 ? <p>No products need attention.</p> : affected.map(family =>
-          <button className="link" key={family.id} onClick={() => edit(family)}>{family.name} · {family.category}</button>)}
+          <button className="health-product" key={family.id} onClick={() => edit(family)}><span><b>{family.name}</b><small>{family.category}</small></span><span>Review</span></button>)}
       </details>;
     })}
   </div>;
@@ -162,23 +162,28 @@ function ImageManager({ workspace, profileId, save }: { workspace: Workspace; pr
   }
 
   const shown = unassigned ? photos.filter(ref => !used.has(ref)) : photos;
-  return <section className="fields">
-    <label>Add private images<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy}
-      onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} /></label>
+  return <section className="fields image-manager-workspace">
+    <p className="muted">Upload genuine product photos, select matching images, and assign them to products.</p>
+    <div className="image-manager-layout"><div className="fields media-library-pane">
+    <div className="media-upload"><label>Add private images<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy}
+      onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} /></label><small>{busy ? "Working…" : "JPEG, PNG or WebP · up to 12 images per upload"}</small></div>
     <label className="check"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)} />Show images unused by active products</label>
     {loading ? <p role="status">Loading images…</p> : <div className="media-manager-grid">
-      {shown.map((ref, index) => <label key={ref} className="media-manager-item">
+      {shown.map((ref, index) => <label key={ref} className="media-manager-item" data-selected={picked.includes(ref)}>
         <img loading="lazy" src={ref} alt={`Private image ${offset + index + 1}`} />
         <span><input type="checkbox" checked={picked.includes(ref)} onChange={event => pick(toggle(picked, ref, event.target.checked))} />{used.has(ref) ? "In use" : "Unassigned"}</span>
       </label>)}
-      {!shown.length && <p>No matching images on this page.</p>}
+      {!shown.length && <p className="media-empty">{issue ? "Image list unavailable. Try loading it again." : "No matching images on this page."}</p>}
     </div>}
     <div className="top-actions"><button className="secondary" disabled={!offset || loading} onClick={() => setOffset(offset - 24)}>Previous images</button>
       <button className="secondary" disabled={next === null || loading} onClick={() => next !== null && setOffset(next)}>More images</button>
-      <button className="link" disabled={!picked.length} onClick={() => pick([])}>Clear {picked.length} selected images</button></div>
+      <button className="link" disabled={!picked.length} onClick={() => pick([])}>Clear {picked.length} selected images</button>{issue && <button className="secondary" disabled={busy||loading} onClick={()=>{setIssue("");setReload(v=>v+1)}}>Reload images</button>}</div>
+    </div><div className="fields media-assignment-pane">
     <ProductSelection workspace={workspace} chosen={chosen} pick={choose} />
+    <div className="assignment-summary"><b>{picked.length} images selected</b><small>{chosen.length} products selected. Assign only matching product photos.</small></div>
     {issue && <p role="alert">{issue}</p>}
     <button className="primary" disabled={busy || !picked.length || !chosen.length} onClick={() => void assign()}>Assign images to {chosen.length} products</button>
+    </div></div>
   </section>;
 }
 
@@ -283,8 +288,8 @@ export function WorkspaceTools({ workspace, profileId, save, edit, records, init
   save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager" }) {
   const [tool, setTool] = useState<string>(() => records && initialTool === "Image manager" ? initialTool : "Catalogue health");
   const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review"] : [])];
-  return <div className="fields">
-    <label>Tool<select value={tool} onChange={event => setTool(event.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+  return <div className="fields workspace-tools-body">
+    <label className="tool-selector">Tool<select value={tool} onChange={event => setTool(event.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} />}
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} />}

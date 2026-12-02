@@ -15,6 +15,7 @@ export type ExcelPreview = {
   workspace: Workspace;
   rows: number;
   products: { name: string; isNew: boolean }[];
+  reviewRows: { product: string; category: string; brand: string; size: string; unit: string; purchase: string; rate: string; mrp: string; isNew: boolean }[];
 };
 
 export function productExcelRows(workspace: Workspace, template: boolean) {
@@ -135,6 +136,7 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
   const edits = new Map<string, Family>();
   const additions: Family[] = [];
   const products: ExcelPreview["products"] = [];
+  const reviewRows: ExcelPreview["reviewRows"] = [];
   for (const { family, original, rows: sheetRows, editedVariants } of drafts.values()) {
     const prepared = prepareFamily(family, original, now);
     if ("error" in prepared) {
@@ -157,6 +159,7 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
       additions.push(next);
     }
     products.push({ name: next.name, isNew: !original });
+    for (const item of next.variants.filter(v => editedVariants.has(v.id))) reviewRows.push({ product:next.name, category:next.category, brand:item.brand??"", size:item.variant, unit:item.unit, purchase:item.purchase, rate:item.rate, mrp:item.mrp??"", isNew:!original });
   }
   if (issues.length) {
     const firstIssues = issues.slice(0, 8).join("\n");
@@ -165,6 +168,6 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
   return {
     workspace: { ...workspace, families: [...workspace.families.map((family) => edits.get(family.id) ?? family), ...additions] },
     rows: rowCount,
-    products,
+    products, reviewRows,
   };
 }

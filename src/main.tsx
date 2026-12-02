@@ -63,7 +63,7 @@ type Modal =
   | { kind: "rate"; p: Product }
   | { kind: "draft"; customerId: string }
   | { kind: "bulk"; variantIds: string[]; search: string }
-  | { kind: "excel" }
+  | { kind: "excel"; assisted?: boolean }
   | { kind: "fast-entry" }
   | { kind: "shares" }
   | { kind: "help" }
@@ -505,6 +505,7 @@ function App({ profile, signOut, checkSession }: {
             </div>
             <div className="assembly-actions">
               <button type="button" className="secondary" onClick={() => open({ kind: "excel" })}>Import products</button>
+              <button type="button" className="secondary ai-entry-action" onClick={() => open({ kind: "excel", assisted: true })}>AI-assisted import</button>
               {recordTransport.current && <button type="button" className="secondary"
                 onClick={() => open({ kind: "tools", initialTool: "Image manager" })}>Add photos</button>}
               <button type="button" className="secondary" disabled={!products.length}
@@ -834,19 +835,20 @@ function App({ profile, signOut, checkSession }: {
                       : modal.kind === "bulk"
                         ? labels.bulkMarkup
                         : modal.kind === "excel"
-                          ? labels.catalogueExcel
+                          ? modal.assisted ? "AI-assisted catalogue import" : labels.catalogueExcel
                           : modal.kind === "fast-entry" ? "Fast Product Entry"
                           : modal.kind === "help" ? labels.help.title
                           : modal.kind === "shares" ? labels.shareLinksTitle
                           : modal.kind === "taxonomy" ? "Manage organization"
-                          : modal.kind === "tools" ? labels.tools
+                          : modal.kind === "tools" ? "Catalogue tools"
                           : modal.kind === "customer-import" ? labels.importCustomers
                           : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
           }
           close={() => void closeDialog()}
           restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
-            ? modal.kind==="rate-grid"?"workspace-editor":"workspace-editor wide-entry-editor" : undefined}
+            ? modal.kind==="rate-grid"?"workspace-editor":"workspace-editor wide-entry-editor"
+            : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && (
             <FamilyForm
@@ -993,7 +995,7 @@ function App({ profile, signOut, checkSession }: {
               onSave={save} close={() => D(null)} />
           )}
           {modal.kind === "excel" && (
-            <CatalogueExcelDialog workspace={data} save={save} close={() => D(null)} />
+            <CatalogueExcelDialog workspace={data} assisted={modal.assisted} save={save} close={() => D(null)} />
           )}
           {modal.kind === "help" && (
             <ol className="team-help">

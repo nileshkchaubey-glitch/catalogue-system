@@ -2,7 +2,10 @@ import { excelColumns, mrpExcelColumns, legacyExcelColumns, previewCatalogueExce
 import type { Workspace } from "../../model.ts";
 export function previewCataloguePaste(workspace:Workspace,source:string,at:string) {
   if(source.length>1_000_000)throw Error("Paste a smaller batch (up to 2,000 rows).");
-  const rows=source.replace(/\r\n/g,"\n").split("\n").filter(line=>line.trim()).map(line=>line.split("\t").map(c=>c.trim()));
+  const normalized=source.replace(/\r\n/g,"\n");
+  // AI responses may wrap the exact TSV in one code fence. Preserve tabs, including trailing blank cells.
+  const fenced=/^\s*```(?:tsv|text)?[ \t]*\n([\s\S]*?)\n```[ \t]*\s*$/i.exec(normalized);
+  const rows=(fenced?.[1]??normalized).split("\n").filter(line=>line.trim()).map(line=>line.split("\t").map(c=>c.trim()));
   if(!rows.length)throw Error("Paste product rows from Excel.");
   const fullFormats=[excelColumns,mrpExcelColumns,legacyExcelColumns];
   const formats=[...fullFormats,...fullFormats.map(columns=>columns.slice(2))];

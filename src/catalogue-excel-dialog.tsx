@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import type { SheetData } from "write-excel-file/browser";
 import type { Workspace } from "./model";
-import { excelReferenceRows, previewCatalogueExcel, productExcelRows, productsSheet } from "./catalogue-excel";
+import { excelColumns, excelReferenceRows, previewCatalogueExcel, productExcelRows, productsSheet } from "./catalogue-excel";
 import type { ExcelPreview } from "./catalogue-excel";
 import { previewCataloguePaste } from "./features/product-entry/catalogue-paste";
 
 const maxFileBytes = 5 * 1024 * 1024;
-const previewLimit = 12;
+const previewLimit = 25;
 
 function readWorkbook(file: File): Promise<unknown[][]> {
   if (!file.name.toLowerCase().endsWith(".xlsx") || !file.size || file.size > maxFileBytes) {
@@ -41,19 +41,40 @@ function spreadsheetRows(rows: (string | number | null)[][]): SheetData {
   }));
 }
 
-export function CatalogueExcelDialog({ workspace, save, close }: {
+export function CatalogueExcelDialog({ workspace, save, close, assisted = false }: {
   workspace: Workspace;
   save: (workspace: Workspace, message: string) => Promise<void>;
   close: () => void;
+  assisted?: boolean;
 }) {
   const [preview, setPreview] = useState<ExcelPreview | null>(null);
   const [paste, setPaste] = useState("");
   const [issue, setIssue] = useState("");
   const [busy, setBusy] = useState<"read" | "download" | "save" | null>(null);
+  const [copyNotice, setCopyNotice] = useState("");
+  const [showAssistant, setShowAssistant] = useState(assisted);
+  const [previewPage, setPreviewPage] = useState(0);
   const issueRef = useRef<HTMLParagraphElement>(null);
   const previewRef = useRef<HTMLHeadingElement>(null);
   const newProducts = preview?.products.filter((product) => product.isNew).length ?? 0;
 
+  const assistantPrompt = [
+    "Convert the attached product list, supplier catalogue, invoice or product photos into a tab-separated table for XL Traders Catalogue Studio.",
+    "Return only plain TSV in a code block, with the exact header below and one row per actual product variant. Keep all eight columns, including empty cells. Use English.",
+    excelColumns.slice(2).join("\t"),
+    "Allowed categories: " + Object.values(workspace.departments).flat().join("; "),
+    "Allowed units: Piece, Pack, Box, Carton, Roll, Set.",
+    "Only extract explicitly supported values. Never invent product names, sizes, brands, prices, MRP, or availability. Leave unknown purchase price, selling price, MRP and brand blank. Do not infer selling rate from MRP. Use blank category or unit when uncertain, so the owner can correct it. Keep prices as positive decimal numbers without currency symbols.",
+    "Do not include customer information, business credentials, or private records unrelated to the source product list.",
+  ].join("\n\n");
+  async function copyAssistantPrompt() {
+    try {
+      await navigator.clipboard.writeText(assistantPrompt);
+      setCopyNotice("Prompt copied. Paste it into ChatGPT with your chosen product source.");
+    } catch {
+      setCopyNotice("Select and copy the prompt below manually.");
+    }
+  }
   function showIssue(message: string) {
     setIssue(message);
     requestAnimationFrame(() => issueRef.current?.focus());
@@ -89,8 +110,8 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
     setIssue("");
     setPreview(null);
     try {
-      setPreview(previewCatalogueExcel(workspace, await readWorkbook(file), new Date().toISOString()));
-      requestAnimationFrame(() => previewRef.current?.focus());
+      setPreviewPage(0); setPreview(previewCatalogueExcel(workspace, await readWorkbook(file), new Date().toISOString()));
+      requestAnimationFrame(() => { previewRef.current?.focus(); previewRef.current?.scrollIntoView({block:"start"}); });
     } catch (error) {
       showIssue((error as Error).message);
     } finally {
@@ -101,8 +122,8 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
   function inspectPaste() {
     setPreview(null); setIssue("");
     try {
-      setPreview(previewCataloguePaste(workspace,paste,new Date().toISOString()));
-      requestAnimationFrame(()=>previewRef.current?.focus());
+      setPreviewPage(0); setPreview(previewCataloguePaste(workspace,paste,new Date().toISOString()));
+      requestAnimationFrame(()=>{previewRef.current?.focus();previewRef.current?.scrollIntoView({block:"start"});});
     } catch(error) { showIssue((error as Error).message); }
   }
 
@@ -122,7 +143,18 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
 
   return (
     <div className="excel-dialog">
-      <p>Download the product catalogue or use the template to add products and update prices. The private download includes purchase prices, selling rates and MRP.</p>
+      <div className="import-intro"><h3>{assisted ? "Turn a source list into product drafts" : "Add products in bulk"}</h3><p>Import a spreadsheet, paste rows, or prepare them with ChatGPT. New items remain private drafts until you review them.</p></div>
+      <section className="ai-import-panel">
+        <button type="button" className="secondary ai-entry-action" aria-expanded={showAssistant} onClick={()=>setShowAssistant(v=>!v)}>AI-assisted preparation</button>
+        {showAssistant && <div className="fields">
+          <p>1. Copy the prompt. 2. Open ChatGPT and attach only the product source you choose to share. 3. Copy its tab-separated result into Product rows below and review before importing. No AI API is called by this app.</p>
+          <div className="card-actions"><button type="button" className="primary" onClick={()=>void copyAssistantPrompt()}>Copy AI prompt</button><a className="secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></div>
+          {copyNotice && <small role="status">{copyNotice}</small>}
+          <details className="fold"><summary>View prompt</summary><textarea aria-label="AI import prompt" readOnly rows={7} value={assistantPrompt} onFocus={e=>e.target.select()}/></details>
+        </div>}
+      </section>
+      {!assisted && <>
+      <p>The private Excel download includes purchase prices, selling rates and MRP.</p>
       <div className="card-actions">
         <button type="button" className="secondary" disabled={!!busy} onClick={() => void download(false)}>Download Excel</button>
         <button type="button" className="secondary" disabled={!!busy} onClick={() => void download(true)}>Download import template</button>
@@ -135,10 +167,10 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
           if (file) void inspect(file);
         }} />
       </label>
-      <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 2,000 rows per file.</p>
-      <details className="fold"><summary>Paste multiple products from Excel</summary>
-        <p className="muted">For new items, paste the six original columns, optionally MRP as the seventh. To include Brand as the eighth, include the exported header row (without IDs). For updates, copy the full exported Products sheet with both IDs (older eight- and nine-column exports are supported). Blank Brand keeps an existing brand. Include blank cells. Plain tab-separated rows only.</p>
-        <label>Product rows<textarea rows={5} value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setPreview(null);setIssue("");}}/></label>
+      <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 2,000 rows per file.</p></>}
+      <details className="fold" open={assisted || undefined}><summary>Paste multiple products from Excel or AI</summary>
+        <p className="muted">{assisted ? "Paste the complete AI result, including its header and all tab-separated columns. Check every proposed value before confirming." : "Use the exported header when including Brand. For updates, retain both IDs. Blank rates and Brand preserve existing values. Include blank cells and use tab-separated rows."}</p>
+        <label>Product rows<textarea rows={7} value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setPreview(null);setIssue("");}}/></label>
         <button type="button" className="secondary" disabled={!!busy||!paste.trim()} onClick={inspectPaste}>Review pasted products</button>
       </details>
       {busy && <p role="status">{busy === "save" ? "Saving import…" : busy === "read" ? "Reading workbook…" : "Preparing download…"}</p>}
@@ -148,12 +180,14 @@ export function CatalogueExcelDialog({ workspace, save, close }: {
           <h3 ref={previewRef} tabIndex={-1}>Review Excel import</h3>
           <p>{preview.rows} rows read. {newProducts} new products, {preview.products.length - newProducts} updated products.</p>
           {!preview.products.length ? <p>This workbook matches the current catalogue.</p> : (
-            <ul className="excel-review">
-              {preview.products.slice(0, previewLimit).map((product, index) =>
-                <li key={index}>{product.name} <small>{product.isNew ? "New" : "Update"}</small></li>,
-              )}
-              {preview.products.length > previewLimit && <li>{preview.products.length - previewLimit} more products</li>}
-            </ul>
+            <><p className="muted">Review all proposed values. A dash means no value is recorded. New products are saved as Draft.</p>
+            <div className="import-review-scroll" tabIndex={0} aria-label="Proposed import rows">
+              <table className="import-review-table"><thead><tr>{["Product","Category","Brand","Size","Unit","Purchase","Selling","MRP","Action"].map(col=><th key={col} scope="col">{col}</th>)}</tr></thead>
+              <tbody>{preview.reviewRows.slice(previewPage*previewLimit,(previewPage+1)*previewLimit).map((row,index)=><tr key={index}>{[row.product,row.category,row.brand,row.size,row.unit,row.purchase,row.rate,row.mrp,row.isNew?"New":"Update"].map((cell,i)=><td key={i}>{cell||"—"}</td>)}</tr>)}</tbody></table>
+            </div>
+            <div className="top-actions import-pagination"><small>Rows {previewPage*previewLimit+1}–{Math.min((previewPage+1)*previewLimit,preview.reviewRows.length)} of {preview.reviewRows.length}</small>
+            <button type="button" className="secondary" disabled={!previewPage} onClick={()=>setPreviewPage(v=>v-1)}>Previous</button>
+            <button type="button" className="secondary" disabled={(previewPage+1)*previewLimit>=preview.reviewRows.length} onClick={()=>setPreviewPage(v=>v+1)}>Next</button></div></>
           )}
         </section>
       )}
