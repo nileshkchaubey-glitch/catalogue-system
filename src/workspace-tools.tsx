@@ -279,9 +279,9 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
   </section>;
 }
 
-export function WorkspaceTools({ workspace, profileId, save, edit, records }: { workspace: Workspace; profileId: string;
-  save: Save; edit: (family: Family) => void; records: boolean }) {
-  const [tool, setTool] = useState("Catalogue health");
+export function WorkspaceTools({ workspace, profileId, save, edit, records, initialTool }: { workspace: Workspace; profileId: string;
+  save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager" }) {
+  const [tool, setTool] = useState<string>(() => records && initialTool === "Image manager" ? initialTool : "Catalogue health");
   const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review"] : [])];
   return <div className="fields">
     <label>Tool<select value={tool} onChange={event => setTool(event.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></label>

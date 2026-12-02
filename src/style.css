@@ -1427,6 +1427,15 @@ dialog .share-workflow { padding: 0; border: 0; }
 .shell .readiness[data-ready="true"], .shell .readiness[data-state="ready"] { background: #dcfce7; color: #166534; }
 .shell .readiness[data-state="partial"] { background: #e0e7ff; color: #3730a3; }
 .shell .readiness[data-state="draft"] { background: #fef3c7; color: #92400e; }
+.catalogue-assembly { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:var(--surface); margin-bottom:12px; }
+.assembly-summary { display:grid; gap:3px; min-width:0; }
+.assembly-summary small { color:var(--muted); }
+.assembly-actions { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.assembly-actions button { min-height:44px; white-space:normal; }
+@media (max-width:620px) {
+  .assembly-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+  .assembly-actions button { min-width:0; padding-inline:8px; font-size:13px; }
+}
 .catalogue-switch { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow: visible; }
 .catalogue-switch button { min-height: 44px; padding: 8px 15px; border-bottom: 3px solid transparent; color: #475569; font-weight: 650; }
 .catalogue-switch button[aria-pressed="true"] { color: var(--primary-hover); border-bottom-color: var(--primary); }

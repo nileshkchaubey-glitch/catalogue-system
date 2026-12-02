@@ -67,7 +67,7 @@ type Modal =
   | { kind: "fast-entry" }
   | { kind: "shares" }
   | { kind: "help" }
-  | { kind: "tools" }
+  | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" }
   | { kind: "taxonomy" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
@@ -348,6 +348,7 @@ function App({ profile, signOut, checkSession }: {
   }
 
   const noProducts = !!revision && !hasProduct;
+  const readyVariants = products.filter(product => product.ready).length;
   function emptyPanel(text: string, btn: string, action: () => void, Icon = FolderOpen) {
     return (
       <div className="empty">
@@ -497,6 +498,21 @@ function App({ profile, signOut, checkSession }: {
               </button>
             </Notice>
           )}
+          {isLibrary && revision && <section className="catalogue-assembly" aria-label="Catalogue creation">
+            <div className="assembly-summary">
+              <b>Build your catalogue</b>
+              <small>{quantity(data.families.length, "product")} · {readyVariants} of {products.length} variants ready</small>
+            </div>
+            <div className="assembly-actions">
+              <button type="button" className="secondary" onClick={() => open({ kind: "excel" })}>Import products</button>
+              {recordTransport.current && <button type="button" className="secondary"
+                onClick={() => open({ kind: "tools", initialTool: "Image manager" })}>Add photos</button>}
+              <button type="button" className="secondary" disabled={!products.length}
+                onClick={() => open({ kind: "tools", initialTool: "Catalogue health" })}>Review catalogue</button>
+              {recordTransport.current && <button type="button" className="secondary" disabled={!readyVariants}
+                onClick={() => navigate(labels.send)}>Share catalogue</button>}
+            </div>
+          </section>}
           {isLibrary && revision && (!guideComplete || showGuide) && (
             <section className="panel start-guide" aria-labelledby="guide-title">
               <div className="guide-header">
@@ -996,7 +1012,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "taxonomy" && <TaxonomyManager workspace={data} profileId={profile.id} records={recordTransport.current} formRef={productForm}
             save={save} close={()=>{D(null);F("");Q("");setBrowseFilters({});setBrowseMode("products");}} />}
           {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save}
-            records={recordTransport.current} edit={family => open({ kind: "product", family })} />}
+            records={recordTransport.current} initialTool={modal.initialTool} edit={family => open({ kind: "product", family })} />}
         </Dialog>
       )}
     </div>
