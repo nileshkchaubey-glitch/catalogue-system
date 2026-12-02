@@ -10,8 +10,12 @@ test("touch first draft is persisted and available in Rates after reload", {time
  const owner=owners.mobile,page=await browser.newPage(app.origin,{width:390,height:844,mobile:true});
  await page.navigate(); await waitFor(()=>page.visible(heading("Admin sign in")),"login");
  await page.focus('document.querySelector("input[name=email]")');await page.type(owner.email);await page.key("Tab");await page.type(owner.password);await page.key("Enter");
- await waitFor(()=>page.visible(button("Sign out")),"signed in");
- await page.navigate();await waitFor(()=>page.visible(button("Sign out")),"reloaded");
+ // Wait for the initial workspace and link-history read before a deliberate
+ // page reload. Do not race Chromium's destruction of an intercepted request.
+ const ready=async()=>await page.visible(button("New product")) &&
+   !await page.visible("document.body.innerText.includes('Checking link activity')");
+ await waitFor(ready,"signed-in workspace ready");
+ await page.navigate();await waitFor(ready,"reloaded workspace ready");
  await page.click(button("Customers"));await waitFor(()=>page.visible(heading("Customers")),"customers");
  await page.click(button("Products"));await page.click(button("New product"));
  const name="[...document.querySelectorAll('dialog label')].find(e=>e.textContent.trim().startsWith('Product name'))?.querySelector('input')";
