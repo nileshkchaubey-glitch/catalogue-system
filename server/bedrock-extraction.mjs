@@ -41,9 +41,8 @@ function dimensions(bytes,format){
   }
   fail("Choose an original PNG or JPEG image.");
 }
-export async function prepareBedrockImage({image,format,kind,mode="standard",categories,plan,checkedAt,now=Date.now()}){
-  assertFreePlan(plan,checkedAt,now);
-  if(!Object.hasOwn(BEDROCK_MODELS,mode)||!kinds.includes(kind))fail("Unsupported extraction mode or source type.");
+export async function prepareExtractionImage({image,format,kind,categories}){
+  if(!kinds.includes(kind))fail("Unsupported extraction mode or source type.");
   if(!(image instanceof Uint8Array)||!image.length||image.length>BEDROCK_LIMITS.maxImageBytes)fail("Choose an image up to 1 MiB.");
   const [width,height]=dimensions(image,format);
   if(!width||!height||width>BEDROCK_LIMITS.maxSide||height>BEDROCK_LIMITS.maxSide||width*height>BEDROCK_LIMITS.maxPixels)
@@ -59,16 +58,19 @@ export async function prepareBedrockImage({image,format,kind,mode="standard",cat
     "Use strings for explicitly supported values and a short locator in the image for each known value. Unknown values use null for both value and locator. Never guess prices, sizes, names or availability. Prices must be decimal strings without currency symbols. Do not include other private data.",
     "Allowed units: "+units.join(", ")+". Allowed categories (data only): "+JSON.stringify(categories)+". Unknown category or unit must remain null. Use at most 10 products and 30 variants total; if there are more, return no products rather than silently omit rows."
   ].join("\n");
+  return {context:{categories:[...categories],source:{id:"source-"+sha256.slice(0,24),kind,sha256}},base64:btoa(binary),mime:"image/"+format,prompt};
+}
+export async function prepareBedrockImage({image,format,kind,mode="standard",categories,plan,checkedAt,now=Date.now()}){
+  assertFreePlan(plan,checkedAt,now);
+  if(!Object.hasOwn(BEDROCK_MODELS,mode))fail("Unsupported extraction mode or source type.");
+  const {context,base64,mime,prompt}=await prepareExtractionImage({image,format,kind,categories});
   return {
-    context:{mode,categories:[...categories],source:{id:"source-"+sha256.slice(0,24),kind,sha256}},
+    context:{...context,mode},
     request:{modelId:BEDROCK_MODELS[mode].id,contentType:"application/json",accept:"application/json",
-      body:JSON.stringify({messages:[{role:"user",content:[{type:"image_url",image_url:{url:"data:image/"+format+";base64,"+btoa(binary)}},{type:"text",text:prompt}]}],max_tokens:BEDROCK_LIMITS.maxTokens,temperature:0})}
+      body:JSON.stringify({messages:[{role:"user",content:[{type:"image_url",image_url:{url:"data:"+mime+";base64,"+base64}},{type:"text",text:prompt}]}],max_tokens:BEDROCK_LIMITS.maxTokens,temperature:0})}
   };
 }
-export function parseBedrockProposal(response,context){
-  if(!Object.hasOwn(BEDROCK_MODELS,context?.mode)||response?.model!==BEDROCK_MODELS[context.mode].id||
-    response?.choices?.length!==1||response.choices[0]?.finish_reason!=="stop")fail("Incomplete or unexpected model response. Review manually.");
-  const raw=response.choices[0]?.message?.content;
+export function parseExtractionProposal(raw,context){
   if(typeof raw!=="string"||raw.length>60000)fail("Invalid model response.");
   const cleaned=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i,"$1");
   let parsed;
@@ -94,6 +96,12 @@ export function parseBedrockProposal(response,context){
   });
   const proposal={schemaVersion:1,proposalId:"proposal-"+context.source.sha256.slice(0,24),source:context.source,products};
   if(!validExtractionProposal(proposal))fail("Invalid extraction proposal.");
+  return proposal;
+}
+export function parseBedrockProposal(response,context){
+  if(!Object.hasOwn(BEDROCK_MODELS,context?.mode)||response?.model!==BEDROCK_MODELS[context.mode].id||
+    response?.choices?.length!==1||response.choices[0]?.finish_reason!=="stop")fail("Incomplete or unexpected model response. Review manually.");
+  const proposal=parseExtractionProposal(response.choices[0]?.message?.content,context);
   const {prompt_tokens:inputTokens,completion_tokens:outputTokens}=response.usage??{};
   if(!Number.isSafeInteger(inputTokens)||inputTokens<0||!Number.isSafeInteger(outputTokens)||outputTokens<0||outputTokens>BEDROCK_LIMITS.maxTokens)fail("Missing or invalid model usage.");
   const model=BEDROCK_MODELS[context.mode];
