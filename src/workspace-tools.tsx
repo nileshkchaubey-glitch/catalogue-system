@@ -9,6 +9,7 @@ import { confirmAction } from "./confirm";
 import { uploadImage } from "./model";
 import { parseCustomers } from "./features/customer-import";
 import { ExtractionReview } from "./features/product-entry/ExtractionReview";
+import { AIProviderManager } from "./features/product-entry/AIProviderManager";
 
 type Save = (workspace: Workspace, message: string) => Promise<void>;
 const toggle = (ids: string[], id: string, on: boolean) => on ? [...ids, id] : ids.filter(value => value !== id);
@@ -291,13 +292,14 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
 export function WorkspaceTools({ workspace, profileId, save, edit, records, initialTool, formRef }: { workspace: Workspace; profileId: string;
   save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager" | "Extraction review"; formRef?:RefObject<HTMLFormElement|null> }) {
   const [tool, setTool] = useState<string>(() => records && (initialTool === "Image manager" || initialTool === "Extraction review") ? initialTool : "Catalogue health");
-  const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review"] : [])];
+  const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review", "AI providers"] : [])];
   return <div className="fields workspace-tools-body">
     <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;if(formRef?.current?.dataset.working==="true")return;if(formRef?.current?.dataset.dirty==="true"&&!await confirmAction("Discard pending photo assignments?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} />}
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} />}
-    {tool === "Extraction review" && <ExtractionReview workspace={workspace} save={save} />}
+    {tool === "Extraction review" && <ExtractionReview workspace={workspace} profileId={profileId} save={save} />}
+    {tool === "AI providers" && <AIProviderManager profileId={profileId} />}
   </div>;
 }

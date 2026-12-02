@@ -1,5 +1,6 @@
 import { handleProtectedAPI } from "./gateway.mjs";
 import assets from "virtual:catalogue-assets";
+export { CatalogueAIQuota } from "./ai-quota.mjs";
 
 export default {
   async fetch(request, env) {

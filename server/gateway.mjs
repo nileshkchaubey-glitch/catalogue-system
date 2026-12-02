@@ -1,6 +1,7 @@
 import { handleAPI, valid } from "./worker.mjs";
 import { catalogueRpc, ownerProfile, supabaseClient, supabaseWorkspace, validWorkspaceWriteKey } from "./supabase.mjs";
 import { manageBuyerShare, openBuyerShare } from "./buyer-shares.mjs";
+import { getProviderStatus } from "./ai-provider-status.mjs";
 
 const access = "catalogue_access";
 const refresh = "catalogue_refresh";
@@ -134,10 +135,11 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   const mediaList = relational && url.pathname === "/api/media";
   const publicShare = relational && url.pathname === "/api/shared";
   const shareManager = relational && url.pathname === "/api/shares";
+  const aiProviders = relational && url.pathname === "/api/ai/providers";
   if (
     url.pathname !== "/api/session" && url.pathname !== "/api/workspace" &&
     url.pathname !== "/api/buyer" && url.pathname !== "/api/photos" &&
-    !recordPage && !mediaList && !publicShare && !shareManager && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
+    !recordPage && !mediaList && !publicShare && !shareManager && !aiProviders && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
   ) return reply("Page unavailable.", 404);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     return reply("HTTPS required.", 403);
@@ -160,6 +162,11 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
       return reply("The signed-in owner changed. Reload the workspace.", 403);
     const workspaceWriteKey = workspaceSave || shareWrite ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
     if ((workspaceSave || shareWrite) && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
+    if (aiProviders) {
+      if (request.method !== "GET") return reply("Method unavailable.", 405);
+      if (expectedProfile !== result.profile.id) return reply("Reload the workspace.", 403);
+      return Response.json(await getProviderStatus(env,result.ownerId),{headers:{"Cache-Control":"no-store"}});
+    }
     if (shareManager) return await manageBuyerShare(request, supabase, result, token, workspaceWriteKey);
     if (mediaList) {
       if (request.method !== "GET") return reply("Method unavailable.", 405);

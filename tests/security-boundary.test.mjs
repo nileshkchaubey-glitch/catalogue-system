@@ -380,3 +380,16 @@ test("Gateway prevents invalid drafts, altered quotations, and edits during conf
     assert.deepEqual(app.calls.map(({ method, path }) => [method, path]), paths.map((path) => ["GET", path]), label);
   }
 });
+
+test("AI provider status is owner-only, no-store and disabled without verified runtime",async()=>{
+ const app=ownerGateway(()=>{throw Error("Unexpected upstream")},{bindings:{...env,CATALOGUE_RELATIONAL_ENABLED:"true",CATALOGUE_GEMINI_API_KEY:"synthetic-secret"}});
+ assertPrivate(await app.request("/api/ai/providers",{cookie:""}),401);
+ assertPrivate(await app.request("/api/ai/providers"),403);
+ assertPrivate(await app.request("/api/ai/providers",{headers:{"X-Owner-Profile":otherProfileId}}),403);
+ const r=await app.request("/api/ai/providers",{headers:{"X-Owner-Profile":profile.id}});
+ assertPrivate(r,200);const body=await r.json();
+ assert.equal(body.automaticExtraction,false);assert.equal(body.profiles.length,4);
+ assert.equal(JSON.stringify(body).includes("synthetic-secret"),false);
+ assertPrivate(await app.request("/api/ai/providers",{method:"POST",headers:{Origin:origin,"X-Owner-Profile":profile.id}}),405);
+ assertPrivate(await app.request("/api/ai/extract",{method:"POST",headers:{Origin:origin,"X-Owner-Profile":profile.id}}),404);
+});

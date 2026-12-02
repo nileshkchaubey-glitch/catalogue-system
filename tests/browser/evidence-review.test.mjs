@@ -15,6 +15,15 @@ test("source evidence workflow verifies original bytes and saves only reviewed d
   await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product")),"workspace");
   await page.click(button("Dashboard"));await waitFor(()=>page.visible(button("Source evidence review")),"evidence shortcut");
   await page.click(button("Source evidence review"));await waitFor(()=>page.visible(el("dialog input[type=file]")),"source selection");
+  await page.click(el("dialog details.fold summary"));
+  await waitFor(()=>page.visible(el('select[aria-label="Preferred AI provider"]')),"provider settings");
+  assert.equal(await page.evaluate("document.querySelector('.ai-provider-manager').innerText.includes('Automatic extraction is disabled')"),true);
+  const select=el('select[aria-label="Preferred AI provider"]');
+  await page.evaluate(`(()=>{const s=${select};s.value="gemini-default";s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  assert.equal(await page.evaluate(select+".value"),"gemini-default");
+  assert.equal(await page.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('xl.catalogue.ai.preference.v1.')).some(k=>localStorage.getItem(k)==='gemini-default')"),true);
+  assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+  await page.click(el("dialog details.fold summary"));
   const name="Evidence synthetic tray",category=app.rows.get(owner.id).document.families[0].category;
   const bytes=name+",Pack";
   const hash=createHash("sha256").update(bytes).digest("hex");

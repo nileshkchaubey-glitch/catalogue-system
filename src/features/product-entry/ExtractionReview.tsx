@@ -6,6 +6,7 @@ import { prepareNewProduct, sellingUnits } from "./entry";
 import type { SellingUnit } from "./entry";
 import { reviewedProductToEntry, extractionPrompt } from "./extraction-contract";
 import { categorySuggestions } from "./ai-import-review";
+import { AIProviderManager } from "./AIProviderManager";
 import type { ExtractionJob, ExtractionProposalV1, ProposedField } from "./extraction-contract";
 
 const MAX_SOURCE = 10 * 1024 * 1024;
@@ -16,7 +17,7 @@ async function sha256(source: Blob) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function ExtractionReview({ workspace, save }: { workspace: Workspace; save: Save }) {
+export function ExtractionReview({ workspace, profileId, save }: { workspace: Workspace; profileId:string; save: Save }) {
   const [proposalText, setProposalText] = useState("");
   const [source, setSource] = useState<Blob | null>(null);
   const [kind,setKind]=useState<ExtractionProposalV1["source"]["kind"]>("supplier-sheet");
@@ -80,6 +81,7 @@ export function ExtractionReview({ workspace, save }: { workspace: Workspace; sa
   </section>;
   return <section className="fields">
     <h3>Source evidence review</h3>
+    <details className="fold"><summary>AI provider settings</summary><AIProviderManager profileId={profileId} compact /></details>
     <p>Choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. No AI API is called by this app. The source file is not uploaded by this app.</p>
     <p className="muted">The checksum matches file bytes, not the accuracy of AI claims. Review every field against the original. This evidence format supports name, category, size, unit, purchase and selling prices; use guided TSV for brand and MRP.</p>
     <form className="fields" onSubmit={event => { event.preventDefault(); void importProposal(); }}>
