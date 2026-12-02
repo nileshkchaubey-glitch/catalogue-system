@@ -4,15 +4,18 @@ import { fullCatalog, money } from "./model";
 import type { Workspace } from "./model";
 import { quoteRecipientAllowed } from "../shared/quote-pricing.mjs";
 import { confirmAction } from "./confirm";
+import { prepareBuyerPhotos } from "./buyer-share-photos";
+import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
 
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
 type SharePayload = { businessName: string; title: string; date?: string; total?: string;
+  photos?: string[];
   items: { name: string; category?: string; brand?: string; variant: string; unit: string;
-    quantity?: string; rate?: string; subtotal?: string }[] };
+    quantity?: string; rate?: string; subtotal?: string; photoIndex?: number }[] };
 
 type ShareListing = { state: "pending" | "loaded" | "unavailable"; shares: ShareEvent[] };
-type PreparedLink = { id: string; url: string; content: string; days: number; expiresAt: string };
+type PreparedLink = { id: string; url: string; content: string; days: number; expiresAt: string; photos: boolean };
 
 function wasPrepared(share: ShareEvent) {
   return !!share.id && Date.parse(share.preparedAt) <= Date.now();
@@ -111,6 +114,8 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
   const { shares, refresh, prepared, setPrepared, rememberPreparation } = activity;
   const [selection, select] = useState(() => initialCollection ? "collection:"+initialCollection : prepared?.content ?? "collection:" + fullCatalog);
   const [days, setDays] = useState(() => prepared?.days ?? 7);
+  const [includePhotos, setIncludePhotos] = useState(false);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
@@ -138,10 +143,12 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
   ];
   const content = options.find(option => option.value === selection) ?? options[0];
   const isQuote = content.value.startsWith("quote:");
+  const withPhotos = includePhotos && !isQuote;
 
   const canCopy = (link: PreparedLink, history: ShareEvent[]) =>
     Date.parse(link.expiresAt) > Date.now() && history.some(share => share.id === link.id && hasActiveShare(share));
-  const matchingLink = prepared && prepared.content === content.value && prepared.days === days ? prepared : null;
+  const matchingLink = prepared && prepared.content === content.value && prepared.days === days &&
+    prepared.photos === withPhotos ? prepared : null;
   const currentLink = matchingLink && !content.issue && activity.state === "loaded" &&
     canCopy(matchingLink, shares) ? matchingLink : null;
 
@@ -153,17 +160,30 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
     (target === "activity" ? activityHeading : button).current?.focus();
   }, [busy, currentLink]);
 
-  async function action(args: object) {
+  function changePhotoMode(enabled: boolean) {
+    setIncludePhotos(enabled);
+    setPrepared(previous => previous?.content === content.value ? null : previous);
+    setNotice(""); setIssue("");
+  }
+
+  async function action(args: object, photoCollection?: string) {
     if (busy) return;
     const fromActivity = !!document.activeElement?.closest(".link-activity");
     setBusy(true); setIssue(""); setNotice("");
     try {
+      let body = args;
+      if (photoCollection !== undefined) {
+        setPreparingPhotos(true);
+        const photos = await prepareBuyerPhotos(workspace, photoCollection, profileId);
+        body = { ...args, photos };
+      }
       const headers = { "X-Owner-Profile": profileId, "Content-Type": "application/json" };
-      const response = await fetch("/api/shares", { method: "POST", headers, body: JSON.stringify(args) });
+      const response = await fetch("/api/shares", { method: "POST", headers, body: JSON.stringify(body) });
       const value = await response.json();
       if (!response.ok) throw Error(value.error || labels.shares.updateFailed);
       if (value.token) {
-        setPrepared({ id: value.id, content: content.value, days, expiresAt: value.expiresAt, url: `${location.origin}/share#${value.token}` });
+        setPrepared({ id: value.id, content: content.value, days, expiresAt: value.expiresAt,
+          url: `${location.origin}/share#${value.token}`, photos: photoCollection !== undefined });
         rememberPreparation(true);
         setNotice(labels.shares.prepared);
         nextFocus.current = "copy";
@@ -176,7 +196,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
       }
       await refresh(true);
     } catch (error) { setIssue((error as Error).message); }
-    finally { setBusy(false); }
+    finally { setPreparingPhotos(false); setBusy(false); }
   }
 
   async function copyLink(link: PreparedLink) {
@@ -210,10 +230,12 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
         if (content.issue) return;
         const separator = content.value.indexOf(":");
         const value = content.value.slice(separator + 1);
-        void action({ action: "prepare", days, ...(isQuote ? { quoteId: value } : { collection: value }) });
+        void action({ action: "prepare", days, ...(isQuote ? { quoteId: value } : { collection: value }) },
+          withPhotos ? value : undefined);
       }}>
         <div className="pair">
           <label>{labels.shares.content}<select disabled={busy} value={content.value} onChange={event => {
+            if (withPhotos) changePhotoMode(false);
             select(event.target.value); setNotice(""); setIssue("");
           }}>
             <optgroup label={labels.shares.collections}>{groups.map(group =>
@@ -231,6 +253,15 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
         <p className="muted">{isQuote
           ? labels.shares.quoteAccess
           : labels.shares.collectionAccess}</p>
+        {!isQuote && <>
+          <label className="check share-photo-option">
+            <input type="checkbox" checked={withPhotos} disabled={busy} onChange={event => changePhotoMode(event.target.checked)} />
+            Include product photos
+          </label>
+          {withPhotos && <p className="muted">Every verified size needs a saved product photo. Up to {maxBuyerPhotos} unique
+            thumbnails and {maxBuyerPhotoChars.toLocaleString("en-IN")} encoded characters fit in a link.
+            Copies buyers receive or save cannot be recalled.</p>}
+        </>}
         {content.issue && <p role="status" className="status-message" data-tone="missing">{content.issue}</p>}
         <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue}>
           {currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
@@ -243,6 +274,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
       {matchingLink && !currentLink && !content.issue && !busy && !issue &&
         <p className="muted">{activity.state === "loaded" ? labels.shares.linkInactive : labels.shares.copyUnavailable}</p>}
       {issue && <p role="alert">{issue}</p>}
+      {preparingPhotos && <p role="status">Preparing product photos…</p>}
       {notice && (currentLink || notice === labels.shares.revoked || notice === labels.shares.markedSent) &&
         <p role="status">{notice}</p>}
     </div>
@@ -283,6 +315,19 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
 
 const when = (time: string) => new Date(time).toLocaleString();
 
+function validSharedPhotos(photos: unknown) {
+  if (photos === undefined) return true;
+  if (!Array.isArray(photos) || photos.length > maxBuyerPhotos) return false;
+  let total = 0;
+  return photos.every(uri => {
+    if (typeof uri !== "string" || !uri.startsWith(buyerPhotoPrefix)) return false;
+    total += uri.length;
+    if (total > maxBuyerPhotoChars) return false;
+    const jpeg = uri.slice(buyerPhotoPrefix.length);
+    return sanitizeBuyerJpeg(jpeg) === jpeg;
+  });
+}
+
 export function SharedCatalogue() {
   const [snapshot, setSnapshot] = useState<SharePayload | null>(null);
   const [state, setState] = useState("");
@@ -293,7 +338,9 @@ export function SharedCatalogue() {
       const response = await fetch("/api/shared", { method: "POST", credentials: "omit",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
       if (!response.ok) throw Error((await response.json()).error);
-      setSnapshot(await response.json()); setState("");
+      const value: SharePayload = await response.json();
+      if (!validSharedPhotos(value.photos)) throw Error("This link contains invalid product photos.");
+      setSnapshot(value); setState("");
     } catch (error) { setState((error as Error).message || "This link is unavailable."); }
   }
   return <main className="shared-catalogue">
@@ -302,11 +349,16 @@ export function SharedCatalogue() {
         {snapshot.date && <p>{new Date(snapshot.date).toLocaleDateString()}</p>}
         <button className="secondary shared-print" onClick={() => window.print()}>Print or save PDF</button>
       </header>
-      <ul className="shared-items">{snapshot.items.map((item, index) => <li key={index}>
-        <strong>{item.name}</strong>
-        <p>{[item.category, item.brand, item.variant, item.unit].filter(Boolean).join(" · ")}</p>
-        {item.rate && <p>{item.quantity} × {money(item.rate)} · {money(item.subtotal ?? "")}</p>}
-      </li>)}</ul>
+      <ul className="shared-items" data-photos={!!snapshot.photos?.length}>{snapshot.items.map((item, index) => {
+        const photo = typeof item.photoIndex === "number" && Number.isInteger(item.photoIndex) &&
+          item.photoIndex >= 0 ? snapshot.photos?.[item.photoIndex] : undefined;
+        return <li key={index}>
+          {photo && <img src={photo} alt="" />}
+          <strong>{item.name}</strong>
+          <p>{[item.category, item.brand, item.variant, item.unit].filter(Boolean).join(" · ")}</p>
+          {item.rate && <p>{item.quantity} × {money(item.rate)} · {money(item.subtotal ?? "")}</p>}
+        </li>;
+      })}</ul>
       {snapshot.total && <p><strong>Total {money(snapshot.total)}</strong></p>}
     </> : <><h1>Buyer catalogue</h1>
       {/^[a-f0-9]{64}$/.test(token) ? <button className="primary" disabled={state === "Opening…"} onClick={() => void open()}>Open catalogue or quotation</button>

@@ -159,6 +159,22 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       const owner = Object.values(owners).find((item) => item.email === body.email && item.password === body.password);
       return owner ? issue({ owner, active: true }) : unauthenticated();
     }
+    if (pathname === "/rest/v1/rpc/open_catalogue_buyer_share" && method === "POST") {
+      const {buyer_token} = await request.json();
+      if (typeof buyer_token !== "string" || !/^[a-f0-9]{64}$/.test(buyer_token)) return Response.json(null);
+      const digest = createHash("sha256").update(buyer_token).digest("hex");
+      for (const [ownerId, entries] of shares) {
+        const share=entries.find(entry=>entry.digest===digest);
+        if (!share || !rows.has(ownerId) || share.revokedAt || Date.parse(share.expiresAt)<=Date.now()) continue;
+        if (share.customerId) {
+          const customer=rows.get(ownerId).document.customers.find(c=>c.id===share.customerId);
+          if (!customer?.consent || createHash("sha256").update(customer.phone).digest("hex")!==share.recipientDigest) continue;
+        }
+        share.openedAt??=new Date().toISOString();
+        return Response.json(share.payload);
+      }
+      return Response.json(null);
+    }
     if (!actor) return unauthenticated();
     if (pathname === "/auth/v1/user" && method === "GET")
       return Response.json({ id: actor.id, email: actor.email, is_anonymous: false, role: "authenticated" });

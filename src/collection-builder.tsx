@@ -72,7 +72,7 @@ export function CollectionBuilder({workspace,current,onSave,onShare,close,cancel
     </div>
     <DragOverlay dropAnimation={null}>{activeFamily?<div className="builder-drag-preview">{activeFamily.name}</div>:null}</DragOverlay>
    </DndContext>
-   <section className="builder-preview"><header><div><h3>Buyer link preview</h3><small>Verified sizes only. Public catalogue links do not include private rates, notes or product photos in the current sharing format.</small></div><button type="button" className="secondary" aria-expanded={preview} onClick={()=>P(v=>!v)}>{preview?"Hide preview":"Show preview"}</button></header>
+   <section className="builder-preview"><header><div><h3>Buyer link preview</h3><small>Verified sizes only. Buyer links are text-only by default. To add product photos, select Include product photos in Send.</small></div><button type="button" className="secondary" aria-expanded={preview} onClick={()=>P(v=>!v)}>{preview?"Hide preview":"Show preview"}</button></header>
    {preview&&<><div className="builder-preview-items">{buyerItems.slice(0,100).map(v=><div key={v.id}><b>{v.name}</b><small>{[v.category,v.brand,v.variant,v.unit].filter(Boolean).join(" / ")}</small></div>)}</div>{!buyerItems.length&&<p>No verified sizes yet.</p>}{buyerItems.length>100&&<small>First 100 of {buyerItems.length} verified sizes shown.</small>}</>}
    </section>
    {issue&&<p role="alert">{issue}</p>}
