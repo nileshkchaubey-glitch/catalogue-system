@@ -256,6 +256,12 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       return Response.json({ id, expiresAt, sentAt, openedAt, revokedAt });
     }
 
+    if(pathname==="/storage/v1/object/list/catalogue-media"&&method==="POST"){
+      const {prefix,limit,offset}=await request.json();
+      if(prefix!==actor.id)return denied();
+      const names=[...media.keys()].filter(key=>key.startsWith(prefix+"/")).map(key=>({name:key.slice(prefix.length+1)})).sort((a,b)=>a.name.localeCompare(b.name));
+      return Response.json(names.slice(offset,offset+limit));
+    }
     const match = /^\/storage\/v1\/object\/(authenticated\/)?catalogue-media\/([^/]+)\/([0-9a-f]{64}\.jpg)$/.exec(pathname);
     if (match) {
       const [, privateRead, folder, filename] = match;

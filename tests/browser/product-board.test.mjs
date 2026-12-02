@@ -32,6 +32,7 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"product-board-"+(mobile?"mobile":"desktop")+".png"));
    await page.click(el('[aria-label="Edit Board missing photo"]'));await waitFor(()=>page.visible(el("dialog.smart-edit-drawer[open]")),"side editor");
    assert.equal(await page.evaluate("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth+2"),true);
+   assert.equal(await page.evaluate("(()=>{const b=[...document.querySelectorAll('dialog button')].find(x=>x.textContent.trim()==='Save product');const r=b.getBoundingClientRect();return r.bottom<=innerHeight&&r.top>=0&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===b})()"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"quick-edit-"+(mobile?"mobile":"desktop")+".png"));
    const nameInput=el('dialog input[placeholder="Enter product name"]');
    await page.focus(nameInput);await page.evaluate(nameInput+".select()");await page.type("Board edited photo");

@@ -1,5 +1,9 @@
 import { effectiveMedia, restoreArchivedVariant } from "../shared/brands.mjs";
 import { useEffect, useState } from "react";
+import type {RefObject} from "react";
+import {applyPhotoAssignments,targetId} from "./photo-assignments";
+import type {PhotoAssignment,PhotoTarget} from "./photo-assignments";
+import {PhotoDrag,PhotoTargets,PhotoDragWorkspace,PhotoQueue} from "./visual-photo-assignment";
 import type { Customer, Family, Variant, Workspace } from "./model";
 import { confirmAction } from "./confirm";
 import { uploadImage } from "./model";
@@ -108,7 +112,12 @@ function BulkCollections({ workspace, save }: { workspace: Workspace; save: Save
   </form>;
 }
 
-function ImageManager({ workspace, profileId, save }: { workspace: Workspace; profileId: string; save: Save }) {
+function ImageManager({ workspace, profileId, save, formRef }: { workspace: Workspace; profileId: string; save: Save; formRef?:RefObject<HTMLFormElement|null> }) {
+  const [queue,setQueue]=useState<PhotoAssignment[]>([]);
+  function stage(target:PhotoTarget,photos:string[]){
+    if(busy||!photos.length)return;
+    setQueue(old=>{const existing=old.find(item=>targetId(item.target)===targetId(target));const next={target,photos:target.scope==="variant"?photos.slice(0,1):[...new Set([...(existing?.photos||[]),...photos])]};return [...old.filter(item=>targetId(item.target)!==targetId(target)),next]});
+  }
   const [photos, setPhotos] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
   const [next, setNext] = useState<number | null>(null);
@@ -146,45 +155,40 @@ function ImageManager({ workspace, profileId, save }: { workspace: Workspace; pr
   }
 
   async function assign() {
-    if (busy || !picked.length || !chosen.length) return;
+    if (busy || !queue.length) return;
     setBusy(true); setIssue("");
     try {
-      const targets = new Set(chosen);
-      const families = workspace.families.map(family => {
-        if (!targets.has(family.id)) return family;
-        const photo = family.photo || picked[0];
-        return { ...family, photo, gallery: [...new Set([...family.gallery, ...picked])].filter(value => value !== photo) };
-      });
-      await save({ ...workspace, families }, "Photos assigned to products.");
-      choose([]); pick([]);
+      const next=applyPhotoAssignments(workspace,queue);
+      await save(next, "Photos assigned. Review any affected branded variants.");
+      setQueue([]); choose([]); pick([]);
     } catch (error) { setIssue(message(error)); }
     finally { setBusy(false); }
   }
 
   const shown = unassigned ? photos.filter(ref => !used.has(ref)) : photos;
-  return <section className="fields image-manager-workspace">
-    <p className="muted">Upload genuine product photos, select matching images, and assign them to products.</p>
+  return <form className="fields image-manager-workspace" ref={formRef} data-dirty={queue.length>0} data-working={busy} onSubmit={e=>e.preventDefault()}>
+    <div className="photo-workflow-banner"><p className="muted">Drag a photo onto its product, brand or size destination. Or select images and use Queue selected photos. Review before saving.</p><button type="button" className="secondary" disabled={!queue.length||busy} onClick={()=>document.querySelector(".photo-queue")?.scrollIntoView({block:"start",behavior:"instant"})}>Review queue ({queue.length})</button></div>
+    <PhotoDragWorkspace stage={stage} busy={busy}>
     <div className="image-manager-layout"><div className="fields media-library-pane">
     <div className="media-upload"><label>Add private images<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy}
       onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} /></label><small>{busy ? "Working…" : "JPEG, PNG or WebP · up to 12 images per upload"}</small></div>
     <label className="check"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)} />Show images unused by active products</label>
     {loading ? <p role="status">Loading images…</p> : <div className="media-manager-grid">
-      {shown.map((ref, index) => <label key={ref} className="media-manager-item" data-selected={picked.includes(ref)}>
-        <img loading="lazy" src={ref} alt={`Private image ${offset + index + 1}`} />
-        <span data-tone={used.has(ref)?"success":"pending"}><input type="checkbox" checked={picked.includes(ref)} onChange={event => pick(toggle(picked, ref, event.target.checked))} />{used.has(ref) ? "In use" : "Unassigned"}</span>
-      </label>)}
+      {shown.map((ref,index)=><PhotoDrag key={ref} refPath={ref} index={offset+index+1} selected={picked.includes(ref)} used={used.has(ref)} busy={busy} onPick={on=>pick(old=>toggle(old,ref,on))}/>)}
       {!shown.length && <p className="media-empty">{issue ? "Image list unavailable. Try loading it again." : "No matching images on this page."}</p>}
     </div>}
     <div className="top-actions"><button className="secondary" disabled={!offset || loading} onClick={() => setOffset(offset - 24)}>Previous images</button>
       <button className="secondary" disabled={next === null || loading} onClick={() => next !== null && setOffset(next)}>More images</button>
       <button className="link" disabled={!picked.length} onClick={() => pick([])}>Clear {picked.length} selected images</button>{issue && <button className="secondary" disabled={busy||loading} onClick={()=>{setIssue("");setReload(v=>v+1)}}>Reload images</button>}</div>
     </div><div className="fields media-assignment-pane">
-    <ProductSelection workspace={workspace} chosen={chosen} pick={choose} />
-    <div className="assignment-summary"><b>{picked.length} images selected</b><small>{chosen.length} products selected. Assign only matching product photos.</small></div>
-    {issue && <p role="alert">{issue}</p>}
-    <button className="primary" disabled={busy || !picked.length || !chosen.length} onClick={() => void assign()}>Assign images to {chosen.length} products</button>
+    <PhotoTargets workspace={workspace} picked={picked} chosen={chosen} choose={choose} busy={busy} stage={stage}/>
+    <div className="assignment-summary"><b>{picked.length} images selected</b><small>{chosen.length} products selected. Bulk assignment uses shared product galleries.</small></div>
+    <button type="button" className="secondary" disabled={busy||!picked.length||!chosen.length} onClick={()=>{for(const familyId of chosen)stage({familyId,scope:"family",key:""},picked)}}>Queue images for {chosen.length} products</button>
     </div></div>
-  </section>;
+    </PhotoDragWorkspace>
+    {issue && <p role="alert">{issue}</p>}
+    <PhotoQueue workspace={workspace} queue={queue} busy={busy} remove={target=>setQueue(old=>old.filter(item=>targetId(item.target)!==targetId(target)))} clear={()=>setQueue([])} save={()=>void assign()}/>
+  </form>;
 }
 
 type Archived<T> = { id: string; parent: string | null; position: number; value: T; archiveBatch: string };
@@ -284,15 +288,15 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
   </section>;
 }
 
-export function WorkspaceTools({ workspace, profileId, save, edit, records, initialTool }: { workspace: Workspace; profileId: string;
-  save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager" }) {
+export function WorkspaceTools({ workspace, profileId, save, edit, records, initialTool, formRef }: { workspace: Workspace; profileId: string;
+  save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager"; formRef?:RefObject<HTMLFormElement|null> }) {
   const [tool, setTool] = useState<string>(() => records && initialTool === "Image manager" ? initialTool : "Catalogue health");
   const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review"] : [])];
   return <div className="fields workspace-tools-body">
-    <label className="tool-selector">Tool<select value={tool} onChange={event => setTool(event.target.value)}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+    <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;if(formRef?.current?.dataset.working==="true")return;if(formRef?.current?.dataset.dirty==="true"&&!await confirmAction("Discard pending photo assignments?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} />}
-    {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} />}
+    {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} />}
     {tool === "Extraction review" && <ExtractionReview workspace={workspace} save={save} />}
   </div>;

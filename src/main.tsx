@@ -1025,7 +1025,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}
           {modal.kind === "taxonomy" && <TaxonomyManager workspace={data} profileId={profile.id} records={recordTransport.current} formRef={productForm}
             save={save} close={()=>{D(null);F("");Q("");setBrowseFilters({});setBrowseMode("products");}} />}
-          {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save}
+          {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save} formRef={productForm}
             records={recordTransport.current} initialTool={modal.initialTool} edit={family => open({ kind: "product", family })} />}
         </Dialog>
       )}

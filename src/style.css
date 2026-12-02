@@ -1863,7 +1863,44 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 @media(prefers-reduced-motion:reduce){.shell dialog.smart-edit-drawer{animation:none;}.production-card{transition:none;}}
 
 .production-card[data-selected=true]{border-color:#818cf8;box-shadow:0 0 0 1px #a5b4fc;}
+.shell dialog.smart-edit-drawer .entry-savebar{position:sticky;bottom:0;z-index:5;padding:10px 0;background:#fff;box-shadow:0 -4px 12px #0f172a0d;}
+@media(max-width:620px){.shell dialog.smart-edit-drawer .entry-savebar>small{flex:1 0 100%;}.shell dialog.smart-edit-drawer .entry-savebar>button{flex:1;min-height:44px;}}
 
 .production-lane[data-empty=true] .production-lane-items{min-height:46px;padding:5px;}
 .production-lane[data-empty=true] .board-empty{padding:8px;}
 @media(max-width:760px){.production-lane[data-empty=true] .production-lane-items{min-height:0;}.production-lane[data-empty=true]>header{padding:9px 10px;}.production-lane[data-empty=true] .board-empty{padding:3px 5px;}}
+
+/* Visual photo workspace; assignments remain staged until explicitly saved. */
+.shell .visual-media-item {display:grid;align-content:start;gap:5px;}
+.visual-media-item[data-dragging=true]{opacity:.42;}
+.visual-media-item>label{display:flex;align-items:center;gap:5px;font-size:12px;padding:4px;border-radius:5px;color:var(--tone-ink);background:var(--tone-bg);}
+.shell .photo-drag-handle{min-height:36px;touch-action:none;cursor:grab;font-size:12px;padding:5px;user-select:none;}
+.photo-drag-preview{width:112px;height:112px;object-fit:contain;background:white;border:2px solid #818cf8;border-radius:10px;box-shadow:0 8px 26px #0f172a33;pointer-events:none;}
+.visual-targets{display:grid;gap:10px;min-width:0;}
+.visual-targets h3,.photo-queue h3{margin:0;font-size:16px;}
+.visual-target-list{display:grid;gap:8px;max-height:410px;overflow:auto;overscroll-behavior:contain;padding:2px;}
+.photo-drop-target{display:grid;gap:8px;padding:10px;border:1px dashed #a5b4fc;border-radius:10px;background:white;min-width:0;transition:background .15s,border-color .15s;}
+.photo-drop-target[data-over=true]{background:#e0e7ff;border:2px solid #4f46e5;padding:9px;}
+.photo-target-head{display:flex;gap:8px;align-items:center;min-width:0;}
+.photo-target-head>img,.photo-target-placeholder{width:40px;height:40px;flex:none;border-radius:6px;object-fit:contain;background:#f1f5f9;}
+.photo-target-placeholder{display:grid;place-items:center;text-align:center;font-size:10px;color:#b42318;background:#fff1f0;}
+.photo-target-head>div{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;}
+.photo-target-head .category-label{justify-self:start;}
+.photo-drop-target small,.photo-queue small{color:#64748b;font-size:12px;}
+.photo-drop-target select{width:100%;min-width:0;}
+.photo-queue{display:grid;gap:10px;background:#f8fafc;border:1px solid #c7d2fe;border-radius:12px;padding:14px;}
+.photo-queue header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.photo-queue-list{display:grid;gap:8px;max-height:360px;overflow:auto;}
+.photo-queue-list article{display:flex;justify-content:space-between;gap:10px;align-items:center;background:white;border:1px solid #e2e8f0;border-radius:8px;padding:9px;}
+.photo-queue-list article>div{display:grid;gap:6px;min-width:0;overflow-wrap:anywhere;}
+.photo-queue-thumbs{display:flex;gap:5px;flex-wrap:wrap;}
+.photo-queue-thumbs img{width:42px;height:42px;border:1px solid #e2e8f0;border-radius:5px;object-fit:contain;}
+@media(max-width:760px){.visual-target-list{max-height:380px;}.photo-queue-list article{align-items:start;}.photo-queue-list article>button{flex:none;}}
+@media(prefers-reduced-motion:reduce){.photo-drop-target{transition:none;}}
+
+.photo-target-head>input[type=checkbox],.visual-media-item>label>input[type=checkbox]{width:16px;height:16px;min-width:16px;min-height:16px;flex:0 0 16px;margin:0;accent-color:#4f46e5;}
+.photo-target-head>div{flex:1;}
+.photo-workflow-banner{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#eef2ff;border:1px solid #c7d2fe;border-radius:9px;padding:10px 12px;}
+.photo-workflow-banner p{flex:1;min-width:min(100%,210px);margin:0;}
+.photo-queue{scroll-margin-top:80px;}
+.shell dialog .photo-queue>header{position:static;padding:0 0 8px;background:transparent;}
