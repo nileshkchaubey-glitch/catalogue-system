@@ -57,7 +57,7 @@ import { mrpFields } from "../shared/mrp.mjs";
 import { SmartDashboard } from "./smart-dashboard";
 import "./style.css";
 type Modal =
-  | { kind: "product"; family?: Family; readyVariantId?: string }
+  | { kind: "product"; family?: Family; readyVariantId?: string; drawer?: boolean }
   | { kind: "collection"; current?: string }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
@@ -121,6 +121,7 @@ function App({ profile, signOut, checkSession }: {
     [modal, D] = useState<Modal | null>(null);
   const [browseMode, setBrowseMode] = useState<"products" | "collections" | "departments">("products");
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
+  const [boardOnOpen,setBoardOnOpen]=useState(false);
   const [data, S] = useState<Workspace>(empty),
     [revision, R] = useState(""),
     [issue, E] = useState(""),
@@ -256,6 +257,7 @@ function App({ profile, signOut, checkSession }: {
     F("");
     setBrowseMode("products");
     setBrowseFilters({});
+    setBoardOnOpen(false);
     window.scrollTo(0, 0);
   };
   const viewFilter = (v: string, kind: typeof scope = "collection") => {
@@ -416,8 +418,8 @@ function App({ profile, signOut, checkSession }: {
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
-          rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={family=>open({kind:"product",family})}
-          products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)}/>
+          rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={family=>open({kind:"product",family,drawer:true})}
+          board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)}/>
         : tab === labels.send ? (
           <main className="send-page"><StatusLegend/>
             <div className="heading">
@@ -551,9 +553,11 @@ function App({ profile, signOut, checkSession }: {
             }}>{mode === "products" ? "Products" : mode === "collections" ? "Collections" : "Departments"}</button>)}
             <button type="button" className="taxonomy-launch" disabled={!revision} onClick={()=>open({kind:"taxonomy"})}>Manage organization</button>
           </nav>}
-          {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} mode={browseMode === "collections" ? "collections" : "products"}
+          {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
             edit={(family,readyVariantId) => open({kind:"product",family,readyVariantId})}
+            boardEdit={(family,readyVariantId)=>open({kind:"product",family,readyVariantId,drawer:true})}
+            bulkRates={ids=>open({kind:"rate-grid",variantIds:ids})}
             rates={family => open({kind:"rate-grid",variantIds:family.variants.map(v=>v.id)})}
             newProduct={() => open({kind:"fast-entry"})} createCollection={() => open({kind:"collection"})}
             manageCollection={name => open({kind:"collection",current:name})}
@@ -855,7 +859,7 @@ function App({ profile, signOut, checkSession }: {
           close={() => void closeDialog()}
           restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
-            ? modal.kind==="rate-grid"?"workspace-editor":"workspace-editor wide-entry-editor"
+            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":"workspace-editor wide-entry-editor"
             : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && (

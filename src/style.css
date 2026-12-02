@@ -1831,3 +1831,39 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 @media(max-width:760px) {.smart-dashboard-mid{grid-template-columns:minmax(0,1fr);}.smart-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.smart-dashboard{gap:12px;}.smart-panel{padding:13px;}.shell .smart-stat{padding:12px;}.smart-stat strong{font-size:25px;}}
 @media(max-width:620px) {.shell .rail nav button{min-width:0;padding:4px 2px;font-size:10px;}.shell .rail nav button svg{flex:none;}.smart-note-grid{grid-template-columns:minmax(0,1fr);}}
 @media(prefers-reduced-motion:reduce) {.smart-dashboard *{transition:none!important;animation:none!important;}.shell .smart-stat:hover{transform:none;}}
+
+/* Visual production board: workflow lanes are derived from actual data, never manually promoted. */
+.production-board{display:grid;gap:14px;min-width:0;}
+.board-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.board-intro h2{font-size:19px;margin:0 0 5px;letter-spacing:-.02em;}
+.board-intro p{font-size:13px;color:#64748b;margin:0;}
+.board-bulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.board-lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start;}
+.production-lane{min-width:0;border:1px solid var(--tone-line);border-radius:12px;background:#f1f5f9;overflow:hidden;}
+.production-lane>header{display:flex;align-items:center;gap:7px;padding:12px 10px;background:var(--tone-bg);color:var(--tone-ink);}
+.production-lane h3{font-size:13px;flex:1;margin:0;}
+.production-lane>header>span{font-weight:700;font-size:12px;min-width:20px;text-align:center;}
+.production-lane-items{display:grid;gap:9px;padding:9px;min-height:90px;}
+.production-card{background:white;border:1px solid #e2e8f0;box-shadow:0 2px 5px #17255408;border-radius:9px;padding:10px;display:grid;gap:9px;min-width:0;transition:box-shadow .15s,border-color .15s;}
+.production-card:hover{border-color:#a5b4fc;box-shadow:0 4px 10px #17255412;}
+.production-card-top{display:flex;gap:7px;align-items:start;min-width:0;}
+.production-card-top>div{min-width:0;display:grid;gap:5px;overflow-wrap:anywhere;}
+.production-card-top small,.production-card>small{color:#64748b;font-size:11px;}
+.shell .production-photo{width:44px;height:44px;padding:0;flex:none;display:grid;place-items:center;background:#eef2ff;color:#4338ca;border:0;border-radius:6px;overflow:hidden;}
+.production-photo img{width:100%;height:100%;object-fit:contain;}
+.board-selection{margin:2px 0;flex:none;}
+.production-card-status,.production-card-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;}
+.production-card-status span{background:var(--tone-bg);color:var(--tone-ink);font-size:11px;padding:3px 6px;border-radius:4px;font-weight:650;}
+.production-card-actions button{flex:1;min-width:0;min-height:40px;font-size:12px;padding:6px;}
+.board-empty{margin:0;color:#64748b;font-size:12px;padding:10px;text-align:center;}
+.shell dialog.smart-edit-drawer{position:fixed;inset:0 0 0 auto;margin:0;max-height:100dvh;height:100dvh;width:min(980px,82vw);max-width:100vw;border-radius:14px 0 0 14px;box-shadow:-10px 0 50px #0f172a33;animation:drawer-enter .18s ease-out;}
+@keyframes drawer-enter{from{transform:translateX(30px);opacity:.7}to{transform:translateX(0);opacity:1}}
+@media(max-width:1150px){.board-lanes{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:760px){.board-lanes{grid-template-columns:minmax(0,1fr);}.shell dialog.smart-edit-drawer{width:100vw;border-radius:0;}.production-card-top>div{flex:1;}}
+@media(prefers-reduced-motion:reduce){.shell dialog.smart-edit-drawer{animation:none;}.production-card{transition:none;}}
+
+.production-card[data-selected=true]{border-color:#818cf8;box-shadow:0 0 0 1px #a5b4fc;}
+
+.production-lane[data-empty=true] .production-lane-items{min-height:46px;padding:5px;}
+.production-lane[data-empty=true] .board-empty{padding:8px;}
+@media(max-width:760px){.production-lane[data-empty=true] .production-lane-items{min-height:0;}.production-lane[data-empty=true]>header{padding:9px 10px;}.production-lane[data-empty=true] .board-empty{padding:3px 5px;}}

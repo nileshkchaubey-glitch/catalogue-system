@@ -1,20 +1,21 @@
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import type { Ref } from "react";
 import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
 import type { Family, Workspace } from "../../model";
 import { departmentNames, money } from "../../model";
 import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
 import { labels } from "../../labels";
+import { ProductBoard } from "./ProductBoard";
 import { catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "./view.mjs";
 import type { CatalogueFilters, CatalogueReadiness } from "./view.mjs";
 
 type Props = {
-  workspace: Workspace; loaded: boolean; mode: "products" | "collections";
+  workspace: Workspace; loaded: boolean; initialBoard?:boolean; mode: "products" | "collections";
   filters: CatalogueFilters; changeFilters: (filters: CatalogueFilters) => void;
   query: string; setQuery: (value: string) => void; searchRef: Ref<HTMLInputElement>;
   edit: (family: Family, readyVariantId?: string) => void;
-  rates: (family: Family) => void; newProduct: () => void;
+  rates: (family: Family) => void; boardEdit: (family:Family,variantId?:string)=>void; bulkRates:(ids:string[])=>void; newProduct: () => void;
   createCollection: () => void; manageCollection: (name: string) => void;
   openCollection: (name: string) => void;
 };
@@ -30,8 +31,10 @@ function Rates({family}: {family: Family}) {
     {summary.missing > 0 && summary.ranges.length > 0 && <small data-tone="missing">{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }
-export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilters, query, setQuery, searchRef, edit, rates, newProduct, createCollection, manageCollection, openCollection}: Props) {
-  const [view, setView] = useState<"auto" | "grid" | "list">("auto");
+export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, rates, boardEdit, bulkRates, newProduct, createCollection, manageCollection, openCollection}: Props) {
+  const [view, setView] = useState<"auto" | "grid" | "list" | "board">(initialBoard?"board":"auto");
+  const boardRef=useRef<HTMLElement>(null);
+  useLayoutEffect(()=>{if(view==="board"&&loaded&&mode==="products") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"})},[view,loaded,mode]);
   const families = catalogueView(workspace, {...filters, query});
   const tiles = collectionTiles(workspace).filter(tile => tile.name.toLowerCase().includes(query.trim().toLowerCase()));
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
@@ -39,7 +42,7 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
   const brands = new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)));
   const filtered = !!(query.trim() || filters.brand || filters.department || filters.category || filters.collection || filters.readiness);
   const clear = () => {changeFilters({}); setQuery("");};
-  return <section className="catalogue-browser" aria-label={mode === "products" ? "Product catalogue" : "Collections"}>
+  return <section ref={boardRef} className="catalogue-browser" aria-label={mode === "products" ? "Product catalogue" : "Collections"}>
     <div className="catalogue-toolbar">
       <div className="searchpad">
         <div className="search"><Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Search products, brands, sizes, SKU..." : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
@@ -57,6 +60,7 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
           <small aria-live="polite">{families.length} of {workspace.families.length} products</small>
           <button className="link" type="button" disabled={!filtered} onClick={clear}>Clear filters</button>
           <div className="catalogue-view-toggle" aria-label="Product view">
+            <button className="secondary" type="button" aria-pressed={view==="board"} onClick={()=>setView("board")}>Board</button>
             <button className="secondary" type="button" aria-label="Row view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} aria-hidden="true" /></button>
             <button className="secondary" type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /></button>
           </div>
@@ -65,7 +69,7 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
-      {families.length ? <div className="rows catalogue-products" data-view={view}>
+      {view==="board" ? <ProductBoard key={JSON.stringify({...filters,query})} families={families} workspace={workspace} brand={filters.brand} edit={boardEdit} rates={rates} bulkRates={bulkRates}/> : families.length ? <div className="rows catalogue-products" data-view={view}>
         {families.map(family => {
           const shown=filters.brand?{...family,variants:family.variants.filter(v=>filters.brand===":unbranded"?!v.brand:"brand:"+brandKey(v.brand)===filters.brand)}:family;
           const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
