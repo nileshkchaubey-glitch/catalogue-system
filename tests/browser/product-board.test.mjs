@@ -16,7 +16,8 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
     {name:"Board review",id:"board-review",photo:base.photo,rate:"11.00",ready:false}
   ].map(({name,id,photo,rate,ready})=>({...structuredClone(base),id,name,photo,variants:[{...base.variants[0],id:id+"-v",rate,ready,history:[]}]}));
   const current=app.rows.get(owner.id);
-  current.document.families=[structuredClone(base),...fixtures];
+  const branded={...structuredClone(base),variants:[{...base.variants[0],brand:"Brand A"},{...base.variants[0],id:"board-brand-b",brand:"Brand B",rate:"12.00",history:[{at:"2026-01-01",rate:"12.00"}]}]};
+  current.document.families=[branded,...fixtures];
   const page=await browser.newPage(app.origin,mobile?{width:390,height:844,mobile:true}:{width:1366,height:900});
   try{
    await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");
@@ -45,6 +46,13 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    await page.click(el('[aria-label="Select Board pending rate"]'));await waitFor(()=>page.visible(button("Update selected rates (1)")),"selected");
    await page.click(button("Update selected rates (1)"));await waitFor(()=>page.visible(el("dialog[open]")),"bulk rates");
    assert.equal(await page.evaluate("document.querySelectorAll('dialog [aria-label^=\"New rate for\"]').length"),1);
+   await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"closed");
+   await page.evaluate("(()=>{const s=document.querySelector('[aria-label=\"Filter by brand\"]');s.value='brand:brand b';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+   await waitFor(()=>page.evaluate("document.querySelectorAll('.production-card').length===1"),"brand filter");
+   await page.click(button("Select filtered"));
+   await page.click(button("Update selected rates (1)"));await waitFor(()=>page.visible(el("dialog[open]")),"brand rates");
+   assert.equal(await page.evaluate("document.querySelectorAll('dialog [aria-label^=\"New rate for\"]').length"),1);
+   assert.equal(await page.evaluate("document.querySelector('dialog').innerText.includes('Brand B')"),true);
    await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"closed");
    await page.click(button("Grid view","body").replace("e.textContent.trim()","e.getAttribute('aria-label')"));await waitFor(()=>page.visible(el(".catalogue-products")),"grid restored");
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
