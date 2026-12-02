@@ -18,11 +18,10 @@ test("touch first draft is persisted and available in Rates after reload", {time
  await page.focus(name);await page.type("Synthetic mobile entry");await page.click(button("Save Draft"));
  await waitFor(async()=>!await page.visible("document.querySelector('dialog[open]')"),"closed",10000);
  assert.equal(app.rows.get(owner.id)?.document?.families[0]?.name,"Synthetic mobile entry");
+ const layout=await page.evaluate("(()=>{const nav=document.querySelector('.rail nav');const b=[...nav.querySelectorAll('button')].find(x=>x.textContent.trim()==='Rates');const r=b.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);const toast=document.querySelector('.toast');return {toastVisible:!!toast,aboveNav:!!toast&&toast.getBoundingClientRect().bottom<=nav.getBoundingClientRect().top,tapReachesButton:hit?.closest('button')===b}})()");
+ assert.deepEqual(layout,{toastVisible:true,aboveNav:true,tapReachesButton:true});
  await page.click(button("Rates"));
- try {await waitFor(()=>page.visible(button("Update rates")),"Rate Grid available",10000);}
- catch(e){
- console.log("DIAG",await page.evaluate("JSON.stringify({heading:document.querySelector('h1')?.textContent,nav:document.querySelector('.rail nav [aria-current]')?.textContent,actions:[...document.querySelectorAll('.heading-actions button')].map(b=>({text:b.textContent,disabled:b.disabled})),dialog:!!document.querySelector('dialog[open]'),scroll:window.scrollY,viewport:visualViewport.height})"));
- throw e;}
+ await waitFor(()=>page.visible(button("Update rates")),"Rate Grid available",10000);
  await page.click(button("Update rates"));
  await page.focus("document.querySelector('[aria-label^=\"New rate for Synthetic mobile entry\"]')");
  await page.type("7.25");await page.click(button("Review rates"));await page.click(button("Confirm rates"));
