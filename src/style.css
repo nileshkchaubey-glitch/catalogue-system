@@ -1814,15 +1814,19 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .smart-item-states {display:flex;flex-wrap:wrap;gap:4px;}
 .smart-item-states span {font-size:10px;font-weight:650;padding:3px 5px;border-radius:5px;background:var(--tone-bg);color:var(--tone-ink);}
 .smart-empty {padding:22px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:9px;text-align:center;color:#64748b;}
+.smart-notes-actions {display:flex;flex-wrap:wrap;gap:8px;}
+.smart-notes-actions button {min-height:44px;}
+.smart-notes-content:not([hidden]) {display:grid;gap:14px;}
 .smart-local-note {font-size:12px;}
 .smart-note-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px;align-items:start;}
 .smart-note {min-width:0;background:#fffbeb;border:1px solid #e9d28d;border-radius:10px;padding:10px;position:relative;box-shadow:0 2px 5px #78350f12;}
 .smart-note[data-pinned=true] {border-top:4px solid #d97706;}
 .smart-note[data-dragging=true] {box-shadow:0 9px 22px #33415533;}
-.smart-note-head,.smart-note-foot,.smart-confirm {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
-.shell .smart-note button {min-height:32px;font-size:12px;padding:5px 7px;color:#78350f;background:transparent;border:1px solid #e9d28d;border-radius:5px;}
+.smart-note-head,.smart-note-foot,.smart-confirm {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+.shell .smart-note button {min-height:44px;min-width:44px;font-size:12px;padding:5px 8px;color:#78350f;background:transparent;border:1px solid #e9d28d;border-radius:5px;}
 .shell .smart-note .note-grip {touch-action:none;cursor:grab;user-select:none;}
 .shell .smart-note .note-grip:active {cursor:grabbing;}
+.shell .smart-note .note-pin[aria-pressed=true] {background:#fef3c7;border-color:#b45309;}
 .shell .smart-note .note-delete {color:#b42318;}
 .shell .smart-note textarea {background:transparent;border:0;padding:9px 2px;width:100%;min-height:88px;color:#59421b;resize:vertical;}
 .smart-confirm {background:#fff1f0;border:1px solid #f2a49e;border-radius:8px;padding:10px;}

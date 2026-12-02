@@ -1,6 +1,6 @@
-import { useMemo, useState, useEffect, useRef } from "react";
-import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
-import type { DragEndEvent } from "@dnd-kit/core";
+import { useMemo, useState, useEffect, useRef, useId } from "react";
+import { DndContext, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
+import type { Activators, CollisionDetection, DragEndEvent, SensorProps } from "@dnd-kit/core";
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { Package, Tags, Check, Users, Plus, Send, ImagePlus, LibraryBig, Pencil, LayoutGrid } from "lucide-react";
 import type { Family, Product, Workspace } from "./model";
@@ -8,37 +8,201 @@ import { variantsOf } from "./model";
 import { validPrice } from "./pricing";
 import { CategoryLabel, StatusLegend } from "./ui";
 
-type Note = {id:string; text:string; pinned:boolean};
-function readNotes(key:string): Note[] {
-  try {
-    const data:unknown=JSON.parse(localStorage.getItem(key)||"[]");
-    return Array.isArray(data)?data.filter((n):n is Note=>!!n&&typeof n.id==="string"&&typeof n.text==="string"&&typeof n.pinned==="boolean").slice(0,30).map(n=>({id:n.id,text:n.text.slice(0,1000),pinned:n.pinned})): [];
-  } catch {return [];}
+type Note = { id: string; text: string; pinned: boolean };
+
+// Capture the gesture on the grip so the release stays with the note and the next tap is free to navigate.
+class NotePointerSensor {
+  static activators: Activators<Record<string, never>> = [{
+    eventName: "onPointerDown",
+    handler: ({ nativeEvent }: { nativeEvent: PointerEvent }, _options, { active }) =>
+      nativeEvent.isPrimary && nativeEvent.button === 0 && !!active.activatorNode.current,
+  }];
+
+  autoScrollEnabled = true;
+
+  constructor({ event, active, activeNode, onStart, onMove, onEnd, onCancel, onAbort }: SensorProps<Record<string, never>>) {
+    const handle = activeNode.activatorNode.current!;
+    const { pointerId, clientX, clientY } = event as PointerEvent;
+    const initial = { x: clientX, y: clientY };
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    let dragging = false;
+
+    function finish(cancelled: boolean) {
+      listeners.abort();
+      if (cancelled && handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      if (!dragging) onAbort(active);
+      if (cancelled) onCancel();
+      else onEnd();
+    }
+
+    handle.setPointerCapture(pointerId);
+    handle.addEventListener("pointermove", move => {
+      if (move.pointerId !== pointerId) return;
+      const point = { x: move.clientX, y: move.clientY };
+      if (!dragging) {
+        if (Math.hypot(point.x - initial.x, point.y - initial.y) <= 6) return;
+        dragging = true;
+        onStart(initial);
+      }
+      onMove(point);
+    }, { signal });
+    handle.addEventListener("pointerup", up => {
+      if (up.pointerId === pointerId) finish(false);
+    }, { signal });
+    const cancelPointer = (cancel: PointerEvent) => {
+      if (cancel.pointerId === pointerId) finish(true);
+    };
+    handle.addEventListener("pointercancel", cancelPointer, { signal });
+    handle.addEventListener("lostpointercapture", cancelPointer, { signal });
+    handle.addEventListener("keydown", key => {
+      if (key.key === "Escape") finish(true);
+    }, { signal });
+  }
 }
-function NoteCard({note,update,remove,move,index,total}:{note:Note;update:(patch:Partial<Note>)=>void;remove:()=>void;move:(delta:number)=>void;index:number;total:number}) {
-  const {attributes,listeners,setNodeRef,transform,transition,isDragging}=useSortable({id:note.id});
-  const style={transform:transform?`translate3d(${transform.x}px,${transform.y}px,0)`:undefined,transition,zIndex:isDragging?2:undefined};
+
+function readNotes(key: string): Note[] {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(data)) return [];
+    return data
+      .filter((note): note is Note => !!note && typeof note.id === "string" && typeof note.text === "string" && typeof note.pinned === "boolean")
+      .slice(0, 30)
+      .map(({ id, text, pinned }) => ({ id, text: text.slice(0, 1000), pinned }))
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  } catch {
+    return [];
+  }
+}
+
+function reorderNotes(notes: Note[], from: number, to: number) {
+  return from !== to && notes[from] && notes[to]?.pinned === notes[from].pinned
+    ? arrayMove(notes, from, to) : notes;
+}
+
+const closestNoteCenter: CollisionDetection = args => closestCenter({
+  ...args,
+  droppableContainers: args.droppableContainers.filter(container =>
+    container.data.current?.pinned === args.active.data.current?.pinned),
+});
+
+function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePin, remove, move }: {
+  note: Note;
+  position: number;
+  canMoveEarlier: boolean;
+  canMoveLater: boolean;
+  edit: (text: string) => void;
+  togglePin: () => void;
+  remove: () => void;
+  move: (delta: number) => void;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: note.id, data: { pinned: note.pinned },
+  });
+  const style = {
+    transform: transform ? `translate3d(${transform.x}px,${transform.y}px,0)` : undefined,
+    transition,
+    zIndex: isDragging ? 2 : undefined,
+  };
   return <article ref={setNodeRef} className="smart-note" data-pinned={note.pinned} data-dragging={isDragging} style={style}>
-    <div className="smart-note-head"><button type="button" className="note-grip" {...attributes} {...listeners} aria-label={"Drag note "+(index+1)}><span aria-hidden="true">::</span> Move</button><button type="button" className="note-pin" aria-pressed={note.pinned} onClick={()=>update({pinned:!note.pinned})}>{note.pinned?"Unpin":"Pin"}</button></div>
-    <textarea aria-label={"Private note "+(index+1)} rows={4} maxLength={1000} placeholder="Write a catalogue task..." value={note.text} onChange={e=>update({text:e.target.value})}/>
-    <div className="smart-note-foot"><button type="button" disabled={index===0} onClick={()=>move(-1)} aria-label={"Move note "+(index+1)+" earlier"}>Earlier</button><button type="button" disabled={index===total-1} onClick={()=>move(1)} aria-label={"Move note "+(index+1)+" later"}>Later</button><button type="button" className="note-delete" onClick={remove}>Delete</button></div>
+    <div className="smart-note-head">
+      <button ref={setActivatorNodeRef} type="button" className="note-grip" {...attributes} {...listeners} aria-label={`Drag note ${position}`}>
+        <span aria-hidden="true">::</span> Move
+      </button>
+      <button type="button" className="note-pin" aria-label={`Pin note ${position}`} aria-pressed={note.pinned} onClick={togglePin}>
+        Pin {note.pinned && <Check size={14} aria-hidden="true"/>}
+      </button>
+    </div>
+    <textarea aria-label={`Private note ${position}`} rows={4} maxLength={1000} placeholder="Write a catalogue task..." value={note.text} onChange={event => edit(event.target.value)}/>
+    <div className="smart-note-foot">
+      <button type="button" disabled={!canMoveEarlier} onClick={() => move(-1)} aria-label={`Move note ${position} earlier`}>Earlier</button>
+      <button type="button" disabled={!canMoveLater} onClick={() => move(1)} aria-label={`Move note ${position} later`}>Later</button>
+      <button type="button" className="note-delete" onClick={remove}>Delete</button>
+    </div>
   </article>;
 }
-function PrivateNotes({ownerId}:{ownerId:string}) {
-  const key="xl.catalogue.notes.v1."+ownerId;
-  const [notes,setNotes]=useState(()=>readNotes(key));
-  const [storageError,setStorageError]=useState(false);
-  const [removeId,setRemoveId]=useState("");
-  const sensors=useSensors(useSensor(PointerSensor,{activationConstraint:{distance:6}}),useSensor(KeyboardSensor,{coordinateGetter:sortableKeyboardCoordinates}));
-  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(notes));setStorageError(false)}catch{setStorageError(true)}},[key,notes]);
-  function move(id:string,delta:number){setNotes(list=>{const i=list.findIndex(n=>n.id===id);return i<0||i+delta<0||i+delta>=list.length?list:arrayMove(list,i,i+delta)})}
-  function end({active,over}:DragEndEvent){if(!over||active.id===over.id)return;setNotes(list=>{const from=list.findIndex(n=>n.id===active.id),to=list.findIndex(n=>n.id===over.id);return from<0||to<0?list:arrayMove(list,from,to)})}
-  function update(id:string,patch:Partial<Note>){setNotes(list=>{const next=list.map(n=>n.id===id?{...n,...patch}:n);if(patch.pinned===true){const i=next.findIndex(n=>n.id===id);return arrayMove(next,i,0)}return next})}
-  return <section className="smart-panel smart-notes"><header><div><h2>Private notes</h2><p>Drag to arrange. Pin important tasks at the front.</p></div><button type="button" className="secondary" disabled={notes.length>=30} onClick={()=>setNotes(list=>[{id:crypto.randomUUID(),text:"",pinned:false},...list])}><Plus size={15}/> Add note</button></header>
-    <p className="smart-local-note">Stored on this browser only. Not synced or shared with buyers. Avoid confidential details on shared devices.</p>
-    {storageError&&<p role="alert">Local storage is unavailable. Notes will be lost when this page closes.</p>}
-    {removeId&&<div className="smart-confirm" role="group" aria-label="Delete note confirmation"><span>Delete this note?</span><button type="button" className="secondary" onClick={()=>setRemoveId("")}>Cancel</button><button type="button" className="secondary" data-tone="danger" onClick={()=>{setNotes(list=>list.filter(n=>n.id!==removeId));setRemoveId("")}}>Delete note</button></div>}
-    {!notes.length?<div className="smart-empty">No notes yet. Add a reminder for your next catalogue task.</div>:<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end}><SortableContext items={notes.map(n=>n.id)} strategy={rectSortingStrategy}><div className="smart-note-grid">{notes.map((note,index)=><NoteCard key={note.id} note={note} index={index} total={notes.length} update={patch=>update(note.id,patch)} remove={()=>setRemoveId(note.id)} move={delta=>move(note.id,delta)}/>)}</div></SortableContext></DndContext>}
+
+function PrivateNotes({ ownerId }: { ownerId: string }) {
+  const key = "xl.catalogue.notes.v1." + ownerId;
+  const contentId = useId();
+  const [notes, setNotes] = useState(() => readNotes(key));
+  const [expanded, setExpanded] = useState(true);
+  const [storageError, setStorageError] = useState(false);
+  const [removeId, setRemoveId] = useState("");
+  const sensors = useSensors(useSensor(NotePointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(key, JSON.stringify(notes));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [key, notes]);
+
+  function addNote() {
+    const note = { id: crypto.randomUUID(), text: "", pinned: false };
+    setNotes(list => {
+      const index = list.filter(item => item.pinned).length;
+      return [...list.slice(0, index), note, ...list.slice(index)];
+    });
+    setExpanded(true);
+  }
+
+  function togglePin(note: Note) {
+    setNotes(list => {
+      const others = list.filter(item => item.id !== note.id);
+      const index = note.pinned ? others.filter(item => item.pinned).length : 0;
+      return [...others.slice(0, index), { ...note, pinned: !note.pinned }, ...others.slice(index)];
+    });
+  }
+
+  function move(id: string, delta: number) {
+    setNotes(list => {
+      const from = list.findIndex(note => note.id === id);
+      return reorderNotes(list, from, from + delta);
+    });
+  }
+
+  function end({ active, over }: DragEndEvent) {
+    if (!over) return;
+    setNotes(list => reorderNotes(list, list.findIndex(note => note.id === active.id), list.findIndex(note => note.id === over.id)));
+  }
+
+  return <section className="smart-panel smart-notes">
+    <header>
+      <div><h2>Private notes</h2><p>Pinned notes stay at the front. Drag or use Earlier and Later to arrange notes.</p></div>
+      <div className="smart-notes-actions">
+        <button type="button" className="secondary" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)}>
+          {expanded ? "Collapse notes" : "Expand notes"}
+        </button>
+        <button type="button" className="secondary" disabled={notes.length >= 30} onClick={addNote}><Plus size={15}/> Add note</button>
+      </div>
+    </header>
+    {storageError && <p role="alert">Local storage is unavailable. Notes will be lost when this page closes.</p>}
+    <div id={contentId} className="smart-notes-content" hidden={!expanded}>
+      {expanded && <>
+        <p className="smart-local-note">Stored on this browser only. Not synced or shared with buyers. Avoid confidential details on shared devices.</p>
+        {removeId && <div className="smart-confirm" role="group" aria-label="Delete note confirmation">
+          <span>Delete this note?</span>
+          <button type="button" className="secondary" onClick={() => setRemoveId("")}>Cancel</button>
+          <button type="button" className="secondary" data-tone="danger" onClick={() => {
+            setNotes(list => list.filter(note => note.id !== removeId));
+            setRemoveId("");
+          }}>Delete note</button>
+        </div>}
+        {!notes.length ? <div className="smart-empty">No notes yet. Add a reminder for your next catalogue task.</div> :
+          <DndContext sensors={sensors} collisionDetection={closestNoteCenter} onDragEnd={end}>
+            <SortableContext items={notes.map(note => note.id)} strategy={rectSortingStrategy}>
+              <div className="smart-note-grid">{notes.map((note, index) => <NoteCard key={note.id} note={note} position={index + 1}
+                canMoveEarlier={notes[index - 1]?.pinned === note.pinned}
+                canMoveLater={notes[index + 1]?.pinned === note.pinned}
+                edit={text => setNotes(list => list.map(item => item.id === note.id ? { ...item, text } : item))}
+                togglePin={() => togglePin(note)} remove={() => setRemoveId(note.id)} move={delta => move(note.id, delta)}/>)}</div>
+            </SortableContext>
+          </DndContext>}
+      </>}
+    </div>
   </section>;
 }
 

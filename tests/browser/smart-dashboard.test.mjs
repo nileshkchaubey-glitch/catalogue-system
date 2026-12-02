@@ -5,7 +5,10 @@ import {createLocalFixture,owners} from "./local-fixture.mjs";
 import {launchChromium,waitFor} from "./chromium.mjs";
 const button=label=>'[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==='+JSON.stringify(label)+' && !e.disabled && e.getClientRects().length)';
 const el=s=>"document.querySelector("+JSON.stringify(s)+")";
-test("dashboard derives live fixture counts, opens existing entry and persists owner-local note ordering", {timeout:60000},async t=>{
+const navButton=label=>'[...document.querySelectorAll(".rail nav button")].find(e=>e.textContent.trim()==='+JSON.stringify(label)+')';
+const noteOrder="[...document.querySelectorAll('.smart-note textarea')].map(note=>note.value)";
+const noteButton=label=>el(`.smart-note button[aria-label="${label}"]`);
+test("dashboard opens existing entry and keeps navigation responsive after mouse and touch note drags", {timeout:60000},async t=>{
  const app=await createLocalFixture(t,{relational:true}),browser=await launchChromium(),owner=owners.desktop;
  t.after(()=>browser.close());
  for(const mobile of [false,true]){
@@ -15,7 +18,7 @@ test("dashboard derives live fixture counts, opens existing entry and persists o
    await page.focus(el("input[name=email]"));await page.type(owner.email);
    await page.focus(el("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product")),"workspace");
-   await page.click(button("Dashboard"));await waitFor(()=>page.visible(el(".smart-stat-grid")),"dashboard");
+   await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-stat-grid")),"dashboard");
    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.smart-stat strong')].map(e=>e.textContent)"),["1","1","0","0",String(app.rows.get(owner.id).document.collections.length),"0"]);
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"smart-dashboard-"+(mobile?"mobile":"desktop")+".png"));
@@ -25,21 +28,46 @@ test("dashboard derives live fixture counts, opens existing entry and persists o
    await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"close entry");
    await page.click(button("Add note"));await page.focus(el('textarea[aria-label="Private note 1"]'));await page.type("First reminder");
    await page.click(button("Add note"));await page.focus(el('textarea[aria-label="Private note 1"]'));await page.type("Second reminder");
-   await page.click(el('button[aria-label="Move note 1 later"]'));
-   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.smart-note textarea')].map(e=>e.value)"),["First reminder","Second reminder"]);
+   const moveLater=noteButton("Move note 1 later");
+   if(mobile) {
+    await page.click(moveLater);
+   } else {
+    await page.focus(moveLater);
+    await page.key("Enter");
+   }
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","Second reminder"]);
    await page.evaluate("document.querySelector('.smart-note-grid').scrollIntoView({block:'center'})");
-   await page.drag(el('button[aria-label="Drag note 1"]'),el(".smart-note:nth-child(2)"));
-   await waitFor(()=>page.evaluate("[...document.querySelectorAll('.smart-note textarea')].map(e=>e.value).join('|')==='Second reminder|First reminder'"),"pointer reorder");
+   await page.drag(noteButton("Drag note 1"),el(".smart-note:nth-child(2)"));
+   await page.click(navButton("Products"));
+   await waitFor(()=>page.visible(button("New product")),`${mobile ? "touch" : "mouse"} navigation after note drag`);
+   await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-note-grid")),"notes reopened");
+   assert.deepEqual(await page.evaluate(noteOrder),["Second reminder","First reminder"]);
+
+   await page.click(noteButton("Pin note 2"));
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","Second reminder"]);
+   assert.equal(await page.evaluate(`${noteButton("Pin note 1")}.getAttribute('aria-pressed')`),"true");
+   assert.equal(await page.evaluate(`${noteButton("Move note 1 later")}.disabled`),true);
+   assert.equal(await page.evaluate(`${noteButton("Move note 2 earlier")}.disabled`),true);
+   await page.click(button("Collapse notes"));
+   assert.equal(await page.evaluate(`(${button("Expand notes")}).getAttribute('aria-expanded')`),"false");
+   assert.deepEqual(await page.evaluate(noteOrder),[]);
+   await page.click(button("Expand notes"));
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","Second reminder"]);
+   await page.click(button("Collapse notes"));
+   await page.click(button("Add note"));
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","","Second reminder"]);
+   await page.click(navButton("Products"));
+   await waitFor(()=>page.visible(button("New product")),"products after pinning");
+   await page.click(navButton("Dashboard"));
+   await waitFor(()=>page.visible(el(".smart-note-grid")),"pinned notes reopened");
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","","Second reminder"]);
+   assert.equal(await page.evaluate(`${noteButton("Pin note 1")}.getAttribute('aria-pressed')`),"true");
+   await page.click(noteButton("Pin note 1"));
+   assert.equal(await page.evaluate(`${noteButton("Pin note 1")}.getAttribute('aria-pressed')`),"false");
+   assert.equal(await page.evaluate(`${noteButton("Move note 1 later")}.disabled`),false);
+
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"smart-notes-"+(mobile?"mobile":"desktop")+".png"));
-   // dnd-kit intentionally retains document click suppression for 50 ms after drop.
-   // Allow that pointer-release cleanup before beginning a separate navigation gesture.
-   await new Promise(resolve=>setTimeout(resolve,80));
-   const navHit=await page.evaluate("(()=>{const b=[...document.querySelectorAll('.rail nav button')].find(b=>b.textContent.trim()==='Products');const r=b.getBoundingClientRect();return {rect:[r.x,r.y,r.width,r.height],hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')?.textContent.trim(),active:document.querySelector('.rail nav [aria-current]')?.textContent.trim(),scroll:scrollY}})()");
-   await page.click(button("Products"));
-   try{await waitFor(()=>page.visible(button("New product")),"products")}catch(error){console.log("NAV DIAG",mobile,navHit,await page.evaluate("({active:document.querySelector('.rail nav [aria-current]')?.textContent.trim(),scroll:scrollY,heading:document.querySelector('h1')?.textContent})"));throw error}
-   await page.click(button("Dashboard"));await waitFor(()=>page.visible(el(".smart-note-grid")),"notes reopened");
-   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.smart-note textarea')].map(e=>e.value)"),["Second reminder","First reminder"]);
-   await page.click(button("Send"));await waitFor(()=>page.visible(el(".send-page")),"send");
+   await page.click(navButton("Send"));await waitFor(()=>page.visible(el(".send-page")),"send");
    assert.equal(await page.evaluate("document.body.innerText.includes('First reminder')"),false);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   }finally{await page.close()}
