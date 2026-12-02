@@ -66,7 +66,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
       <p className="scope-note">{scopeMessage}. {changeCount} of {preview.rows.length} selected {preview.rows.length === 1 ? "rate" : "rates"} will change.</p>
       <div className="checks">
         {preview.rows.map((row) => (
-          <div className="sizebox" key={row.id}>
+          <div className="sizebox" key={row.id} data-tone={row.status==="missing-cost"||row.status==="out-of-range"?"missing":row.status==="change"?"action":"neutral"}>
             <strong>{[row.name,row.brand, row.variant].filter(Boolean).join(" · ")}</strong>
             {row.status === "missing-cost" && <small>Skipped. Enter a purchase cost to calculate a rate.</small>}
             {row.status === "out-of-range" && <small>Skipped. The calculated rate exceeds the supported range.</small>}
@@ -96,7 +96,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
       <p className="scope-note">{scopeMessage}. {candidates.length} {candidates.length === 1 ? "variant" : "variants"} available.</p>
       <label>
         Markup on purchase cost (%)
-        <input ref={markupInput} inputMode="decimal" maxLength={8} value={percent} onChange={(event) => setPercent(event.target.value)} />
+        <input ref={markupInput} inputMode="decimal" maxLength={8} value={percent} required data-field-state={!percent.trim()?"missing":"optional"} placeholder="Enter markup %" onChange={(event) => setPercent(event.target.value)} />
       </label>
       <div className="card-actions">
         <button type="button" className="secondary" disabled={!candidates.length} onClick={() => setSelected(candidates.map(({ id }) => id))}>

@@ -61,12 +61,12 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
     <div className="taxonomy-directory" aria-label="Existing entries">{names.length?names.map(value=><div className="taxonomy-entry" key={value}>
       <span><b>{value}</b><small>{productCount(value)} products{kind==="collection"?" · "+customerCount(value)+" customers":kind==="department"?" · "+workspace.departments[value].length+" categories":""}</small></span>
       <button className="secondary" type="button" disabled={busy} aria-label={"Rename "+value} onClick={()=>{reset();setAction("rename");setCurrent(value);setName(value);}}>Rename</button>
-      <button className="secondary" type="button" disabled={busy} aria-label={"Delete "+value} onClick={()=>{reset();setAction("delete");setCurrent(value);}}>Delete</button>
+      <button className="secondary" type="button" disabled={busy} data-tone="danger" aria-label={"Delete "+value} onClick={()=>{reset();setAction("delete");setCurrent(value);}}>Delete</button>
     </div>):<p>No entries yet.</p>}</div>
     <section className="taxonomy-operation">
       <div className="taxonomy-operation-head"><h3>{action==="create"?"New "+kind:action==="rename"?"Rename "+current:"Delete "+current}</h3>{action!=="create"&&<button type="button" className="link" disabled={busy} onClick={()=>{reset();setAction("create");}}>New {kind}</button>}</div>
-      {action!=="delete"&&<label>Name<input maxLength={100} value={name} disabled={busy} required onChange={event=>setName(event.target.value)}/></label>}
-      {action==="create"&&kind==="department"&&<label>First category<input maxLength={100} value={firstCategory} required disabled={busy} onChange={event=>setFirst(event.target.value)}/></label>}
+      {action!=="delete"&&<label>Name<input maxLength={100} value={name} data-field-state={name.trim()?"filled":"missing"} placeholder="Enter name" disabled={busy} required onChange={event=>setName(event.target.value)}/></label>}
+      {action==="create"&&kind==="department"&&<label>First category<input maxLength={100} value={firstCategory} data-field-state={firstCategory.trim()?"filled":"missing"} placeholder="Enter category" required disabled={busy} onChange={event=>setFirst(event.target.value)}/></label>}
       {action==="create"&&kind==="category"&&<label>Department<select required value={department} disabled={busy} onChange={event=>setDepartment(event.target.value)}><option value="">Choose department</option>{departments.map(value=><option key={value}>{value}</option>)}</select></label>}
       {action==="delete"&&kind==="collection"&&customerCount(current)>0&&<label>Move affected customers to<select required value={replacement} disabled={busy} onChange={event=>setReplacement(event.target.value)}><option value="">Choose replacement</option>{[fullCatalog,...workspace.collections.filter(c=>c!==current)].map(value=><option key={value}>{value}</option>)}</select></label>}
       {action==="delete"&&kind!=="collection"&&<p>Only unused entries can be deleted. Reassign products before deleting their category or department.</p>}

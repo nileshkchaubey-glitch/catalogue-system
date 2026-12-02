@@ -4,7 +4,7 @@ import type { Ref } from "react";
 import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
 import type { Family, Workspace } from "../../model";
 import { departmentNames, money } from "../../model";
-import { CategoryIcon, MoreMenu } from "../../ui";
+import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
 import { labels } from "../../labels";
 import { catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "./view.mjs";
 import type { CatalogueFilters, CatalogueReadiness } from "./view.mjs";
@@ -25,9 +25,9 @@ function Rates({family}: {family: Family}) {
     {summary.ranges.length ? summary.ranges.map(range => <div key={range.unit}>
       <strong>{money(range.low)}{Number(range.low) !== Number(range.high) ? " – " + money(range.high) : ""}</strong>
       <small> / {range.unit}</small>
-    </div>) : <small>Rate pending</small>}
+    </div>) : <small data-tone="missing">Rate pending</small>}
     {mrp.ranges.map(range=><small key={"mrp-"+range.unit}>MRP {money(range.low)}{Number(range.low)!==Number(range.high)?" – "+money(range.high):""} / {range.unit}</small>)}
-    {summary.missing > 0 && summary.ranges.length > 0 && <small>{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
+    {summary.missing > 0 && summary.ranges.length > 0 && <small data-tone="missing">{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }
 export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilters, query, setQuery, searchRef, edit, rates, newProduct, createCollection, manageCollection, openCollection}: Props) {
@@ -71,18 +71,19 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
           const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
           const draft = shown.variants.find(variant => !variant.ready);
           const names=[...new Map(shown.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)).values()];
-          return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id}>
+          return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id} data-catalogue-state={state}>
             <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family)}>
               {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
             </button>
             <div className="catalogue-card-body">
               <span className="readiness" data-state={state} data-ready={state === "ready"}>{states[state]}</span>
               <h3>{family.name}</h3>
-              <small>{family.category} · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
+              <small><CategoryLabel category={family.category} departments={workspace.departments}/> · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
+              {shown.variants.some(v=>!effectiveMedia(family,v).photo)&&<small className="product-missing" data-tone="missing">! Photo missing</small>}
               {names.length>0&&<small>{names.join(" · ")}</small>}
               <Rates family={shown} />
               <div className="catalogue-card-actions">
-                <button className="iconbtn" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family)}><Pencil size={17} aria-hidden="true" /></button>
+                <button className="secondary edit-action" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family)}><Pencil size={17} aria-hidden="true" /> Edit</button>
                 {draft && <button type="button" className="secondary mark-ready" onClick={() => edit(family, draft.id)}>{labels.readiness.mark}</button>}
                 <MoreMenu actions={[{label:"Edit details",run:() => edit(family)},{label:"Update product rates",run:() => rates(shown)}]} />
               </div>
@@ -94,7 +95,7 @@ export function CatalogueBrowser({workspace, loaded, mode, filters, changeFilter
     </> : tiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
       <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name}>
         <div className="collection-mosaic" aria-hidden="true">{Array.from({length:4}, (_, index) => tile.photos[index] ? <img key={index} src={tile.photos[index]} alt="" loading="lazy" /> : <span key={index}><ImageIcon size={20}/></span>)}</div>
-        <b>{tile.name}</b><small>{tile.count} {tile.count === 1 ? "product" : "products"}</small>
+        <b>{tile.name}</b><small data-tone={tile.count?"neutral":"pending"}>{tile.count} {tile.count === 1 ? "product" : "products"}</small>
       </button>
       <button type="button" className="link" onClick={() => manageCollection(tile.name)}>Manage collection</button>
     </article>)}</div> : <div className="empty panel"><Package size={32} aria-hidden="true" /><p>{query.trim() ? "No collections match this search." : "No collections yet."}</p><button type="button" className="secondary" onClick={query.trim() ? () => setQuery("") : createCollection}>{query.trim() ? "Clear search" : "Create collection"}</button></div>}

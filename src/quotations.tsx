@@ -211,7 +211,7 @@ export function QuotationForm({ workspace, customerId, save }: {
   return (
     <form onSubmit={saveDraft} noValidate>
       <p><strong>{customer.name}</strong> · +{customer.phone}</p>
-      {!customer.consent && <p className="notice">Record the customer’s consent in their contact before previewing.</p>}
+      {!customer.consent && <p className="notice" data-tone="pending">Record the customer’s consent in their contact before previewing.</p>}
       <label>
         Product or size
         <select ref={itemPicker} value={variantId} onChange={(event) => setVariantId(event.target.value)} disabled={busy}>
@@ -240,12 +240,12 @@ export function QuotationForm({ workspace, customerId, save }: {
             <div className="pair">
               <label>
                 Quantity
-                <input inputMode="numeric" maxLength={6} value={line.quantity} disabled={busy}
+                <input inputMode="numeric" maxLength={6} value={line.quantity} required data-field-state={!line.quantity.trim()?"missing":validQuoteLine({...line,rateOverride:""})?"filled":"invalid"} disabled={busy}
                   onChange={(event) => changeLine(line.variantId, { quantity: event.target.value })} />
               </label>
               <label>
                 Override rate (INR)
-                <input inputMode="decimal" maxLength={11} value={line.rateOverride} disabled={busy}
+                <input inputMode="decimal" maxLength={11} value={line.rateOverride} data-field-state={!line.rateOverride.trim()?"optional":validQuoteLine({...line,quantity:"1"})?"filled":"invalid"} disabled={busy}
                   placeholder="Use master rate"
                   onChange={(event) => changeLine(line.variantId, { rateOverride: event.target.value })} />
               </label>

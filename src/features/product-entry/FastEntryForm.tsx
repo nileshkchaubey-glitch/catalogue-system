@@ -1,4 +1,5 @@
 import { labels } from "../../labels";
+import { validPrice } from "../../pricing";
 import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Ref } from "react";
@@ -7,7 +8,7 @@ import { EntryPreview, VariantImage } from "./EntryPreview";
 import { Copy, Trash2, Plus } from "lucide-react";
 import { BrandGallery } from "./BrandGallery";
 import { confirmAction } from "../../confirm";
-import { departmentNames, departmentOf } from "../../model";
+import { departmentNames, departmentOf, english } from "../../model";
 import type { Workspace } from "../../model";
 import { copyRowSetup, duplicateEntry, newEntry, newRow, parseVariantPaste, prepareNewProduct, sellingUnits } from "./entry";
 import type { EntryRow, ProductEntry, SellingUnit } from "./entry";
@@ -105,7 +106,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     }}>
     <div className="editor-intro">
       <p className="muted">{labels.readiness.entryIntroduction}</p>
-      <small className="state-pill" role="status">{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
+      <small className="state-pill" role="status" data-tone={busy?"action":dirty||paste.trim()?"pending":"neutral"}>{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
     </div>
     <fieldset disabled={busy} className="fields">
       {workspace.entryRecovery && <button type="button" className="secondary" onClick={async () => {
@@ -116,7 +117,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       }}>Restore saved private entry</button>}
       <div className="entry-top"><section className="sizebox product-details">
         <h3>Product details</h3>
-        <label>Product name<input ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
+        <label>Product name<input required data-field-state={!draft.name.trim()?"missing":english(draft.name)?"filled":"invalid"} placeholder="Enter product name" ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
         <div className="pair">
           <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
             {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
@@ -155,11 +156,11 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           {draft.rows.map((r,i) => <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
             <VariantImage product={draft} variant={{...r,overridePhoto:""}}/>
             <label><span className="entry-cell-label">Brand <small>Optional</small></span><input aria-label={"Brand"+" for variant "+(i+1)} data-field="brand" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
-            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" data-field-state={!english(r.variant)?"invalid":r.variant.trim()?"filled":draft.rows.length>1?"missing":"optional"} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
-            <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"missing"} placeholder="Rate pending" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" data-field-state={r.mrp?.trim()?(validPrice(r.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
             {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
             <div className="entry-row-actions"><button type="button" className="secondary iconbtn" title="Copy brand and unit into a new row" aria-label={"Copy setup for variant "+(i+1)} disabled={draft.rows.length>=200} onClick={()=>appendRow(r)}><Copy size={16} aria-hidden="true"/></button><button type="button" className="secondary iconbtn remove-entry" title="Remove draft variant" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}><Trash2 size={16} aria-hidden="true"/></button></div>
           </div>)}

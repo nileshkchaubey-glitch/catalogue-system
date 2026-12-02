@@ -31,6 +31,19 @@ export const colors = [
   "rose",
   "ochre",
 ];
+export function CategoryLabel({category, departments}:{category:string;departments:Record<string,string[]>}) {
+  const department=Object.keys(departments).find(key=>departments[key].includes(category));
+  const index=Array.from(department||category).reduce((sum,char)=>sum+char.charCodeAt(0),0)%4;
+  return <span className="category-label" data-category-tone={index} title={department||category}>{category}</span>;
+}
+export function StatusLegend() {
+  return <div className="status-legend" aria-label="Colour guide">
+    <span data-tone="missing">! Missing / error</span>
+    <span data-tone="pending">Draft / review</span>
+    <span data-tone="success">Ready / saved</span>
+    <span data-tone="action">Edit / enter</span>
+  </div>;
+}
 export function CategoryIcon({ category }: { category: string }) {
   const i = Math.max(
     0,

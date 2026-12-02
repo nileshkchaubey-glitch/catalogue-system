@@ -78,6 +78,7 @@ export function CustomerForm({
         <input
           required
           maxLength={100}
+          data-field-state={!c.name.trim()?"missing":english(c.name)?"filled":"invalid"} placeholder="Enter business name"
           value={c.name}
           onChange={(e) => set({ ...c, name: e.target.value })}
         />
@@ -87,6 +88,7 @@ export function CustomerForm({
         <input
           type="tel"
           required
+          data-field-state={!c.phone.trim()?"missing":/^\d{8,15}$/.test(digits(c.phone))?"filled":"invalid"}
           value={c.phone}
           placeholder="+91"
           onChange={(e) => set({ ...c, phone: e.target.value })}
@@ -161,11 +163,12 @@ export function RateForm({
         <input
           required
           inputMode="decimal"
+          data-field-state={!value.trim()?"missing":validPrice(value)?"filled":"invalid"} placeholder="Enter selling rate"
           value={value}
           onChange={(e) => V(e.target.value)}
         />
       </label>
-      <label>MRP per {p.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" value={mrp} onChange={event=>M(event.target.value)}/></label>
+      <label>MRP per {p.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={mrp.trim()?(validPrice(mrp.trim())?"filled":"invalid"):"optional"} value={mrp} onChange={event=>M(event.target.value)}/></label>
       {aboveMrp(value,mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
       {!!p.mrpHistory?.length&&<details><summary>MRP history</summary>{p.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
       {p.history.length > 0 && (

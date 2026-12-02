@@ -117,11 +117,11 @@ export function SessionBoundary({ children }: { children: (session: SessionProps
           <form onSubmit={signIn}>
             <label>
               Email
-              <input name="email" type="email" autoComplete="username" maxLength={254} required />
+              <input name="email" placeholder="Enter email" type="email" autoComplete="username" maxLength={254} required />
             </label>
             <label>
               Password
-              <input name="password" type="password" autoComplete="current-password" maxLength={1024} required />
+              <input name="password" placeholder="Enter password" type="password" autoComplete="current-password" maxLength={1024} required />
             </label>
             {issue && <p role="alert">{issue}</p>}
             <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>

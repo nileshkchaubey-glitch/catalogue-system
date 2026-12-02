@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { aboveMrp } from "../../../shared/mrp.mjs";
 import type { Ref } from "react";
 import type { Workspace } from "../../model";
+import { validPrice } from "../../pricing";
 import { money, variantsOf } from "../../model";
 import { applyRateGrid, previewRateGrid } from "./rate-grid";
 import type { RateChange, RateEdit } from "./rate-grid";
@@ -44,9 +45,9 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
       <div className="fast-entry-grid">
       {visible.slice(page*pageSize,(page+1)*pageSize).map(p=><div className="rate-grid-row" key={p.id}>
         <div><strong>{variantLabel(p)}</strong><small>{[p.category,p.unit,p.sku].filter(Boolean).join(" · ")}</small></div>
-        <label>Purchase cost<input aria-label={"New cost for "+variantLabel(p)} inputMode="decimal" placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
-        <label>Selling rate<input aria-label={"New rate for "+variantLabel(p)} inputMode="decimal" placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
-        <label>MRP<input aria-label={"New MRP for "+variantLabel(p)} inputMode="decimal" placeholder={p.mrp||"Unknown"} value={edits[p.id]?.mrp??""} onChange={e=>patch(p.id,"mrp",e.target.value)}/></label>
+        <label>Purchase cost<input aria-label={"New cost for "+variantLabel(p)} inputMode="decimal" data-field-state={edits[p.id]?.purchase?.trim()?(validPrice(edits[p.id].purchase)?"filled":"invalid"):p.purchase?"optional":"missing"} placeholder={p.purchase||"Pending"} value={edits[p.id]?.purchase??""} onChange={e=>patch(p.id,"purchase",e.target.value)}/></label>
+        <label>Selling rate<input aria-label={"New rate for "+variantLabel(p)} inputMode="decimal" data-field-state={edits[p.id]?.rate?.trim()?(validPrice(edits[p.id].rate)?"filled":"invalid"):p.rate?"optional":"missing"} placeholder={p.rate||"Pending"} value={edits[p.id]?.rate??""} onChange={e=>patch(p.id,"rate",e.target.value)}/></label>
+        <label>MRP<input aria-label={"New MRP for "+variantLabel(p)} inputMode="decimal" data-field-state={edits[p.id]?.mrp?.trim()?(validPrice(edits[p.id].mrp!)?"filled":"invalid"):"optional"} placeholder={p.mrp||"Unknown"} value={edits[p.id]?.mrp??""} onChange={e=>patch(p.id,"mrp",e.target.value)}/></label>
       </div>)}
       </div>
       {pages > 1 && <div className="card-actions rate-pagination"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>}

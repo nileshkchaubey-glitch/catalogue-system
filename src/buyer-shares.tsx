@@ -230,7 +230,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
         <p className="muted">{isQuote
           ? labels.shares.quoteAccess
           : labels.shares.collectionAccess}</p>
-        {content.issue && <p role="status">{content.issue}</p>}
+        {content.issue && <p role="status" className="status-message" data-tone="missing">{content.issue}</p>}
         <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue}>
           {currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
         </button>
@@ -263,14 +263,14 @@ export function BuyerShares({ workspace, profileId, activity, inline = false }: 
         return <article className="panel" key={share.id}>
           <div className="activity-title">
             <h3>{share.title}</h3>
-            <span className="readiness" data-ready={active}>{status}</span>
+            <span className="readiness" data-ready={active} data-tone={active?"success":share.revokedAt||Date.parse(share.expiresAt)<=Date.now()?"missing":"pending"}>{status}</span>
           </div>
           <p>{labels.shares.preparedAt} {when(share.preparedAt)} · {labels.shares.expiresAt} {when(share.expiresAt)}</p>
           <p>{share.sentAt ? `${labels.shares.sentAt} ${when(share.sentAt)}` : labels.shares.awaitingSend} · {share.openedAt ? `${labels.shares.openedAt} ${when(share.openedAt)}` : labels.shares.awaitingOpen}</p>
           {share.revokedAt ? <p>{labels.shares.revokedAt} {when(share.revokedAt)}</p> : <div className="top-actions">
             {!share.sentAt && hasActiveShare(share) &&
               <button className="secondary" disabled={busy || activity.state !== "loaded"} onClick={() => void action({ action: "sent", id: share.id })}>{labels.shares.markSent}</button>}
-            <button className="secondary" disabled={busy || activity.state !== "loaded"} onClick={async () => {
+            <button className="secondary" data-tone="danger" disabled={busy || activity.state !== "loaded"} onClick={async () => {
               if (await confirmAction(labels.shares.confirmRevoke)) await action({ action: "revoke", id: share.id });
             }}>{labels.shares.revoke}</button>
           </div>}

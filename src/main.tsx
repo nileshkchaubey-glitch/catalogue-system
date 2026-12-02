@@ -34,7 +34,7 @@ import {
   buyerLink,
 } from "./model";
 import type { Product, Customer, Workspace, Family } from "./model";
-import { Dialog, CategoryIcon, MoreMenu } from "./ui";
+import { Dialog, CategoryIcon, CategoryLabel, MoreMenu, StatusLegend } from "./ui";
 import { CustomerForm, RateForm } from "./forms";
 import { FamilyForm, CollectionForm } from "./family";
 import { Snapshot } from "./snapshot";
@@ -411,7 +411,7 @@ function App({ profile, signOut, checkSession }: {
           </div>
         </header>
         {tab === labels.send ? (
-          <main className="send-page">
+          <main className="send-page"><StatusLegend/>
             <div className="heading">
               <div>
                 <h1 ref={workspaceHeading} tabIndex={-1}>{labels.send}</h1>
@@ -424,7 +424,7 @@ function App({ profile, signOut, checkSession }: {
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
-        ) : <main className="workspace-page">
+        ) : <main className="workspace-page"><StatusLegend/>
           <div className="heading">
             <div>
               {filter && tab === labels.products && (
@@ -632,7 +632,7 @@ function App({ profile, signOut, checkSession }: {
                           category={isLibrary ? departments[c][0] : c}
                         />
                         <div className="grow">
-                          <b>{c}</b>
+                          <b><CategoryLabel category={c} departments={departments}/></b>
                           {isLibrary && (
                             <small>{departments[c].join(" · ")}</small>
                           )}
@@ -674,8 +674,8 @@ function App({ profile, signOut, checkSession }: {
                           </div>
                         </div>
                         {inRates && <dl className="rate-values">
-                          <div><dt>Purchase cost</dt><dd>{p.purchase ? money(p.purchase) : "Pending"}</dd></div>
-                          <div><dt>Selling rate</dt><dd className="rate">{p.rate ? money(p.rate) : "Pending"}</dd></div>
+                          <div data-tone={p.purchase?"neutral":"missing"}><dt>Purchase cost</dt><dd>{p.purchase ? money(p.purchase) : "Pending"}</dd></div>
+                          <div data-tone={p.rate?"neutral":"missing"}><dt>Selling rate</dt><dd className="rate">{p.rate ? money(p.rate) : "Pending"}</dd></div>
                           <div><dt>MRP</dt><dd>{p.mrp ? money(p.mrp) : "Unknown"}</dd></div>
                         </dl>}
                         <div className="row-actions">
@@ -690,9 +690,9 @@ function App({ profile, signOut, checkSession }: {
                               <Send size={15} /> Snapshot
                             </button>
                           )}
-                          <button className="iconbtn" disabled={!revision} aria-label={"Edit " + name}
+                          <button className="secondary edit-action" disabled={!revision} aria-label={"Edit " + name}
                             onClick={() => open(inRates ? { kind: "rate", p } : { kind: "product", family })}>
-                            <Pencil size={16} />
+                            <Pencil size={16} aria-hidden="true" /> Edit
                           </button>
                         </div>
                       </div>;
@@ -725,9 +725,9 @@ function App({ profile, signOut, checkSession }: {
                         <button className="secondary" disabled={!revision} onClick={() => draft(c)}>
                           <Send size={15} /> Quotation
                         </button>
-                        <button className="iconbtn" disabled={!revision} aria-label={"Edit " + c.name}
+                        <button className="secondary edit-action" disabled={!revision} aria-label={"Edit " + c.name}
                           onClick={() => open({ kind: "customer", c })}>
-                          <Pencil size={16} />
+                          <Pencil size={16} aria-hidden="true" /> Edit
                         </button>
                       </div>
                     </div>

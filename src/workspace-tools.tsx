@@ -53,7 +53,7 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
     <p>Paste Name, international phone number, and an optional collection from a spreadsheet. Confirm consent individually before preparing a quotation.</p>
     {review ? <section className="checks" aria-label="Customers to import">
       {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}</p>)}
-    </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} value={text} onChange={event => setText(event.target.value)} /></label>}
+    </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":"missing"} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
     {issue && <p role="alert">{issue}</p>}
     <footer>{review && <button className="secondary" type="button" disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}
       <button className="primary" disabled={busy || !text.trim()}>{review ? `Import ${review.length} customers` : "Review import"}</button></footer>
@@ -66,10 +66,10 @@ function Health({ workspace, edit, images }: { workspace: Workspace; edit: (fami
     { title: "Unverified sizes", match: (_: Family, variant: Variant) => !variant.ready },
     { title: "Missing selling rate", match: (_: Family, variant: Variant) => !variant.rate },
   ];
-  return <div className="fields catalogue-health"><div className="health-overview">{checks.map(({title,match}) => <div key={title} className="health-metric"><small>{title}</small><strong>{workspace.families.filter(f=>f.variants.some(v=>match(f,v))).length}</strong><small>products</small></div>)}</div><button className="secondary" onClick={images}>Open image manager</button>
+  return <div className="fields catalogue-health"><div className="health-overview">{checks.map(({title,match}) => <div key={title} className="health-metric" data-tone={workspace.families.some(f=>f.variants.some(v=>match(f,v)))?(title==="Unverified sizes"?"pending":"missing"):"success"}><small>{title}</small><strong>{workspace.families.filter(f=>f.variants.some(v=>match(f,v))).length}</strong><small>products</small></div>)}</div><button className="secondary" onClick={images}>Open image manager</button>
     {checks.map(({ title, match }) => {
       const affected = workspace.families.filter(family => family.variants.some(variant => match(family, variant)));
-      return <details className="fold" key={title}><summary>{title} ({affected.length} products)</summary>
+      return <details className="fold" key={title} data-tone={affected.length?(title==="Unverified sizes"?"pending":"missing"):"success"}><summary>{title} ({affected.length} products)</summary>
         {affected.length === 0 ? <p>No products need attention.</p> : affected.map(family =>
           <button className="health-product" key={family.id} onClick={() => edit(family)}><span><b>{family.name}</b><small>{family.category}</small></span><span>Review</span></button>)}
       </details>;
@@ -171,7 +171,7 @@ function ImageManager({ workspace, profileId, save }: { workspace: Workspace; pr
     {loading ? <p role="status">Loading images…</p> : <div className="media-manager-grid">
       {shown.map((ref, index) => <label key={ref} className="media-manager-item" data-selected={picked.includes(ref)}>
         <img loading="lazy" src={ref} alt={`Private image ${offset + index + 1}`} />
-        <span><input type="checkbox" checked={picked.includes(ref)} onChange={event => pick(toggle(picked, ref, event.target.checked))} />{used.has(ref) ? "In use" : "Unassigned"}</span>
+        <span data-tone={used.has(ref)?"success":"pending"}><input type="checkbox" checked={picked.includes(ref)} onChange={event => pick(toggle(picked, ref, event.target.checked))} />{used.has(ref) ? "In use" : "Unassigned"}</span>
       </label>)}
       {!shown.length && <p className="media-empty">{issue ? "Image list unavailable. Try loading it again." : "No matching images on this page."}</p>}
     </div>}

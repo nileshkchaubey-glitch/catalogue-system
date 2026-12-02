@@ -6,7 +6,7 @@ import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
 import { prepareFamily } from "./editor";
-import { markedUp, normalizeRate } from "./pricing";
+import { markedUp, normalizeRate, validPrice } from "./pricing";
 import { useState } from "react";
 import type { Ref } from "react";
 import { ImagePlus, Plus } from "lucide-react";
@@ -196,7 +196,7 @@ export function FamilyForm({
         if (event.repeat || busy || document.querySelector("dialog[data-confirm][open]")) return;
         event.currentTarget.requestSubmit();
       }}>
-      <small className="state-pill" role="status">{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
+      <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":"success"}>{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details">
           <h3>Product details</h3>
@@ -204,6 +204,7 @@ export function FamilyForm({
             Product name
             <input
               maxLength={100}
+              required data-field-state={!f.name.trim()?"missing":english(f.name)?"filled":"invalid"} placeholder="Enter product name"
               value={f.name}
               onChange={(e) => set({ ...f, name: e.target.value })}
             />
@@ -254,12 +255,12 @@ export function FamilyForm({
             <section className="sizebox">
               <label>
                 New {adding.toLowerCase()} name
-                <input autoFocus maxLength={100} value={newName} onChange={(e) => N(e.target.value)} />
+                <input autoFocus maxLength={100} value={newName} data-field-state={!newName.trim()?"missing":english(newName)?"filled":"invalid"} placeholder="Enter name" onChange={(e) => N(e.target.value)} />
               </label>
               {adding === "Department" && (
                 <label>
                   First category
-                  <input maxLength={100} value={firstCategory} onChange={(e) => K(e.target.value)} />
+                  <input maxLength={100} value={firstCategory} data-field-state={!firstCategory.trim()?"missing":english(firstCategory)?"filled":"invalid"} placeholder="Enter category" onChange={(e) => K(e.target.value)} />
                 </label>
               )}
               <div className="pills">
@@ -343,8 +344,9 @@ export function FamilyForm({
               Size or variant
               <input
                 maxLength={100}
+                data-field-state={!english(v.variant)?"invalid":v.variant.trim()?"filled":f.variants.length>1?"missing":"optional"}
                 value={v.variant}
-                placeholder="Optional for a single size"
+                placeholder={f.variants.length>1?"Enter size":"Optional for a single size"}
                 onChange={(e) =>
                   patchVariant(v.id, { variant: e.target.value, ...(v.brand?{ready:false}:{}) })
                 }
@@ -374,6 +376,7 @@ export function FamilyForm({
               Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
               <input
                 inputMode="decimal"
+                data-field-state={v.purchase.trim()?(validPrice(v.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost"
                 value={v.purchase}
                 onChange={(e) => patchVariant(v.id, { purchase: e.target.value })}
               />
@@ -382,12 +385,12 @@ export function FamilyForm({
               Selling price per {v.unit.toLowerCase()} (INR) <small>Optional</small>
               <input
                 inputMode="decimal"
-                placeholder="Enter rate for this size"
+                data-field-state={v.rate.trim()?(validPrice(v.rate)?"filled":"invalid"):"missing"} placeholder="Rate pending"
                 value={v.rate}
                 onChange={(e) => patchVariant(v.id, { rate: e.target.value })}
               />
             </label>
-          <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
+          <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
           {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
@@ -432,7 +435,7 @@ export function FamilyForm({
             )}
           </details>
           {readyVariantId && (
-            <p className="muted">{media.photo
+            <p className="muted" data-tone={media.photo?"pending":"missing"}>{media.photo
               ? labels.readiness.check
               : labels.readiness.photoRequired}</p>
           )}
@@ -528,6 +531,7 @@ export function CollectionForm({
         Collection name
         <input
           maxLength={100}
+          required data-field-state={!name.trim()?"missing":english(name)?"filled":"invalid"} placeholder="Enter collection name"
           value={name}
           readOnly={!!current}
           onChange={(e) => N(e.target.value)}

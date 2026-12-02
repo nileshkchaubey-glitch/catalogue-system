@@ -169,7 +169,7 @@ export function Snapshot({
     <div className="draft snapshot">
       <label>
         Product and size
-        <select value={id} onChange={(e) => P(e.target.value)}>
+        <select value={id} data-field-state={id?"filled":"missing"} onChange={(e) => P(e.target.value)}>
           <option value="">Select a verified size</option>
           {eligible.map((p) => (
             <option value={p.id} key={p.id}>

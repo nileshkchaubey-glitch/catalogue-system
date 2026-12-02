@@ -16,15 +16,15 @@ export function EntryPreview({product,variants,readyCount}:{
     <dl className="entry-metrics">
       <div><dt>Variants</dt><dd>{variants.length}</dd></div>
       <div><dt>Brands</dt><dd>{brands.size}</dd></div>
-      <div><dt>Rates set</dt><dd>{rates}/{variants.length}</dd></div>
-      <div><dt>With photo</dt><dd>{mediaCount}/{variants.length}</dd></div>
+      <div data-tone={rates===variants.length?"success":"missing"}><dt>Rates set</dt><dd>{rates}/{variants.length}</dd></div>
+      <div data-tone={mediaCount===variants.length?"success":"missing"}><dt>With photo</dt><dd>{mediaCount}/{variants.length}</dd></div>
     </dl>
   </aside>;
 }
 export function VariantImage({product,variant}:{product:Pick<Family,"photo"|"gallery"|"brandImages">;variant:PreviewVariant}) {
   const media=effectiveMedia(product,variant);
   const label=media.source==="brand"?"Brand photo":media.source==="variant"?"Size photo":media.source==="main"?"Main photo":"No photo";
-  return <span className="entry-variant-photo" title={label}>
+  return <span className="entry-variant-photo" title={label} data-tone={media.photo?"neutral":"missing"}>
     {media.photo?<img src={media.photo} alt=""/>:<ImageIcon size={18} aria-hidden="true"/>}<small>{label}</small>
   </span>;
 }

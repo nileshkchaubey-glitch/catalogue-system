@@ -121,7 +121,7 @@ function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Wo
     finally { setBusy(false); }
   }
 
-  if (job.state === "applied") return <p role="status">Applied {new Date(job.appliedAt!).toLocaleString()} · {job.appliedFamilyIds?.length} private product drafts</p>;
+  if (job.state === "applied") return <p role="status" className="status-message" data-tone="success">Applied {new Date(job.appliedAt!).toLocaleString()} · {job.appliedFamilyIds?.length} private product drafts</p>;
   return <form className="fields" onSubmit={event => { event.preventDefault(); void apply(); }}>
     <p>Check each product you approve. Unknown prices may stay blank. Added products start as private drafts.</p>
     {products.map((product, index) => {
@@ -129,8 +129,8 @@ function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Wo
       return <fieldset className="sizebox" key={index} disabled={busy}>
         <legend>{product.name || "Unnamed product"}</legend>
         <label className="check"><input type="checkbox" checked={product.include} onChange={event => patch(index, { include: event.target.checked })} />Approve this product for draft entry</label>
-        <div className="pair"><label>Product name<input maxLength={100} value={product.name} onChange={event => patch(index, { name: event.target.value })} /><Evidence field={suggested.name} /></label>
-          <label>Category<select value={product.category} onChange={event => patch(index, { category: event.target.value })}>
+        <div className="pair"><label>Product name<input maxLength={100} value={product.name} data-field-state={product.name.trim()?"filled":"missing"} placeholder="Enter product name" onChange={event => patch(index, { name: event.target.value })} /><Evidence field={suggested.name} /></label>
+          <label>Category<select value={product.category} data-field-state={product.category?"filled":"missing"} onChange={event => patch(index, { category: event.target.value })}>
             <option value="">Choose category</option>{categories.map(value => <option key={value}>{value}</option>)}
           </select><Evidence field={suggested.category} /></label></div>
         {product.variants.map((row, position) => {
@@ -138,11 +138,11 @@ function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Wo
           const edit = (value: Partial<typeof row>) => patch(index, { variants: product.variants.map((item, i) => i === position ? { ...item, ...value } : item) });
           return <div className="fast-entry-row" key={position}>
             <label>Size<input maxLength={100} value={row.size} onChange={event => edit({ size: event.target.value })} /><Evidence field={evidence.size} /></label>
-            <label>Unit<select value={row.unit} onChange={event => edit({ unit: event.target.value as SellingUnit })}>
+            <label>Unit<select value={row.unit} data-field-state={row.unit?"filled":"missing"} onChange={event => edit({ unit: event.target.value as SellingUnit })}>
               <option value="">Choose unit</option>{sellingUnits.map(unit => <option key={unit}>{unit}</option>)}
             </select><Evidence field={evidence.unit} /></label>
-            <label>Purchase<input inputMode="decimal" value={row.purchase} onChange={event => edit({ purchase: event.target.value })} /><Evidence field={evidence.purchase} /></label>
-            <label>Selling<input inputMode="decimal" value={row.selling} onChange={event => edit({ selling: event.target.value })} /><Evidence field={evidence.selling} /></label>
+            <label>Purchase<input inputMode="decimal" value={row.purchase} data-field-state={!row.purchase.trim()?"optional":validPrice(row.purchase)?"filled":"invalid"} onChange={event => edit({ purchase: event.target.value })} /><Evidence field={evidence.purchase} /></label>
+            <label>Selling<input inputMode="decimal" value={row.selling} data-field-state={!row.selling.trim()?"missing":validPrice(row.selling)?"filled":"invalid"} onChange={event => edit({ selling: event.target.value })} /><Evidence field={evidence.selling} /></label>
           </div>;
         })}
       </fieldset>;
