@@ -75,6 +75,22 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    assert.equal(await page.evaluate(`${noteButton("Pin note 1")}.getAttribute('aria-pressed')`),"false");
    assert.equal(await page.evaluate(`${noteButton("Move note 1 later")}.disabled`),false);
 
+   const task=el('select[aria-label="Linked task for note 1"]');
+   await page.evaluate(`(()=>{const s=${task};s.value="entry";s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+   await page.click(noteButton("Open linked task for note 1"));await waitFor(()=>page.visible(el("dialog[open]")),"linked entry task opens");
+   await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"linked task closed");
+   await page.click(button("Dock above queue"));
+   await waitFor(()=>page.evaluate("document.querySelector('.smart-notes').dataset.dock==='top'"),"dock above queue");
+   assert.equal(await page.evaluate("Boolean(document.querySelector('.smart-notes').compareDocumentPosition(document.querySelector('.smart-queue'))&Node.DOCUMENT_POSITION_FOLLOWING)"),true);
+   await page.click(navButton("Products"));await waitFor(()=>page.visible(button("New product")),"leave docked notes");
+   await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-note-grid")),"return to docked notes");
+   assert.equal(await page.evaluate("document.querySelector('.smart-notes').dataset.dock"),"top");
+   assert.equal(await page.evaluate(task+".value"),"entry");
+   await page.evaluate(`(()=>{const s=${task};s.value="rates";s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+   assert.equal(await page.evaluate(noteButton("Open linked task for note 1")+".disabled"),true);
+   await page.click(button("Dock below queue"));await waitFor(()=>page.evaluate("document.querySelector('.smart-notes').dataset.dock==='bottom'"),"dock below queue");
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","","Second reminder"]);
+   assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"smart-notes-"+(mobile?"mobile":"desktop")+".png"));
    await page.click(navButton("Send"));await waitFor(()=>page.visible(el(".send-page")),"send");
    assert.equal(await page.evaluate("document.body.innerText.includes('First reminder')"),false);

@@ -9,7 +9,20 @@ import { validPrice } from "./pricing";
 import { CategoryLabel, StatusLegend } from "./ui";
 import { GripPointerSensor } from "./grip-pointer-sensor";
 
-type Note = { id: string; text: string; pinned: boolean };
+const noteTasks = [
+  ["entry","Product entry"],["board","Product board"],["photos","Image manager"],
+  ["review","Catalogue health"],["rates","Pending rates"],["builder","Catalogue builder"],
+  ["customers","Customers"],["share","Send catalogue"],
+] as const;
+type NoteTask = typeof noteTasks[number][0];
+type Note = { id: string; text: string; pinned: boolean; task?: NoteTask };
+type NoteActions = Partial<Record<NoteTask,()=>void>>;
+type NoteDock = "top" | "bottom";
+function validNoteTask(value:unknown): value is NoteTask { return noteTasks.some(([id])=>id===value); }
+function readDock(key:string):NoteDock {
+  try { return localStorage.getItem(key)==="top"?"top":"bottom"; }
+  catch { return "bottom"; }
+}
 
 function readNotes(key: string): Note[] {
   try {
@@ -18,7 +31,7 @@ function readNotes(key: string): Note[] {
     return data
       .filter((note): note is Note => !!note && typeof note.id === "string" && typeof note.text === "string" && typeof note.pinned === "boolean")
       .slice(0, 30)
-      .map(({ id, text, pinned }) => ({ id, text: text.slice(0, 1000), pinned }))
+      .map(({ id, text, pinned, task }) => ({ id, text: text.slice(0, 1000), pinned, ...(validNoteTask(task)?{task}:{}) }))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned));
   } catch {
     return [];
@@ -36,7 +49,7 @@ const closestNoteCenter: CollisionDetection = args => closestCenter({
     container.data.current?.pinned === args.active.data.current?.pinned),
 });
 
-function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePin, remove, move }: {
+function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePin, remove, move, actions, setTask }: {
   note: Note;
   position: number;
   canMoveEarlier: boolean;
@@ -45,6 +58,8 @@ function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePi
   togglePin: () => void;
   remove: () => void;
   move: (delta: number) => void;
+  actions: NoteActions;
+  setTask: (task?:NoteTask)=>void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: note.id, data: { pinned: note.pinned },
@@ -64,6 +79,14 @@ function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePi
       </button>
     </div>
     <textarea aria-label={`Private note ${position}`} rows={4} maxLength={1000} placeholder="Write a catalogue task..." value={note.text} onChange={event => edit(event.target.value)}/>
+    <div className="smart-note-task">
+      <label><span>Linked task</span><select aria-label={`Linked task for note ${position}`} value={note.task??""} onChange={e=>setTask(validNoteTask(e.target.value)?e.target.value:undefined)}>
+        <option value="">No linked task</option>
+        {noteTasks.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+      </select></label>
+      {note.task&&<button type="button" aria-label={`Open linked task for note ${position}`} disabled={!actions[note.task]} onClick={()=>note.task&&actions[note.task]?.()}>Open task</button>}
+      {note.task&&!actions[note.task]&&<small role="status">Task currently unavailable.</small>}
+    </div>
     <div className="smart-note-foot">
       <button type="button" disabled={!canMoveEarlier} onClick={() => move(-1)} aria-label={`Move note ${position} earlier`}>Earlier</button>
       <button type="button" disabled={!canMoveLater} onClick={() => move(1)} aria-label={`Move note ${position} later`}>Later</button>
@@ -72,7 +95,7 @@ function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePi
   </article>;
 }
 
-function PrivateNotes({ ownerId }: { ownerId: string }) {
+function PrivateNotes({ ownerId, dock, toggleDock, actions }: { ownerId: string; dock:NoteDock; toggleDock:()=>void; actions:NoteActions }) {
   const key = "xl.catalogue.notes.v1." + ownerId;
   const contentId = useId();
   const [notes, setNotes] = useState(() => readNotes(key));
@@ -119,10 +142,11 @@ function PrivateNotes({ ownerId }: { ownerId: string }) {
     setNotes(list => reorderNotes(list, list.findIndex(note => note.id === active.id), list.findIndex(note => note.id === over.id)));
   }
 
-  return <section className="smart-panel smart-notes">
+  return <section className="smart-panel smart-notes" data-dock={dock}>
     <header>
       <div><h2>Private notes</h2><p>Pinned notes stay at the front. Drag or use Earlier and Later to arrange notes.</p></div>
       <div className="smart-notes-actions">
+        <button type="button" className="secondary" onClick={toggleDock}>{dock==="top"?"Dock below queue":"Dock above queue"}</button>
         <button type="button" className="secondary" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)}>
           {expanded ? "Collapse notes" : "Expand notes"}
         </button>
@@ -148,6 +172,7 @@ function PrivateNotes({ ownerId }: { ownerId: string }) {
                 canMoveEarlier={notes[index - 1]?.pinned === note.pinned}
                 canMoveLater={notes[index + 1]?.pinned === note.pinned}
                 edit={text => setNotes(list => list.map(item => item.id === note.id ? { ...item, text } : item))}
+                actions={actions} setTask={task=>setNotes(list=>list.map(item=>item.id===note.id?{...item,task}:item))}
                 togglePin={() => togglePin(note)} remove={() => setRemoveId(note.id)} move={delta => move(note.id, delta)}/>)}</div>
             </SortableContext>
           </DndContext>}
@@ -162,6 +187,13 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
   const [search,S]=useState("");
   const [limit,L]=useState(8);
   const queueRef=useRef<HTMLElement>(null);
+  const dockKey="xl.catalogue.notes.dock.v1."+ownerId;
+  const [dock,setDock]=useState<NoteDock>(()=>readDock(dockKey));
+  function toggleDock(){
+    const next=dock==="top"?"bottom":"top";
+    setDock(next);
+    try{localStorage.setItem(dockKey,next)}catch{/* Session-only docking remains available. */}
+  }
   function showQueue(next:Queue){Q(next);S("");L(8);queueRef.current?.scrollIntoView({block:"start",behavior:"instant"})}
   const variants=useMemo(()=>workspace.families.flatMap(variantsOf),[workspace.families]);
   const photoMissing=variants.filter(v=>!v.photo),rateMissing=variants.filter(v=>!v.rate||!validPrice(v.rate));
@@ -171,6 +203,12 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
   const familyById=new Map(workspace.families.map(f=>[f.id,f]));
   function status(v:Product){return [!v.photo?"Photo missing":"",!v.rate||!validPrice(v.rate)?"Rate pending":"",!v.ready?"Review size":""].filter(Boolean)}
   const candidates=variants.filter(v=>(queue==="photos"?!v.photo:queue==="rates"?!v.rate||!validPrice(v.rate):queue==="review"?!v.ready:queue==="ready"?v.ready&&!!v.photo:status(v).length>0)&&[v.name,v.brand,v.variant,v.category].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const noteActions:NoteActions=loaded?{
+    entry:newProduct,board,review,builder,customers,
+    ...(records?{photos}:{}),
+    ...(rateMissing.length?{rates:()=>rates(rateMissing.map(v=>v.id))}:{}),
+    ...(records&&ready.length?{share}:{}),
+  }:{};
   const stats=[
     {label:"Products",value:workspace.families.length,detail:variants.length+(variants.length===1?" variant":" variants"),Icon:Package,tone:"action",run:products},
     {label:"Ready variants",value:ready.length,detail:"Verified with photo",Icon:Check,tone:"success",run:()=>showQueue("ready")},
@@ -187,10 +225,11 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
       <div className="smart-stat-grid">{stats.map(({label,value,detail,Icon,tone,run})=><button type="button" className="smart-stat" data-tone={tone} onClick={run} key={label}><span className="smart-stat-icon"><Icon size={19}/></span><span className="smart-stat-label">{label}</span><strong>{value.toLocaleString("en-IN")}</strong><small>{detail}</small></button>)}</div>
       <div className="smart-dashboard-mid"><section className="smart-panel smart-readiness"><div><p className="smart-eyebrow">BUYER READINESS</p><h2>{percent}% ready</h2><p>{ready.length} of {variants.length} variants verified with photos</p></div><div className="smart-progress" role="progressbar" aria-label="Catalogue readiness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width:percent+"%"}}/></div><div className="smart-progress-foot"><span>{unverified.length} awaiting review</span><button type="button" className="secondary" disabled={!variants.length} onClick={review}>Review catalogue</button></div><small>Rate completeness is tracked separately. Missing counts may overlap.</small></section>
       <section className="smart-panel smart-quick"><header><div><p className="smart-eyebrow">CREATE & SHARE</p><h2>Quick actions</h2></div></header><div className="smart-action-grid"><button type="button" className="secondary" onClick={board}>Visual product board</button><button type="button" className="secondary" onClick={builder}>Catalogue builder</button><button type="button" className="secondary" onClick={importProducts}>Import products</button><button type="button" className="secondary ai-entry-action" onClick={aiImport}>AI-assisted import</button><button type="button" className="secondary" disabled={!records} onClick={photos}>Add photos</button><button type="button" className="secondary" disabled={!rateMissing.length} onClick={()=>rates(rateMissing.map(v=>v.id))}>Fill missing rates</button><button type="button" className="primary" disabled={!records||!ready.length} onClick={share}><Send size={16}/> Share catalogue</button></div></section></div>
+      {dock==="top"&&<PrivateNotes key={ownerId} ownerId={ownerId} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
       <section ref={queueRef} className="smart-panel smart-queue"><header><div><p className="smart-eyebrow">WORK QUEUE</p><h2>{queue==="ready"?"Ready variants":"What needs attention?"}</h2><p>{queue==="ready"?"Verified variants with a photo.":"Open a product to complete its actual details."}</p></div><span className="smart-queue-count">{candidates.length} variants</span></header><div className="smart-queue-toolbar"><div className="smart-filter" role="group" aria-label="Work queue filters">{([["all","All pending"],["photos","Photos"],["rates","Rates"],["review","Review"],["ready","Ready"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={queue===id} onClick={()=>{Q(id);L(8)}}>{label}</button>)}</div><input aria-label="Search pending products" value={search} placeholder="Search pending products" onChange={e=>{S(e.target.value);L(8)}}/></div>
       {candidates.length?<div className="smart-queue-list">{candidates.slice(0,limit).map(v=><article className="smart-queue-item" key={v.id}>{v.photo?<img src={v.photo} alt="" loading="lazy"/>:<div className="smart-missing-photo"><ImagePlus size={22}/></div>}<div className="smart-item-info"><strong>{v.name}</strong><small>{[v.brand,v.variant,v.unit].filter(Boolean).join(" / ")}</small><CategoryLabel category={v.category} departments={workspace.departments}/><div className="smart-item-states">{queue==="ready"&&<span data-tone="success">Ready</span>}{status(v).map(label=><span key={label} data-tone={label==="Review size"?"pending":"missing"}>{label}</span>)}</div></div><button type="button" className="secondary edit-action" onClick={()=>{const family=familyById.get(v.familyId);if(family)edit(family)}}><Pencil size={14}/> Edit</button></article>)}</div>:<div className="smart-empty">{search?"No matching products.":queue==="ready"?"No ready variants yet.":variants.length?"No pending variants in this view.":"Add or import your first product to get started."}</div>}
       {candidates.length>limit&&<button type="button" className="secondary" onClick={()=>L(n=>n+12)}>Show more</button>}</section>
     </>}
-    <PrivateNotes key={ownerId} ownerId={ownerId}/>
+    {(dock==="bottom"||!loaded)&&<PrivateNotes key={ownerId} ownerId={ownerId} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
   </main>;
 }
