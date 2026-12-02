@@ -54,6 +54,7 @@ import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser"
 import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
 import { mrpFields } from "../shared/mrp.mjs";
+import { SmartDashboard } from "./smart-dashboard";
 import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family; readyVariantId?: string }
@@ -72,6 +73,7 @@ type Modal =
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
 const navigation = [
+  { name: "Dashboard", Icon: LayoutGrid },
   { name: labels.products, Icon: LibraryBig },
   { name: labels.rates, Icon: Tags },
   { name: labels.customers, Icon: Users },
@@ -410,7 +412,13 @@ function App({ profile, signOut, checkSession }: {
             <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
           </div>
         </header>
-        {tab === labels.send ? (
+        {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} loaded={!!revision} records={recordTransport.current}
+          issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
+          importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})}
+          photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
+          rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={family=>open({kind:"product",family})}
+          products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)}/>
+        : tab === labels.send ? (
           <main className="send-page"><StatusLegend/>
             <div className="heading">
               <div>

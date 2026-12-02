@@ -249,6 +249,20 @@ async function newPage(debug, origin, { width, height, mobile = false }) {
   }
   return {
     errors, outside, navigate, evaluate, visible, click, focus,
+    async drag(from,to) {
+      const points=await evaluate("(()=>{const a="+from+",b="+to+";if(!a||!b)throw Error('Drag target missing');const r=a.getBoundingClientRect(),s=b.getBoundingClientRect();return [{x:r.x+r.width/2,y:r.y+r.height/2},{x:s.x+s.width/2,y:s.y+s.height/2}]})()");
+      const [start,end]=points;
+      if(mobile) await send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[start]});
+      else await send("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",buttons:1,clickCount:1,...start});
+      for(let i=1;i<=10;i++){
+        const point={x:start.x+(end.x-start.x)*i/10,y:start.y+(end.y-start.y)*i/10};
+        if(mobile)await send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[point]});
+        else await send("Input.dispatchMouseEvent",{type:"mouseMoved",button:"left",buttons:1,...point});
+        await new Promise(resolve=>setTimeout(resolve,25));
+      }
+      if(mobile)await send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      else await send("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",buttons:0,clickCount:1,...end});
+    },
     async screenshot(path) {
       const { data } = await send("Page.captureScreenshot", { format: "png" });
       await writeFile(path, Buffer.from(data, "base64"));

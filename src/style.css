@@ -1770,3 +1770,64 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .shell label:has(> input[data-field-state="invalid"]) {color:var(--status-missing);}
 
 .shell .edit-action {color:var(--status-action);background:var(--status-action-bg);border-color:var(--status-action-line);white-space:nowrap;}
+
+/* Smart workspace foundation. Shared semantic colours stay authoritative. */
+.smart-dashboard {max-width:1520px;margin-inline:auto;display:grid;gap:18px;align-content:start;}
+.smart-dashboard-heading {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:4px 0;}
+.smart-dashboard-heading h1 {font-size:clamp(28px,3vw,40px);letter-spacing:-.045em;margin:3px 0 6px;line-height:1.12;}
+.smart-dashboard-heading p,.smart-panel p {color:#64748b;margin:4px 0;}
+.smart-dashboard .smart-eyebrow {font-size:10px;letter-spacing:.15em;font-weight:750;color:#6366a1;margin:0 0 5px;}
+.smart-dashboard .status-legend {margin:0;}
+.smart-stat-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.shell .smart-stat {min-width:0;display:grid;gap:7px;justify-items:start;text-align:left;background:white;border:1px solid #e2e8f0;border-radius:14px;padding:15px 16px;box-shadow:0 2px 6px #17255408;color:#172033;transition:box-shadow .18s,transform .18s,border-color .18s;}
+.shell .smart-stat:hover {transform:translateY(-2px);box-shadow:0 6px 18px #17255412;border-color:var(--tone-line);}
+.smart-stat-icon {display:grid;place-items:center;width:34px;height:34px;color:var(--tone-ink);background:var(--tone-bg);border-radius:9px;}
+.smart-stat-label {font-size:13px;font-weight:650;color:#475569;}
+.smart-stat strong {font-size:29px;letter-spacing:-.04em;line-height:1.1;color:var(--tone-ink);font-variant-numeric:tabular-nums;}
+.smart-stat small {font-size:12px;color:#64748b;overflow-wrap:anywhere;}
+.smart-dashboard-mid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;}
+.smart-panel {min-width:0;display:grid;gap:14px;align-content:start;background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:17px;box-shadow:0 2px 6px #17255408;}
+.smart-panel>header {display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
+.smart-panel h2 {font-size:18px;letter-spacing:-.025em;margin:0;line-height:1.25;}
+.smart-readiness h2 {font-size:28px;color:#166534;}
+.smart-progress {height:10px;overflow:hidden;background:#e2e8f0;border-radius:99px;}
+.smart-progress>span {height:100%;display:block;background:#16a34a;border-radius:99px;transition:width .25s ease;}
+.smart-progress-foot {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.smart-readiness small {color:#64748b;font-size:12px;}
+.smart-action-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.smart-action-grid button {min-width:0;min-height:44px;white-space:normal;}
+.smart-action-grid button:last-child {grid-column:1/-1;}
+.smart-queue-count {color:#475569;background:#f1f5f9;border-radius:20px;padding:5px 10px;font-size:12px;}
+.smart-queue-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:10px;}
+.smart-queue-toolbar input {flex:1;min-width:160px;max-width:100%;}
+.smart-filter {display:flex;gap:4px;flex-wrap:wrap;}
+.shell .smart-filter button {min-height:36px;border:1px solid transparent;background:#f1f5f9;border-radius:7px;color:#475569;padding:7px 10px;}
+.shell .smart-filter button[aria-pressed=true] {background:#eef2ff;color:#3730a3;border-color:#c7d2fe;font-weight:650;}
+.smart-queue-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.smart-queue-item {display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #e2e8f0;border-radius:10px;transition:border-color .18s;}
+.smart-queue-item:hover {border-color:#a5b4fc;}
+.smart-queue-item img,.smart-missing-photo {flex:none;width:54px;height:54px;border-radius:8px;object-fit:contain;}
+.smart-missing-photo {display:grid;place-items:center;background:var(--status-missing-bg);color:var(--status-missing);}
+.smart-item-info {flex:1;display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;}
+.smart-item-info small {color:#64748b;}
+.smart-item-info .category-label {justify-self:start;}
+.smart-item-states {display:flex;flex-wrap:wrap;gap:4px;}
+.smart-item-states span {font-size:10px;font-weight:650;padding:3px 5px;border-radius:5px;background:var(--tone-bg);color:var(--tone-ink);}
+.smart-empty {padding:22px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:9px;text-align:center;color:#64748b;}
+.smart-local-note {font-size:12px;}
+.smart-note-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px;align-items:start;}
+.smart-note {min-width:0;background:#fffbeb;border:1px solid #e9d28d;border-radius:10px;padding:10px;position:relative;box-shadow:0 2px 5px #78350f12;}
+.smart-note[data-pinned=true] {border-top:4px solid #d97706;}
+.smart-note[data-dragging=true] {box-shadow:0 9px 22px #33415533;}
+.smart-note-head,.smart-note-foot,.smart-confirm {display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
+.shell .smart-note button {min-height:32px;font-size:12px;padding:5px 7px;color:#78350f;background:transparent;border:1px solid #e9d28d;border-radius:5px;}
+.shell .smart-note .note-grip {touch-action:none;cursor:grab;user-select:none;}
+.shell .smart-note .note-grip:active {cursor:grabbing;}
+.shell .smart-note .note-delete {color:#b42318;}
+.shell .smart-note textarea {background:transparent;border:0;padding:9px 2px;width:100%;min-height:88px;color:#59421b;resize:vertical;}
+.smart-confirm {background:#fff1f0;border:1px solid #f2a49e;border-radius:8px;padding:10px;}
+@media(min-width:1300px) {.smart-stat-grid{grid-template-columns:repeat(6,minmax(0,1fr));}}
+@media(max-width:1050px) {.smart-queue-list{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:760px) {.smart-dashboard-mid{grid-template-columns:minmax(0,1fr);}.smart-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.smart-dashboard{gap:12px;}.smart-panel{padding:13px;}.shell .smart-stat{padding:12px;}.smart-stat strong{font-size:25px;}}
+@media(max-width:620px) {.shell .rail nav button{min-width:0;padding:4px 2px;font-size:10px;}.shell .rail nav button svg{flex:none;}.smart-note-grid{grid-template-columns:minmax(0,1fr);}}
+@media(prefers-reduced-motion:reduce) {.smart-dashboard *{transition:none!important;animation:none!important;}.shell .smart-stat:hover{transform:none;}}
