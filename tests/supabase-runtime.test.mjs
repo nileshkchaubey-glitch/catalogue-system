@@ -114,9 +114,28 @@ test("runtime preparation rejects incompatible CLI, remote Docker, and mismatche
 test("runtime verification requires exact running local container image and project label", () => localEnvironment(() => {
   const { run, calls } = fixture();
   assert.match(verifyPinnedRuntime(run), /linux\/amd64 manifest sha256:/);
-  assert.equal(calls[2].args.at(-1), database.configDigest);
-  assert.equal(calls.at(-1).args.at(-1), databaseContainer);
+  assert.equal(calls[2].args.at(-1), databaseContainer);
+  assert.equal(calls.at(-1).args.at(-1), database.configDigest);
   for (const container of [database.configDigest + "|exited|" + disposableProject, database.configDigest + "|running|unrelated", "sha256:unexpected|running|" + disposableProject]) {
     assert.throws(() => verifyPinnedRuntime(fixture({ container }).run), RuntimeFailure);
   }
+}));
+
+
+test("Docker containerd image store accepts only the exact pinned manifest and platform", () => localEnvironment(() => {
+  const manifestImage = database.manifestDigest + "|" + database.platform;
+  const manifestContainer = database.manifestDigest + "|running|" + disposableProject;
+  const { run, calls } = fixture({ image: manifestImage, container: manifestContainer });
+  preparePinnedRuntime(run);
+  assert.match(verifyPinnedRuntime(run), new RegExp("running image ID " + database.manifestDigest));
+  assert.equal(calls.at(-1).args.at(-1), database.manifestDigest);
+  for (const wrong of [
+    { image: database.manifestDigest + "|linux/arm64", container: manifestContainer },
+    { image: "sha256:unexpected|" + database.platform, container: manifestContainer },
+    { image, container: manifestContainer },
+    { image: manifestImage, container: database.configDigest + "|running|" + disposableProject },
+  ]) {
+    assert.throws(() => verifyPinnedRuntime(fixture(wrong).run), RuntimeFailure);
+  }
+  assert.throws(() => preparePinnedRuntime(fixture({ image: database.manifestDigest + "|linux/arm64" }).run), RuntimeFailure);
 }));

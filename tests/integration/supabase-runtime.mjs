@@ -43,9 +43,16 @@ function assertLocalTools(run) {
 function assertImage(run, reference) {
   const actual = command(run, "docker", ["image", "inspect", "--format", imageFormat, reference],
     "The pinned Docker image reference is unavailable.");
-  if (actual !== database.configDigest + "|" + database.platform) {
+  // The classic Docker image store reports the config digest as the image ID.
+  // The containerd image store (Docker 29) reports the immutable manifest
+  // digest instead; that exact digest commits to the config and layers.
+  // Never accept a mutable tag, an arbitrary digest or a different platform.
+  const [id, platform, extra] = actual.split("|");
+  if (extra !== undefined || platform !== database.platform ||
+      ![database.configDigest, database.manifestDigest].includes(id)) {
     throw new RuntimeFailure("The database image ID or platform differs from the runtime pin.");
   }
+  return id;
 }
 
 function describePullFailure(result) {
@@ -90,14 +97,16 @@ export function preparePinnedRuntime(run = localCommand, report = () => {}) {
 
 export function verifyPinnedRuntime(run = localCommand) {
   assertLocalTools(run);
-  assertImage(run, database.configDigest);
   const actual = command(run, "docker", [
     "inspect", "--type", "container", "--format",
     '{{.Image}}|{{.State.Status}}|{{index .Config.Labels "com.supabase.cli.project"}}',
     databaseContainer,
   ], "The disposable Supabase database container is unavailable.");
-  if (actual !== database.configDigest + "|running|" + disposableProject) {
+  const [id, state, project, extra] = actual.split("|");
+  if (extra !== undefined || state !== "running" || project !== disposableProject ||
+      ![database.configDigest, database.manifestDigest].includes(id) ||
+      assertImage(run, id) !== id) {
     throw new RuntimeFailure("The running disposable database differs from the runtime pin.");
   }
-  return database.platform + " manifest " + database.manifestDigest + " | running image ID " + database.configDigest;
+  return database.platform + " manifest " + database.manifestDigest + " | running image ID " + id;
 }
