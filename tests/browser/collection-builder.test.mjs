@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {join} from "node:path";
+import {createLocalFixture,owners} from "./local-fixture.mjs";
+import {launchChromium,waitFor} from "./chromium.mjs";
+const button=(label,scope="body")=>'[...document.querySelectorAll('+JSON.stringify(scope+" button")+')].find(e=>e.textContent.trim()==='+JSON.stringify(label)+'&&!e.disabled&&e.getClientRects().length)';
+const el=s=>"document.querySelector("+JSON.stringify(s)+")";
+test("collection builder drag, touch fallback, ready-only preview and saved share selection", {timeout:60000},async t=>{
+ const app=await createLocalFixture(t,{relational:true}),browser=await launchChromium(),owner=owners.desktop;
+ t.after(()=>browser.close());
+ const base=structuredClone(app.rows.get(owner.id).document.families[0]);
+ for(const mobile of [false,true]){
+  const draft={...structuredClone(base),id:"builder-draft",name:"Unverified builder product",collections:[],variants:base.variants.map(v=>({...v,id:"builder-draft-size",ready:false}))};
+  app.rows.get(owner.id).document.families=[structuredClone(base),draft];
+  const page=await browser.newPage(app.origin,mobile?{width:390,height:844,mobile:true}:{width:1366,height:900});
+  try{
+   await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");
+   await page.focus(el("input[name=email]"));await page.type(owner.email);
+   await page.focus(el("input[name=password]"));await page.type(owner.password);
+   await page.click(button("Sign in"));await waitFor(()=>page.visible(button("Catalogue builder")),"workspace");
+   await page.click(button("Catalogue builder"));await waitFor(()=>page.visible(el(".collection-builder")),"builder");
+   const name="Builder "+(mobile?"mobile":"desktop");
+   await page.focus(el(".collection-builder input[placeholder='Enter collection name']"));await page.type(name);
+   const readyDrag='button[aria-label='+JSON.stringify("Drag "+base.name)+']';
+   if(!mobile){
+     await page.evaluate("document.querySelector('.builder-layout').scrollIntoView({block:'center'})");
+     await page.drag(el(readyDrag),el(".builder-lane:nth-child(2)"));
+     await waitFor(()=>page.evaluate("document.querySelectorAll('.builder-lane:nth-child(2) .builder-product').length===1"),"drag staged");
+     await new Promise(resolve=>setTimeout(resolve,100));
+   }else{
+     await page.click(el('button[aria-label='+JSON.stringify("Add "+base.name)+']'));
+   }
+   assert.equal(app.rows.get(owner.id).document.collections.includes(name),false);
+   await page.click(el('button[aria-label="Add Unverified builder product"]'));
+   await page.click(button("Show preview"));
+   await waitFor(()=>page.visible(el(".builder-preview-items")),"preview");
+   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.builder-preview-items b')].map(e=>e.textContent)"),[base.name]);
+   assert.equal(await page.evaluate("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth+2"),true);
+   if(process.env.CATALOGUE_SCREENSHOT_DIR)await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"collection-builder-"+(mobile?"mobile":"desktop")+".png"));
+   await page.click(button("Save & Share"));
+   await waitFor(()=>page.visible(el(".send-page .buyer-shares")),"share view");
+   assert.equal(await page.evaluate("document.querySelector('.buyer-shares select').value"),"collection:"+name);
+   assert.equal(app.rows.get(owner.id).document.families.filter(f=>f.collections.includes(name)).length,2);
+   await page.click(button("Prepare link",".send-page"));
+   await waitFor(()=>page.visible(button("Copy link",".send-page")),"link prepared");
+   const share=app.shares.get(owner.id)[0];
+   assert.equal(share.payload.title,name);
+   assert.deepEqual(share.payload.items.map(v=>v.name),[base.name]);
+   assert.equal("rate" in share.payload.items[0],false);
+   assert.equal("photo" in share.payload.items[0],false);
+   assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
+  }finally{await page.close()}
+ }
+});

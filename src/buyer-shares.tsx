@@ -101,14 +101,15 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
   };
 }
 
-export function BuyerShares({ workspace, profileId, activity, inline = false }: {
+export function BuyerShares({ workspace, profileId, activity, inline = false, initialCollection }: {
   workspace: Workspace;
   profileId: string;
   activity: ReturnType<typeof useBuyerShareActivity>;
   inline?: boolean;
+  initialCollection?: string;
 }) {
   const { shares, refresh, prepared, setPrepared, rememberPreparation } = activity;
-  const [selection, select] = useState(() => prepared?.content ?? "collection:" + fullCatalog);
+  const [selection, select] = useState(() => initialCollection ? "collection:"+initialCollection : prepared?.content ?? "collection:" + fullCatalog);
   const [days, setDays] = useState(() => prepared?.days ?? 7);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");

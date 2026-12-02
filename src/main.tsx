@@ -36,7 +36,8 @@ import {
 import type { Product, Customer, Workspace, Family } from "./model";
 import { Dialog, CategoryIcon, CategoryLabel, MoreMenu, StatusLegend } from "./ui";
 import { CustomerForm, RateForm } from "./forms";
-import { FamilyForm, CollectionForm } from "./family";
+import { FamilyForm } from "./family";
+import { CollectionBuilder } from "./collection-builder";
 import { Snapshot } from "./snapshot";
 import { confirmAction } from "./confirm";
 import { SessionBoundary } from "./session";
@@ -122,6 +123,7 @@ function App({ profile, signOut, checkSession }: {
   const [browseMode, setBrowseMode] = useState<"products" | "collections" | "departments">("products");
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
   const [boardOnOpen,setBoardOnOpen]=useState(false);
+  const [shareGroup,setShareGroup]=useState("");
   const [data, S] = useState<Workspace>(empty),
     [revision, R] = useState(""),
     [issue, E] = useState(""),
@@ -258,6 +260,7 @@ function App({ profile, signOut, checkSession }: {
     setBrowseMode("products");
     setBrowseFilters({});
     setBoardOnOpen(false);
+    setShareGroup("");
     window.scrollTo(0, 0);
   };
   const viewFilter = (v: string, kind: typeof scope = "collection") => {
@@ -419,7 +422,7 @@ function App({ profile, signOut, checkSession }: {
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
           rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={family=>open({kind:"product",family,drawer:true})}
-          board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)}/>
+          board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)} builder={()=>open({kind:"collection"})}/>
         : tab === labels.send ? (
           <main className="send-page"><StatusLegend/>
             <div className="heading">
@@ -430,7 +433,7 @@ function App({ profile, signOut, checkSession }: {
             </div>
             <div className="send-panel">
               {revision && recordTransport.current
-                ? <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} inline />
+                ? <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
@@ -514,6 +517,7 @@ function App({ profile, signOut, checkSession }: {
               <small>{quantity(data.families.length, "product")} · {readyVariants} of {products.length} variants ready</small>
             </div>
             <div className="assembly-actions">
+              <button type="button" className="secondary" onClick={()=>open({kind:"collection"})}>Catalogue builder</button>
               <button type="button" className="secondary" onClick={() => open({ kind: "excel" })}>Import products</button>
               <button type="button" className="secondary ai-entry-action" onClick={() => open({ kind: "excel", assisted: true })}>AI-assisted import</button>
               {recordTransport.current && <button type="button" className="secondary"
@@ -860,7 +864,7 @@ function App({ profile, signOut, checkSession }: {
           restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
             ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":"workspace-editor wide-entry-editor"
-            : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
+            : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "collection"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && (
             <FamilyForm
@@ -902,11 +906,12 @@ function App({ profile, signOut, checkSession }: {
             />
           )}
           {modal.kind === "collection" && (
-            <CollectionForm
+            <CollectionBuilder
               current={modal.current}
-              families={data.families}
-              groups={data.collections}
-              close={() => D(null)}
+              workspace={data}
+              formRef={productForm}
+              close={()=>D(null)} cancel={()=>void closeDialog()}
+              onShare={recordTransport.current?(name)=>{shareActivity.setPrepared(null);D(null);navigate(labels.send);setShareGroup(name)}:undefined}
               onSave={(name, ids) =>
                 save(
                   {
