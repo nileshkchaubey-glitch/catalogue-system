@@ -1,5 +1,7 @@
 # Catalogue Studio dedicated AWS runtime identity — provisioning gate
 
+For owner setup on the Dell, see the [AWS pilot setup guide](aws-pilot-dell-setup.md).
+
 Initial status (superseded by provisioning checkpoint below): policy prepared and local role-identity verification tested; no IAM role, trust, access key, or hosted binding provisioned.
 
 The authorized account inventory returned a root connector identity, one existing Bedrock API-key user and unrelated service/QA roles, with no Catalogue Studio runtime role or existing OIDC provider. Root credentials, the existing key user, and other projects' roles must not be reused. Do not assume a trust principal. A dedicated workload identity or separately approved non-root provisioning principal is required before creating a trust relationship; no account-wide root principal or wildcard trust. No permanent keys.

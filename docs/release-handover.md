@@ -2,8 +2,14 @@
 
 ## Production release
 
+The current production release is [Catalogue Studio core v0.2.0](core-release-20261203.md).
+Its release record identifies the deployed commit, acceptance checks, rollback
+version and optional AWS pilot status.
+
+### Initial production release
+
 Catalogue Studio [v0.1.0](https://github.com/nileshkchaubey-glitch/catalogue-system/releases/tag/v0.1.0)
-is live on the [production Worker](https://catalogue-studio.nileshk-chaubey.workers.dev/).
+was the initial release on the [production Worker](https://catalogue-studio.nileshk-chaubey.workers.dev/).
 The release tag and GitHub main resolved to
 `264eb1763c49d9b6f41d4cc24911e2296de6b5f9` when the onboarding branch was started.
 
