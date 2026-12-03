@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef, useId } from "react";
+import { useMemo, useState, useRef, useId } from "react";
 import { DndContext, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
@@ -13,16 +13,12 @@ import { GripPointerSensor } from "./grip-pointer-sensor";
 import { ReadinessProgress } from "./readiness-progress";
 import { confirmAction } from "./confirm";
 
-const noteTasks = [
-  ["entry","Product entry"],["board","Product board"],["photos","Image manager"],
-  ["review","Catalogue health"],["rates","Pending rates"],["builder","Catalogue builder"],
-  ["customers","Customers"],["share","Send catalogue"],
-] as const;
-type NoteTask = typeof noteTasks[number][0];
-type Note = { id: string; text: string; pinned: boolean; task?: NoteTask };
-type NoteActions = Partial<Record<NoteTask,()=>void>>;
+import type { PrivateNoteSync } from "./use-private-notes";
+import { maxNoteLength, maxNotes, noteTasks, validNoteTask } from "../shared/private-notes.mjs";
+import type { Note, NoteTask } from "../shared/private-notes.mjs";
+
+type NoteActions = Partial<Record<NoteTask, () => void>>;
 type NoteDock = "top" | "bottom";
-function validNoteTask(value:unknown): value is NoteTask { return noteTasks.some(([id])=>id===value); }
 function readDock(key:string):NoteDock {
   try { return localStorage.getItem(key)==="top"?"top":"bottom"; }
   catch { return "bottom"; }
@@ -31,20 +27,6 @@ function readDock(key:string):NoteDock {
 function storePosition(key: string, position: NoteDock) {
   try { localStorage.setItem(key, position); }
   catch { /* Keep the setting for the current session. */ }
-}
-
-function readNotes(key: string): Note[] {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) || "[]");
-    if (!Array.isArray(data)) return [];
-    return data
-      .filter((note): note is Note => !!note && typeof note.id === "string" && typeof note.text === "string" && typeof note.pinned === "boolean")
-      .slice(0, 30)
-      .map(({ id, text, pinned, task }) => ({ id, text: text.slice(0, 1000), pinned, ...(validNoteTask(task)?{task}:{}) }))
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned));
-  } catch {
-    return [];
-  }
 }
 
 function reorderNotes(notes: Note[], from: number, to: number) {
@@ -82,13 +64,13 @@ function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePi
   return <article ref={setNodeRef} className="smart-note" data-pinned={note.pinned} data-dragging={isDragging} style={style}>
     <div className="smart-note-head">
       <button ref={setActivatorNodeRef} type="button" className="note-grip" {...attributes} {...listeners} aria-label={`Drag note ${position}`}>
-        <span aria-hidden="true">::</span> Move
+        <span aria-hidden="true">::</span> Drag
       </button>
       <button type="button" className="note-pin" aria-label={`Pin note ${position}`} aria-pressed={note.pinned} onClick={togglePin}>
         Pin {note.pinned && <Check size={14} aria-hidden="true"/>}
       </button>
     </div>
-    <textarea aria-label={`Private note ${position}`} rows={4} maxLength={1000} placeholder="Write a catalogue task..." value={note.text} onChange={event => edit(event.target.value)}/>
+    <textarea aria-label={`Private note ${position}`} rows={4} maxLength={maxNoteLength} placeholder="Write a catalogue task..." value={note.text} onChange={event => edit(event.target.value)}/>
     <div className="smart-note-task">
       <label><span>Linked task</span><select aria-label={`Linked task for note ${position}`} value={note.task??""} onChange={e=>setTask(validNoteTask(e.target.value)?e.target.value:undefined)}>
         <option value="">No linked task</option>
@@ -108,28 +90,23 @@ function NoteCard({ note, position, canMoveEarlier, canMoveLater, edit, togglePi
   </article>;
 }
 
-function PrivateNotes({ ownerId, dock, toggleDock, actions }: { ownerId: string; dock:NoteDock; toggleDock:()=>void; actions:NoteActions }) {
-  const key = "xl.catalogue.notes.v1." + ownerId;
+function PrivateNotes({ sync, dock, toggleDock, actions }: {
+  sync: PrivateNoteSync;
+  dock: NoteDock;
+  toggleDock: () => void;
+  actions: NoteActions;
+}) {
   const contentId = useId();
-  const [notes, setNotes] = useState(() => readNotes(key));
+  const { mode, notes, changeNotes: setNotes } = sync;
   const [expanded, setExpanded] = useState(true);
-  const [storageError, setStorageError] = useState(false);
-
   const sensors = useSensors(useSensor(GripPointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(notes));
-      setStorageError(false);
-    } catch {
-      setStorageError(true);
-    }
-  }, [key, notes]);
+  const isSynced = mode === "synced";
+  const canEdit = !isSynced || !!sync.remote && sync.busy !== "write" && !sync.conflict;
 
   function addNote(source?: Note) {
     const note = { id: crypto.randomUUID(), text: source?.text ?? "", task: source?.task, pinned: false };
     setNotes(list => {
-      if (list.length >= 30) return list;
+      if (list.length >= maxNotes) return list;
       const index = list.filter(item => item.pinned).length;
       return [...list.slice(0, index), note, ...list.slice(index)];
     });
@@ -164,14 +141,44 @@ function PrivateNotes({ ownerId, dock, toggleDock, actions }: { ownerId: string;
         <button type="button" className="secondary" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(value => !value)}>
           {expanded ? "Collapse notes" : "Expand notes"}
         </button>
-        <button type="button" className="secondary" disabled={notes.length >= 30} onClick={() => addNote()}><Plus size={15}/> Add note</button>
+        <button type="button" className="secondary" disabled={!canEdit || notes.length >= maxNotes} onClick={() => addNote()}><Plus size={15}/> Add note</button>
       </div>
     </header>
-    {storageError && <p role="alert">Local storage is unavailable. Notes will be lost when this page closes.</p>}
+    {!isSynced && sync.storageError && <p role="alert">Local storage is unavailable. Device notes are available until this workspace closes.</p>}
     <div id={contentId} className="smart-notes-content" hidden={!expanded}>
       {expanded && <>
-        <p className="smart-local-note">Stored on this browser only. Not synced or shared with buyers. Avoid confidential details on shared devices.</p>
-        {!notes.length ? <div className="smart-empty">No notes yet. Add a reminder for your next catalogue task.</div> :
+        <div className="smart-notes-actions" role="group" aria-label="Private note location">
+          <button type="button" className="secondary" aria-pressed={!isSynced} onClick={() => sync.switchMode("device")}>This browser</button>
+          <button type="button" className="secondary" aria-pressed={isSynced} onClick={() => sync.switchMode("synced")}>Synced notes</button>
+        </div>
+        {!isSynced ? <p className="smart-local-note">Device notes stay in this browser. To copy them to your owner account, open Synced notes.</p> : <>
+          <p className="smart-local-note">Synced notes are private to your owner account. Save changes to open them on another device.</p>
+          {sync.issue && <p role="alert">{sync.issue}</p>}
+          {sync.conflict && <section className="smart-confirm" aria-label="Notes sync conflict">
+            <p role="alert">Notes changed on another device. Review the saved version and choose which version to keep.</p>
+            <details>
+              <summary>Review latest synced notes ({sync.conflict.notes.length})</summary>
+              {sync.conflict.notes.length ? <ul>{sync.conflict.notes.map(note => <li key={note.id}>{note.text || "Empty note"}</li>)}</ul> : <p>No synced notes.</p>}
+            </details>
+            <button type="button" className="secondary" disabled={sync.busy === "write"} onClick={async () => {
+              if (await confirmAction("Discard this device’s unsaved synced edits and load the latest synced notes?")) sync.useSyncedVersion();
+            }}>Load synced version</button>
+            <button type="button" className="secondary" disabled={sync.busy === "write"} onClick={async () => {
+              if (await confirmAction("Replace the latest synced notes with the version shown on this device?")) await sync.save(true);
+            }}>Save my version</button>
+          </section>}
+          {!sync.conflict && <div className="smart-notes-actions">
+            {sync.remote && sync.hasDeviceNotes && <button type="button" className="secondary" disabled={!!sync.busy}
+              onClick={() => sync.copyDeviceNotes()}>Copy device notes</button>}
+            {sync.remote && <button type="button" className="secondary" disabled={!sync.dirty || !!sync.busy}
+              onClick={() => void sync.save()}>Save synced notes</button>}
+            {!sync.dirty && <button type="button" className="secondary" disabled={!!sync.busy}
+              onClick={() => void sync.refresh()}>{sync.issue ? "Retry loading notes" : "Refresh notes"}</button>}
+          </div>}
+          <p role="status">{sync.busy === "write" ? "Saving synced notes…" : sync.status || (sync.dirty ? "Unsaved synced changes" : sync.busy === "read" && !sync.remote ? "Loading synced notes…" : "")}</p>
+        </>}
+        {(!isSynced || sync.remote) && (!notes.length ? <div className="smart-empty">No notes yet. Add a reminder for your next catalogue task.</div> :
+          <fieldset className="private-note-editor" disabled={!canEdit}>
           <DndContext sensors={sensors} collisionDetection={closestNoteCenter} onDragEnd={end}>
             <SortableContext items={notes.map(note => note.id)} strategy={rectSortingStrategy}>
               <div className="smart-note-grid">{notes.map((note, index) => <NoteCard key={note.id} note={note} position={index + 1}
@@ -180,18 +187,18 @@ function PrivateNotes({ ownerId, dock, toggleDock, actions }: { ownerId: string;
                 edit={text => setNotes(list => list.map(item => item.id === note.id ? { ...item, text } : item))}
                 actions={actions} setTask={task=>setNotes(list=>list.map(item=>item.id===note.id?{...item,task}:item))}
                 togglePin={() => togglePin(note)} remove={async () => {
-                  if (await confirmAction("Delete this private note from this browser?"))
+                  if (await confirmAction(isSynced ? "Remove this note? Save synced notes to apply the deletion across devices." : "Delete this private note from this browser?"))
                     setNotes(list => list.filter(item => item.id !== note.id));
-                }} duplicate={notes.length < 30 ? () => addNote(note) : undefined} move={delta => move(note.id, delta)}/>)}</div>
+                }} duplicate={notes.length < maxNotes ? () => addNote(note) : undefined} move={delta => move(note.id, delta)}/>)}</div>
             </SortableContext>
-          </DndContext>}
+          </DndContext></fieldset>)}
       </>}
     </div>
   </section>;
 }
 
 type Queue = "all"|"photos"|"rates"|"review"|"ready";
-export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,newProduct,importProducts,aiImport,evidence,photos,review,rates,edit,productActions,board,products,collections,customers,share,builder}:{workspace:Workspace;ownerId:string;loaded:boolean;records:boolean;issue:string;refresh:()=>void;newProduct:()=>void;importProducts:()=>void;aiImport:()=>void;evidence:()=>void;photos:()=>void;review:()=>void;rates:(ids:string[])=>void;edit:(family:Family,variantId?:string)=>void;productActions:ProductActions;board:()=>void;products:()=>void;collections:()=>void;customers:()=>void;share:()=>void;builder:()=>void}) {
+export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,refresh,newProduct,importProducts,aiImport,evidence,photos,review,rates,edit,productActions,board,products,collections,customers,share,builder}:{workspace:Workspace;ownerId:string;noteSync:PrivateNoteSync;loaded:boolean;records:boolean;issue:string;refresh:()=>void;newProduct:()=>void;importProducts:()=>void;aiImport:()=>void;evidence:()=>void;photos:()=>void;review:()=>void;rates:(ids:string[])=>void;edit:(family:Family,variantId?:string)=>void;productActions:ProductActions;board:()=>void;products:()=>void;collections:()=>void;customers:()=>void;share:()=>void;builder:()=>void}) {
   const [queue,Q]=useState<Queue>("all");
   const [search,S]=useState("");
   const [limit,L]=useState(8);
@@ -260,11 +267,11 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
     {!loaded?<p role="status">Loading workspace...</p>:<>
       <div className="smart-stat-grid">{stats.map(({label,value,detail,Icon,tone,run})=><button type="button" className="smart-stat" data-tone={tone} onClick={run} key={label}><span className="smart-stat-icon"><Icon size={19}/></span><span className="smart-stat-label">{label}</span><strong>{value.toLocaleString("en-IN")}</strong><small>{detail}</small></button>)}</div>
       <div className="smart-dashboard-mid" data-stack={stackPanels}>{actionsFirst ? [quickActions, readiness] : [readiness, quickActions]}</div>
-      {dock==="top"&&<PrivateNotes key={ownerId} ownerId={ownerId} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
+      {dock==="top"&&<PrivateNotes key={ownerId} sync={noteSync} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
       <section ref={queueRef} className="smart-panel smart-queue"><header><div><p className="smart-eyebrow">WORK QUEUE</p><h2>{queue==="ready"?"Ready variants":"What needs attention?"}</h2><p>{queue==="ready"?"Verified variants with a photo.":"Open a product to complete its actual details."}</p></div><span className="smart-queue-count">{candidates.length} variants</span></header><div className="smart-queue-toolbar"><div className="smart-filter" role="group" aria-label="Work queue filters">{([["all","All pending"],["photos","Photos"],["rates","Rates"],["review","Review"],["ready","Ready"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={queue===id} onClick={()=>{Q(id);L(8)}}>{label}</button>)}</div><input aria-label="Search pending products" value={search} placeholder="Search pending products" onChange={e=>{S(e.target.value);L(8)}}/></div>
       {candidates.length?<div className="smart-queue-list">{candidates.slice(0,limit).map(v=><article className="smart-queue-item" key={v.id}>{v.photo?<img src={v.photo} alt="" loading="lazy"/>:<div className="smart-missing-photo"><ImagePlus size={22}/></div>}<div className="smart-item-info"><strong>{v.name}</strong><small>{[v.brand,v.variant,v.unit].filter(Boolean).join(" / ")}</small><CategoryLabel category={v.category} departments={workspace.departments}/><div className="smart-item-states">{queue==="ready"&&<span data-tone="success">Ready</span>}{status(v).map(label=><span key={label} data-tone={label==="Review size"?"pending":"missing"}>{label}</span>)}</div></div><button type="button" className="secondary edit-action" onClick={()=>{const family=familyById.get(v.familyId);if(family)edit(family,v.id)}}><Pencil size={14}/> Edit</button><ProductMenu {...productActions} family={familyById.get(v.familyId)!} rates={()=>rates([v.id])}/></article>)}</div>:<div className="smart-empty">{search?"No matching products.":queue==="ready"?"No ready variants yet.":variants.length?"No pending variants in this view.":"Add or import your first product to get started."}</div>}
       {candidates.length>limit&&<button type="button" className="secondary" onClick={()=>L(n=>n+12)}>Show more</button>}</section>
     </>}
-    {(dock==="bottom"||!loaded)&&<PrivateNotes key={ownerId} ownerId={ownerId} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
+    {(dock==="bottom"||!loaded)&&<PrivateNotes key={ownerId} sync={noteSync} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
   </main>;
 }

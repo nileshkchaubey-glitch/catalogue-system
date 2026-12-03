@@ -117,6 +117,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   const media = new Map([[owners.desktop.id + "/" + digest + ".jpg", photo]]);
   const shares = new Map();
   const archivedFamilies = new Map();
+  const privateNotes = new Map();
   const archivedVariants = new Map();
   const shareControl = { listUnavailable: false };
   const accessTokens = new Map();
@@ -149,7 +150,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     const { method } = request;
     audit.push({ actor: actor?.id, method, pathname, ownerFilter: searchParams.get("owner_id") });
     const capability = request.headers.get("X-Catalogue-Workspace-Write-Key");
-    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares"]
+    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares", "manage_catalogue_private_notes"]
       .some(name => pathname === "/rest/v1/rpc/" + name)) assert.equal(capability, null);
     if (pathname === "/auth/v1/token" && method === "POST") {
       const body = await request.json();
@@ -247,6 +248,19 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       }
       rows.set(actor.id, { owner_id: actor.id, revision, document });
       return Response.json(revision);
+    }
+    if (pathname === "/rest/v1/rpc/manage_catalogue_private_notes" && method === "POST") {
+      const {expected_revision, new_revision, notes_document} = await request.json();
+      const current = privateNotes.get(actor.id) ?? { revision: null, notes: [] };
+      if (notes_document === null) {
+        assert.equal(capability, null);
+        return Response.json(current);
+      }
+      if (capability !== writeKey) return denied();
+      if (current.revision !== expected_revision) return Response.json(current);
+      const next = { revision: new_revision, notes: notes_document };
+      privateNotes.set(actor.id, next);
+      return Response.json(next);
     }
     if (pathname === "/rest/v1/rpc/page_catalogue_records" && method === "POST") {
       const {record_kind,after_id,page_size,archived,parent_filter} = await request.json();

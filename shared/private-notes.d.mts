@@ -1,0 +1,10 @@
+export type NoteTask = "entry" | "board" | "photos" | "review" | "rates" | "builder" | "customers" | "share";
+export type Note = { id: string; text: string; pinned: boolean; task?: NoteTask };
+export type NoteDocument = { revision: string | null; notes: Note[] };
+export const noteTasks: ReadonlyArray<readonly [NoteTask, string]>;
+export const maxNotes: number;
+export const maxNoteLength: number;
+export function validNoteTask(value: unknown): value is NoteTask;
+export function validNotes(notes: unknown): notes is Note[];
+export function validNoteDocument(doc: unknown): doc is NoteDocument;
+export function sameNotes(a: Note[], b: Note[]): boolean;

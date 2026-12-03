@@ -58,6 +58,7 @@ import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
 import { mrpFields } from "../shared/mrp.mjs";
 import { SmartDashboard } from "./smart-dashboard";
+import { usePrivateNotes } from "./use-private-notes";
 import { duplicateProduct } from "./product-actions";
 import { ProductMenu } from "./features/catalogue-browser/ProductActions";
 import "./style.css";
@@ -166,6 +167,7 @@ function App({ profile, signOut, checkSession }: {
     [query, Q] = useState(""),
     [listMode, M] = useState(false),
     [modal, D] = useState<Modal | null>(null);
+  const privateNotes = usePrivateNotes(profile.id, checkSession, tab === "Dashboard");
   const [browseMode, setBrowseMode] = useState<"products" | "collections" | "departments">("products");
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
   const [boardOnOpen,setBoardOnOpen]=useState(false);
@@ -468,10 +470,12 @@ function App({ profile, signOut, checkSession }: {
             <button type="button" className="secondary" onClick={() => open({ kind: "help" })}>
               <CircleHelp size={17} aria-hidden="true" /> {labels.help.title}
             </button>
-            <button type="button" className="secondary" onClick={() => void signOut()}>Sign out</button>
+            <button type="button" className="secondary" onClick={async () => {
+              if (!privateNotes.dirty || await confirmAction("Discard unsaved synced note changes and sign out?")) await signOut();
+            }}>Sign out</button>
           </div>
         </header>
-        {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} loaded={!!revision} records={recordTransport.current}
+        {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} noteSync={privateNotes} loaded={!!revision} records={recordTransport.current}
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}

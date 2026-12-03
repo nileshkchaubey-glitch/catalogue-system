@@ -23,6 +23,44 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
   const publicOpen = (token) => app("/api/shared", jsonRequest("POST", { token }, { Origin: recordOrigin }));
   let revision, document;
 
+  await step("private notes isolate owners and protect revision-checked writes", async () => {
+    const path = "/api/notes";
+    const readNotes = (who, profile) => app(path, { headers: { ...active(who), "X-Owner-Profile": profile.id } });
+    const putNotes = (who, profile, payload) => mutate(who, profile, path, payload, null, "PUT");
+    const empty = { revision: null, notes: [] };
+    const notes = [{ id: randomUUID(), text: "Synthetic owner-only note", pinned: true, task: "board" }];
+    const update = { expectedRevision: null, newRevision: randomUUID(), notes };
+    const second = { ...update, newRevision: randomUUID(), notes: [] };
+
+    expectStatus(await app(path), 401);
+    expectStatus(await readNotes(alice, profileB), 403);
+    assert.deepEqual(await (await readNotes(alice, profileA)).json(), empty);
+    expectStatus(await api("/rest/v1/rpc/manage_catalogue_private_notes", {
+      ...jsonRequest("POST", { expected_revision: null, new_revision: update.newRevision, notes_document: notes }),
+      token: alice.token,
+    }), 403);
+    expectStatus(await api("/rest/v1/rpc/manage_catalogue_private_notes", jsonRequest("POST", {
+      expected_revision: null, new_revision: null, notes_document: null,
+    })), [401, 403]);
+    const writes = await Promise.all([putNotes(alice, profileA, update), putNotes(alice, profileA, second)]);
+    assert.deepEqual(writes.map(response => response.status).sort(), [200, 409]);
+    const winner = writes[0].ok ? update : second;
+    const saved = { revision: winner.newRevision, notes: winner.notes };
+    assert.deepEqual(await writes[1 - writes.findIndex(response => response.ok)].json(), saved);
+    assert.deepEqual(await (await putNotes(alice, profileA, winner)).json(), saved);
+    assert.deepEqual(await (await readNotes(bob, profileB)).json(), empty);
+    const otherDevice = sessionCookies(await login(userA));
+    const readback = await readNotes(otherDevice, profileA);
+    assert.equal(readback.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await readback.json(), saved);
+    expectStatus(await app("/api/session", { method: "DELETE", headers: {
+      ...active(otherDevice), Origin: recordOrigin,
+    } }), 204);
+    expectStatus(await readNotes(otherDevice, profileA), 401);
+    assert.deepEqual(await (await read(alice)).json(), current);
+    assert.equal(Object.hasOwn(await (await read(alice, "/api/buyer")).json(), "notes"), false);
+  });
+
   await step("record cutover reconciles legacy document including media, rates, customers and immutable quotes", async () => {
     const legacy = await read(alice);
     expectStatus(legacy, 200);
