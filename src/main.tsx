@@ -1037,6 +1037,7 @@ function App({ profile, signOut, checkSession }: {
             <CatalogueExcelDialog workspace={data} assisted={modal.assisted} save={save} close={() => D(null)} />
           )}
           {modal.kind === "help" && (
+            <>
             <ol className="team-help">
               {[
                 [labels.guide.product, labels.help.product],
@@ -1047,6 +1048,16 @@ function App({ profile, signOut, checkSession }: {
                 <li key={title}><strong>{title}</strong><p>{detail}</p></li>
               ))}
             </ol>
+            <section className="advanced-help" aria-label="Advanced workflows">
+              <h3>Work faster with Catalogue Studio</h3>
+              {[
+                ["Dashboard and private notes", "Open Dashboard to find missing photos, rates and sizes awaiting review. Pin notes, link them to tasks and dock them above or below the queue. Notes stay in this browser for this owner; they do not sync to other devices."],
+                ["Visual product board and catalogue builder", "Use Visual product board to review product stages and edit details. Use Catalogue builder to organize a collection and save its own product order without changing the master product order. Only verified Ready sizes are shared."],
+                ["Product photos and WhatsApp", "In Send, optionally include product photos in a collection link. Photos are small snapshots, not original media. Review the link, choose Share on WhatsApp and select your recipient yourself. Mark sent only after sending. Revocation prevents new opens but cannot recall copies already received."],
+                ["AI-assisted import and source evidence", "Use AI-assisted import for editable spreadsheet rows, or Source evidence review for checksum-matched proposals from original files, including manual PDF review. Check every suggestion and approve drafts yourself. Provider settings show configuration status; automatic requests require an enabled, verified provider. Never enter API keys in the catalogue."]
+              ].map(([title,detail])=><details key={title}><summary>{title}</summary><p>{detail}</p></details>)}
+            </section>
+            </>
           )}
           {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} />}
           {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}

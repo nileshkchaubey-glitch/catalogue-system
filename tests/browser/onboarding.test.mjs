@@ -283,6 +283,11 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   assert.equal(await page.evaluate("document.querySelectorAll('dialog[open] .team-help li').length"), 4);
   assert.equal(await page.evaluate("document.activeElement.getAttribute('aria-label')"), "Close dialog");
   assert.equal(await page.evaluate("document.activeElement.getBoundingClientRect().height"), 44);
+  assert.equal(await page.evaluate("document.querySelectorAll('dialog[open] .advanced-help details').length"),4);
+  await page.click(element(".advanced-help details:last-child summary"));
+  assert.equal(await page.evaluate("document.querySelector('.advanced-help details:last-child').open"),true);
+  assert.equal(await page.evaluate("document.querySelector('.advanced-help details:last-child').innerText.includes('Never enter API keys')"),true);
+  assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
   await page.key("Tab");
   assert.ok(await page.evaluate("!document.activeElement.closest('.top, main, .rail')"), "focus remains outside the background");
   await page.key("Escape");

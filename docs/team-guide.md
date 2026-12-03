@@ -28,3 +28,14 @@ If automatic copy is unavailable, select and copy the link from the link field.
 Use **Mark sent** after you send the message. The guide counts the first
 recorded preparation, even after the link expires or is revoked. Link activity
 shows the latest 100 prepared links.
+
+## Advanced workspace (smart-workspace candidate)
+
+- **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Notes and their preferences are browser-local, not synchronized.
+- **Visual product board:** derived readiness stages reflect actual product records. Use Quick Edit or the product editor to complete missing details; moving a card cannot make a size Ready.
+- **Catalogue builder:** choose a collection, add or remove products, reorder its products, save and preview. Collection order is independent of master product order.
+- **Buyer photos:** collection links can optionally include small saved-photo snapshots, subject to the displayed limits. Review the intended collection and expiry before preparing. Share on WhatsApp opens the messaging app; you choose the recipient and send. Mark sent only after sending. Revocation prevents new opens, not recall of copies. Collection links still exclude rates.
+- **AI-assisted import:** guided TSV supports reviewed product rows, including brand and MRP. Source evidence review uses the original file checksum and a matching JSON proposal. For PDF files the manual prompt asks for actual page references. Review every locator and unknown field; the checksum is file identity, not accuracy. Approve private drafts explicitly.
+- **AI Provider Manager:** select a preferred profile and inspect configuration/usage status. A preference is not activation. The AWS synthetic-image pilot is disabled by default and requires verified temporary credentials, an approved synthetic source, an active Free Plan and a quota reservation. Gemini and OpenAI are not activated. No API keys belong in the browser. Automatic PDF extraction is not implemented.
+
+These additions describe the candidate, not the currently deployed production version. See the current release-readiness record and tracker before deploying.
