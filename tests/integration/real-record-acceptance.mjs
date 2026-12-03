@@ -394,16 +394,20 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
       revision = laterRead.headers.get("X-Revision");
       document = await laterRead.json();
       assert.notEqual(revision, reversedReceipt.revision);
-      assert.deepEqual(document, later);
-      assert.deepEqual(await (await apply(reverse)).json(), reversedReceipt);
-      assert.deepEqual(await (await apply(lookup)).json(), { ...reversedReceipt, replayed: true });
+      assert.deepEqual(document, later, "Later write round-trips exactly");
+      assert.deepEqual(await (await apply(reverse)).json(), reversedReceipt, "Reversal retry returns original receipt");
+      assert.deepEqual(await (await apply(lookup)).json(), { ...reversedReceipt, replayed: true }, "Read-only lookup returns original reversed receipt");
       for (const otherRevision of [beforeRevision, reversedReceipt.revision, revision])
         expectStatus(await apply({ ...reverse, revision: otherRevision }), 409);
       const unchanged = await read(alice);
       assert.equal(unchanged.headers.get("X-Revision"), revision);
       assert.deepEqual(await unchanged.json(), later);
-      assert.deepEqual(await page(alice, "kind=variant&archived=true&parent=" + added.id + "&limit=100"), archive);
-      assert.deepEqual(await (await history(alice, profileA)).json(), batches);
+      // The page envelope reports the current workspace head, not the archival revision.
+      // Every archived record, including its own revision and archiveBatch, must be unchanged.
+      assert.equal(archive.revision, reversedReceipt.revision, "Archive page at reversal head");
+      assert.deepEqual(await page(alice, "kind=variant&archived=true&parent=" + added.id + "&limit=100"),
+        { ...archive, revision }, "Archive rows and cursor unchanged at later workspace head");
+      assert.deepEqual(await (await history(alice, profileA)).json(), batches, "Audit history unchanged");
     });
   });
 
