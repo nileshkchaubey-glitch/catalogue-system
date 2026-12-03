@@ -72,15 +72,13 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dlg = ref.current;
-    const opener = document.activeElement;
     dlg?.showModal();
     dlg?.querySelector<HTMLElement>("[data-dialog-focus]")?.focus();
     // Close before unmount removes the dialog so native focus returns to its opener.
     return () => {
       dlg?.close();
       if (restoreFocusTo) requestAnimationFrame(() => {
-        if (!opener?.isConnected && document.activeElement === document.body &&
-          !document.querySelector("dialog[open]")) {
+        if (document.activeElement === document.body && !document.querySelector("dialog[open]")) {
           document.querySelector<HTMLElement>(restoreFocusTo)?.focus({ preventScroll: true });
         }
       });
@@ -106,9 +104,9 @@ export function Dialog({
     </dialog>
   );
 }
-type MenuAction = { label: string; run: () => void; disabled?: boolean };
+type MenuAction = { label: string; run: () => void; disabled?: boolean; danger?: boolean };
 
-export function MoreMenu({ actions }: { actions: MenuAction[] }) {
+export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; name?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -123,7 +121,22 @@ export function MoreMenu({ actions }: { actions: MenuAction[] }) {
   }
 
   useLayoutEffect(() => {
-    if (open) items().at(initialItem.current)?.focus();
+    const panel = menu.current;
+    const button = trigger.current;
+    if (!open || !panel || !button) return;
+    const bounds = button.getBoundingClientRect();
+    const dialog = button.closest("dialog")?.getBoundingClientRect();
+    const navigation = document.querySelector<HTMLElement>(".rail nav");
+    const railTop = !dialog && navigation && getComputedStyle(navigation).position === "fixed"
+      ? navigation.getBoundingClientRect().top : Infinity;
+    const viewportTop = window.visualViewport?.offsetTop ?? 0;
+    const viewportBottom = viewportTop + (window.visualViewport?.height ?? innerHeight);
+    const below = Math.min(viewportBottom, dialog?.bottom ?? Infinity, railTop) - bounds.bottom - 8;
+    const above = bounds.top - Math.max(viewportTop, dialog?.top ?? 0) - 8;
+    const upwards = below < panel.offsetHeight && above > below;
+    panel.dataset.placement = upwards ? "above" : "below";
+    panel.style.maxHeight = `${Math.max(44, upwards ? above : below)}px`;
+    items().at(initialItem.current)?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
@@ -140,6 +153,7 @@ export function MoreMenu({ actions }: { actions: MenuAction[] }) {
   }}>
     <button ref={trigger} type="button" className="secondary"
       disabled={actions.every(action => action.disabled)}
+      aria-label={name}
       aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
       onClick={() => {
         initialItem.current = 0;
@@ -154,9 +168,9 @@ export function MoreMenu({ actions }: { actions: MenuAction[] }) {
           else setOpen(true);
         } else if (event.key === "Escape" && open) close(true);
       }}>
-      <Ellipsis size={17} aria-hidden="true" /> {labels.more}
+      <Ellipsis size={17} aria-hidden="true" /> {!compact && labels.more}
     </button>
-    {open && <div className="more-options" ref={menu} id={menuId} role="menu" aria-label={labels.moreActions}
+    {open && <div className="more-options" ref={menu} id={menuId} role="menu" aria-label={name ?? labels.moreActions}
       onKeyDown={event => {
         const entries = items();
         const current = entries.indexOf(document.activeElement as HTMLButtonElement);
@@ -180,7 +194,7 @@ export function MoreMenu({ actions }: { actions: MenuAction[] }) {
         entries[next]?.focus();
       }}>
       {actions.map(action => <button key={action.label} type="button" role="menuitem" tabIndex={-1}
-        disabled={action.disabled} onClick={() => {
+        disabled={action.disabled} data-tone={action.danger ? "danger" : undefined} onClick={() => {
           close(true);
           action.run();
         }}>{action.label}</button>)}

@@ -1,0 +1,33 @@
+# Smart Visual Workspace action audit
+
+The v0.2.0 baseline is `1ede62c5ed67c49550a39e5768bed7aa018818d1`. Priorities follow risk and how often an action is used. Existing actions below were inventoried from source. This checkpoint is for feature-branch development. Production release evidence is in the core release record.
+
+| Priority and surface | Existing actions | v0.2.1 decision |
+| --- | --- | --- |
+| P0 · Product grid, rows, department results, production board | Add via Fast Entry or full form, edit, review for Ready, update rates. Board supports filtered selection and bulk rates. Product archive/restore is under Catalogue tools. | Use the same side editor, prominent Edit, and named overflow actions. Duplicate opens an unsaved draft. Archive requires confirmation and relational storage. Keep filtered bulk rates scoped to matching variants; whole-product bulk archive explicitly includes every variant. Board stages continue to derive from completeness. |
+| P0 · Brands, sizes and variant editor | Add, edit brand/size/unit/SKU, assign photo, set Ready, remove variant, restore from tools. Brand is a variant attribute, with optional product-specific photos. | Copy a size as Draft with a fresh ID. Within a product, a draft can still inherit existing shared photos. Allow earlier/later ordering. Label removal of persisted variants as archive when the storage supports it. |
+| P0 · Rate list, grid and history | Edit individual rate and MRP, grid and markup preview, audit history, verify buyer snapshot. | Add a route from a rate row to the exact size in Quick Edit. Preserve the dedicated rate flow and immutable audit events. |
+| P0 · Restore and dependencies | Relational archive keeps family and variant records. Restoring a product checks its category and collections and reads variants from the same archive batch. | Keep this restore path and expose it from Products. Old quotations and previously issued buyer snapshots retain their original contents. New links and live buyer views use current active records. Keep revocation under Send. |
+| P1 · Dashboard and private notes | Work queue and shortcuts, edit products, add/edit/pin/move/delete notes, dock notes above or below work queue. | Open the exact size directly from the queue. Duplicate or delete notes from each note’s action menu. Set Quick actions or readiness first and reset the local layout. Keep note and layout preferences owner-scoped to this browser. Check cross-device storage and access rules separately before proposing schema changes. |
+| P1 · Photos and gallery | Upload or replace, choose cover, drag and tap assignment, reorder gallery photos with drag or buttons, remove gallery entries, edit size and brand photos. | Keep stored bytes private and content-addressed. Avoid deleting physical media shared by multiple records or snapshots. Review photo ordering and focus feedback in a follow-up. |
+| P1 · Departments and categories | Create, rename and guarded delete with archive dependency checks. Department order is stored. | Keep confirmations and dependency checks. Add ordering controls for departments and categories in a follow-up. |
+| P1 · Collections and builder | Create, rename/delete through organization manager, reorder members with drag and buttons, add/remove and bulk add, buyer preview and Save & Share. | A collection copy containing Ready products needs a separate visibility rule to qualify as a draft. Preserve preferred customer collections and prepared links on taxonomy changes. |
+| P1 · Customers | Add/import, edit contact and consent, filter by status, open quotation. | A saved draft currently requires an active customer record. Customer archive/restore needs a design that preserves draft contents, original contact history and consent behavior. Customer duplication is inappropriate for unique phone identities. |
+| P1 · Draft quotations | Add/edit/remove line items, save and preview, confirm and reuse historical quote in the customer's draft. | One active draft per customer. A distinct draft copy needs an explicit workflow and data design. Keep confirmed quotes immutable and offer reuse through the existing flow. |
+| P1 · Shares | Prepare, preview, copy, mark sent, revoke, view history. | Generate new credentials through Prepare. Retain expiry, revocation and prior snapshots. |
+| P2 · Fast Entry, Excel and evidence review | Preserve recovery, review and save/import drafts. AI providers remain disabled in production. | Retain the existing entry paths and keep data, price and photo verification explicit. Exercises use synthetic fixtures. |
+
+## Copy rules
+
+A product copy starts with the name marked “(copy)”, its category, and the ordered brand, size, selling unit and pieces-per-unit fields. It receives a new family ID and new variant IDs. Photo assignments, collection memberships, SKU, purchase and sale amounts, MRP, and all price history start empty. A size copy keeps the equivalent variant fields with a distinct size name. Family and brand photos can still be inherited by a size copy. The first save keeps copied variants as Draft, with review available on a subsequent edit. Copying does not issue buyer links or change existing records.
+
+## Verification scope
+
+Use the packaged Worker with synthetic desktop and mobile data. Check keyboard menu navigation, focus return, cancel and save for destructive actions, duplicate fields and buyer visibility, archive/restore, and unchanged Fast Entry, Excel and quotation paths. Measure rendering and interactions at 10,000 synthetic products separately from real database and hosted media capacity.
+
+## First development checkpoint
+
+- Node 24.22.0 unit suite passed 120/120. The hosted-format production build passed.
+- The first full synthetic Chromium run passed 35/37. One branding test timed out waiting for Chromium and one onboarding assertion caught a changed arrow-key sequence in the Products menu. The exact final build passed 10/10 focused browser cases, including branding, onboarding, layout and private notes, product and variant archive and restore, stale archive rejection, and buyer exclusion of copied drafts.
+- With 10,000 synthetic products on the final local build, the card list rendered 48 initially and added another 48 on request. Search found the last product in 39 ms and the board opened in 72 ms, with 12 cards initially rendered in the populated lane. These are single Dell browser fixture measurements.
+- The final feature branch uses the existing relational archive, record and CAS APIs. The packaged Worker ran against synthetic services. The isolated real Supabase runtime check could not start on the Dell because Linux amd64, Docker and the pinned Supabase CLI were unavailable.

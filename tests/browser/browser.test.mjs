@@ -346,11 +346,13 @@ test("Chromium product editor creates taxonomy inline, confirms draft removal an
       await fill(page, "Size or variant", "Temporary");
       assert.equal(await page.evaluate("innerWidth"), viewport.width, "Product editor must not expand the mobile viewport");
       assert.equal(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+      await page.click('document.querySelector("[aria-label=\\"Variant actions\\"]")');
       await page.click(button("Remove variant"));
       await expectVisible(page, confirmation, "variant removal requires confirmation");
       await page.key("Escape");
       const temporary = `[...document.querySelectorAll(".variant-picker button")].find(element=>element.querySelector("b")?.textContent==="Temporary")`;
       await expectVisible(page, temporary, "cancel preserves draft variant");
+      await page.click('document.querySelector("[aria-label=\\"Variant actions\\"]")');
       await page.click(button("Remove variant"));
       await page.click(button("Confirm"));
       await waitFor(async () => !(await page.visible(confirmation)), "variant confirmation closes");

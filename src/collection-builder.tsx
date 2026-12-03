@@ -34,14 +34,21 @@ export function CollectionBuilder({workspace,current,onSave,onShare,close,cancel
  const [limit,L]=useState(24);const [selectedLimit,SL]=useState(24);
  const [busy,B]=useState(false);const [issue,E]=useState("");const [active,A]=useState("");const [preview,P]=useState(false);
  const sensors=useSensors(useSensor(GripPointerSensor,{distance:7}),useSensor(KeyboardSensor));
+ const [movement, setMovement] = useState("");
  const byId=new Map(workspace.families.map(f=>[f.id,f]));
  const selected=ids.flatMap(id=>{const family=byId.get(id);return family?[family]:[]});
- const available=workspace.families.filter(f=>!ids.includes(f.id)&&(!category||f.category===category)&&(!readyOnly||f.variants.some(v=>v.ready))&&[f.name,f.category,...f.variants.flatMap(v=>[v.brand||"",v.variant])].join(" ").toLowerCase().includes(find.trim().toLowerCase()));
+ const selectedIds = new Set(ids);
+ const available=workspace.families.filter(f=>!selectedIds.has(f.id)&&(!category||f.category===category)&&(!readyOnly||f.variants.some(v=>v.ready))&&[f.name,f.category,...f.variants.flatMap(v=>[v.brand||"",v.variant])].join(" ").toLowerCase().includes(find.trim().toLowerCase()));
  const buyerItems=selected.flatMap(variantsOf).filter(v=>v.ready);
  const initial=current?orderedCollectionFamilies(workspace,current).map(f=>f.id):[];
  const dirty=name!== (current||"")||ids.length!==initial.length||ids.some((id,index)=>id!==initial[index]);
  function move(id:string,to:string){I(old=>to==="builder-selected"?[...new Set([...old,id])]:old.filter(x=>x!==id))}
- function reorder(id:string,delta:number){I(old=>{const index=old.indexOf(id);return index>=0&&index+delta>=0&&index+delta<old.length?arrayMove(old,index,index+delta):old})}
+ function reorder(id: string, delta: number) {
+  const from = ids.indexOf(id), to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return;
+  I(arrayMove(ids, from, to));
+  setMovement(`${byId.get(id)?.name} moved to position ${to + 1} of ${ids.length}.`);
+ }
  function end(e:DragEndEvent){A("");if(busy||!e.over)return;const id=String(e.active.id),dest=String(e.over.id);const orderId=e.over.data.current?.orderId as string|undefined;if(orderId){I(old=>{const to=old.indexOf(orderId),from=old.indexOf(id);if(to<0||from===to)return old;if(from>=0)return arrayMove(old,from,to);return [...old.slice(0,to),id,...old.slice(to)]});return;}if(["builder-selected","builder-library"].includes(dest))move(id,dest)}
  async function submit(share=false){
   if(busy)return;const n=name.trim();
@@ -67,7 +74,7 @@ export function CollectionBuilder({workspace,current,onSave,onShare,close,cancel
       <div className="builder-list">{selected.slice(0,selectedLimit).map((f,index)=><ProductCard key={f.id} family={f} selected departments={workspace.departments} busy={busy} position={index+1} earlier={index>0?()=>reorder(f.id,-1):undefined} later={index<selected.length-1?()=>reorder(f.id,1):undefined} move={()=>move(f.id,"builder-library")}/>)}
        {!selected.length&&<div className="smart-empty">Drop products here to build your catalogue.</div>}</div>
       {selected.length>selectedLimit&&<button type="button" className="secondary" onClick={()=>SL(x=>x+24)}>Show more</button>}
-      <small className="muted">Drag onto a product or use the arrow buttons to arrange this collection. Its saved order is used in new buyer links. Other collections stay unchanged.</small>
+      <small className="muted" role="status">{movement || "Drag onto a product or use the arrow buttons to arrange this collection. New buyer links use the saved order."}</small>
      </Lane>
     </div>
     <DragOverlay dropAnimation={null}>{activeFamily?<div className="builder-drag-preview">{activeFamily.name}</div>:null}</DragOverlay>

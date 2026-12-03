@@ -6,6 +6,8 @@ import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
 import { prepareFamily } from "./editor";
+import { duplicateVariant } from "./product-actions";
+import { MoreMenu } from "./ui";
 import { markedUp, normalizeRate, validPrice } from "./pricing";
 import { useState } from "react";
 import type { Ref } from "react";
@@ -65,6 +67,9 @@ function PhotoField({
 export function FamilyForm({
   formRef,
   initial,
+  copy,
+  records,
+  variantId,
   readyVariantId,
   category,
   groups: initialGroups,
@@ -77,6 +82,9 @@ export function FamilyForm({
 }: {
   formRef: Ref<HTMLFormElement>;
   initial?: Family;
+  copy?: boolean;
+  records: boolean;
+  variantId?: string;
   readyVariantId?: string;
   tree: Workspace["departments"];
   order: string[];
@@ -87,7 +95,7 @@ export function FamilyForm({
   cancel: () => void;
   onSave: (f: Family, tree: Workspace["departments"], groups: string[], order: string[]) => Promise<void>;
 }) {
-  const [original] = useState(() => ({ family: initial, tree, groups: initialGroups }));
+  const [original] = useState(() => ({ family: copy ? undefined : initial, tree, groups: initialGroups }));
   const [f, set] = useState<Family>(
     () =>
       initial ?? {
@@ -108,9 +116,13 @@ export function FamilyForm({
     [firstCategory, K] = useState("");
   const [busy, B] = useState(false),
     [error, E] = useState(""),
-    [active, select] = useState(readyVariantId ?? f.variants[0].id),
+    [active, select] = useState(readyVariantId ?? variantId ?? f.variants[0].id),
     [markup, setMarkup] = useState("");
   const v = f.variants.find((x) => x.id === active) || f.variants[0];
+  const [copiedVariantIds, setCopiedVariantIds] = useState<string[]>([]);
+  const variantIndex = f.variants.findIndex(item => item.id === v.id);
+  const copiedVariant = copy || copiedVariantIds.includes(v.id);
+  const savedVariant = original.family?.variants.some(item => item.id === v.id);
   const media = effectiveMedia(f,v);
   const department = departmentOf(departments, f.category);
   const suggestedRate = markedUp(v.purchase, markup);
@@ -156,6 +168,26 @@ export function FamilyForm({
       ),
     }));
   }
+  function copySize() {
+    const draft = duplicateVariant(v, f.variants);
+    set({ ...f, variants: [...f.variants.slice(0, variantIndex + 1), draft, ...f.variants.slice(variantIndex + 1)] });
+    setCopiedVariantIds(ids => [...ids, draft.id]);
+    select(draft.id);
+  }
+  function moveSize(offset: number) {
+    const variants = [...f.variants];
+    variants.splice(variantIndex, 1);
+    variants.splice(variantIndex + offset, 0, v);
+    set({ ...f, variants });
+  }
+  async function removeSize() {
+    if (!await confirmAction(records && savedVariant
+      ? "Archive this variant when you save? It will leave the active product and can be restored later. Confirmed quotations retain their original details."
+      : "Remove this variant when you save? Confirmed quotations retain their original details.")) return;
+    const variants = f.variants.filter(item => item.id !== v.id);
+    set({ ...f, variants });
+    select(variants[Math.min(variantIndex, variants.length - 1)].id);
+  }
   async function upload(file: File | undefined, variantId: string) {
     if (!file || busy) return;
     B(true);
@@ -197,6 +229,7 @@ export function FamilyForm({
         event.currentTarget.requestSubmit();
       }}>
       <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":"success"}>{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
+      {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details">
           <h3>Product details</h3>
@@ -204,6 +237,7 @@ export function FamilyForm({
             Product name
             <input
               maxLength={100}
+              data-dialog-focus={readyVariantId || variantId ? undefined : ""}
               required data-field-state={!f.name.trim()?"missing":english(f.name)?"filled":"invalid"} placeholder="Enter product name"
               value={f.name}
               onChange={(e) => set({ ...f, name: e.target.value })}
@@ -337,13 +371,25 @@ export function FamilyForm({
               ))}
             </div>
           )}
-          <div className="active-variant-heading"><b>Editing {[v.brand,v.variant].filter(Boolean).join(" · ")||"new variant"}</b><small className="variant-status" data-ready={v.ready}>{v.ready?"Ready":"Draft"}</small></div>
+          <div className="active-variant-heading">
+            <b>Editing {[v.brand,v.variant].filter(Boolean).join(" · ")||"new variant"}</b>
+            <small className="variant-status" data-ready={v.ready}>{v.ready?"Ready":"Draft"}</small>
+            <MoreMenu name="Variant actions" compact actions={[
+              { label: "Duplicate size as draft", run: copySize },
+              { label: "Move size earlier", disabled: variantIndex === 0, run: () => moveSize(-1) },
+              { label: "Move size later", disabled: variantIndex >= f.variants.length - 1, run: () => moveSize(1) },
+              { label: records && savedVariant ? "Archive variant" : "Remove variant",
+                disabled: f.variants.length === 1, danger: true, run: () => void removeSize() },
+            ]} />
+          </div>
+          {copiedVariant && !copy && <p className="muted">Size copied as Draft. Shared product and brand photos can still apply. Review readiness after saving.</p>}
           <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
           <div className="pair">
             <label>
               Size or variant
               <input
                 maxLength={100}
+                data-dialog-focus={variantId && !readyVariantId ? "" : undefined}
                 data-field-state={!english(v.variant)?"invalid":v.variant.trim()?"filled":f.variants.length>1?"missing":"optional"}
                 value={v.variant}
                 placeholder={f.variants.length>1?"Enter size":"Optional for a single size"}
@@ -444,24 +490,11 @@ export function FamilyForm({
               type="checkbox"
               data-dialog-focus={readyVariantId ? "" : undefined}
               checked={v.ready}
+              disabled={copiedVariant}
               onChange={(e) => patchVariant(v.id, { ready: e.target.checked })}
             />
             {labels.readiness.attest}
           </label>
-          <button
-            className="link"
-            type="button"
-            disabled={f.variants.length === 1}
-            title={f.variants.length === 1 ? "An item needs at least one variant" : undefined}
-            onClick={async () => {
-              if (!(await confirmAction("Remove this variant from the active product when you save?"))) return;
-              const variants = f.variants.filter((item) => item.id !== v.id);
-              set({ ...f, variants });
-              select(variants[0].id);
-            }}
-          >
-            Remove variant
-          </button>
         </section>
       </fieldset>
       {error && <p role="alert">{error}</p>}

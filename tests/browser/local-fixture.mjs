@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Log, LogLevel, Miniflare } from "miniflare";
-import { applyRecordChanges } from "../../shared/workspace-records.mjs";
+import { applyRecordChanges, workspaceRecords } from "../../shared/workspace-records.mjs";
 import taxonomy from "../../shared/taxonomy.json" with { type: "json" };
 
 const password = "browser-test-password";
@@ -117,6 +117,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   const media = new Map([[owners.desktop.id + "/" + digest + ".jpg", photo]]);
   const shares = new Map();
   const archivedFamilies = new Map();
+  const archivedVariants = new Map();
   const shareControl = { listUnavailable: false };
   const accessTokens = new Map();
   const refreshTokens = new Map();
@@ -232,15 +233,26 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       const { expected_revision, initial_document, changes } = await request.json();
       const current = rows.get(actor.id);
       if (expected_revision !== (current?.revision ?? null)) return Response.json(null);
-      const document = applyRecordChanges(current?.document ?? initial_document, changes);
+      const base = current?.document ?? initial_document;
+      const document = applyRecordChanges(base, changes);
       const revision = randomUUID();
+      const previous = new Map(workspaceRecords(base).map(row => [row.kind + ":" + row.id, row]));
+      for (const [kind, archive] of [["family", archivedFamilies], ["variant", archivedVariants]]) {
+        const archived = new Map((archive.get(actor.id) ?? []).map(row => [row.id, row]));
+        for (const change of changes.filter(row => row.kind === kind)) {
+          if (change.remove) archived.set(change.id, { ...previous.get(kind + ":" + change.id), archiveBatch: revision });
+          else archived.delete(change.id);
+        }
+        archive.set(actor.id, [...archived.values()]);
+      }
       rows.set(actor.id, { owner_id: actor.id, revision, document });
       return Response.json(revision);
     }
     if (pathname === "/rest/v1/rpc/page_catalogue_records" && method === "POST") {
-      const {record_kind,after_id,page_size,archived} = await request.json();
-      assert.equal(record_kind,"family"); assert.equal(archived,true);
-      const all=(archivedFamilies.get(actor.id)??[]).filter(row=>!after_id||row.id>after_id).sort((a,b)=>a.id.localeCompare(b.id));
+      const {record_kind,after_id,page_size,archived,parent_filter} = await request.json();
+      assert.ok(["family", "variant"].includes(record_kind)); assert.equal(archived,true);
+      const archive = record_kind === "family" ? archivedFamilies : archivedVariants;
+      const all=(archive.get(actor.id)??[]).filter(row=>(!after_id||row.id>after_id)&&(!parent_filter||row.parent===parent_filter)).sort((a,b)=>a.id.localeCompare(b.id));
       const items=all.slice(0,page_size);
       return Response.json({items,nextCursor:all.length>items.length?items.at(-1).id:null});
     }

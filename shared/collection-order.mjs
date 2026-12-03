@@ -28,7 +28,8 @@ export function validCollectionOrder(workspace) {
 }
 export function saveCollectionOrder(workspace, name, ids) {
   const selected = new Set(ids);
-  if (selected.size !== ids.length || ids.some(id => !workspace.families.some(f => f.id === id))) throw Error("Invalid collection selection.");
+  const known = new Set(workspace.families.map(family => family.id));
+  if (selected.size !== ids.length || ids.some(id => !known.has(id))) throw Error("Invalid collection selection.");
   const next = {
     ...workspace,
     collections: workspace.collections.includes(name) ? workspace.collections : [...workspace.collections, name],

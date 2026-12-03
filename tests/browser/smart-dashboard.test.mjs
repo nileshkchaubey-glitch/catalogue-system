@@ -92,6 +92,18 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    assert.deepEqual(await page.evaluate(noteOrder),["First reminder","","Second reminder"]);
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"smart-notes-"+(mobile?"mobile":"desktop")+".png"));
+   await page.click(el('[aria-label="Actions for note 1"]'));
+   await page.click(button("Duplicate note"));
+   assert.deepEqual(await page.evaluate(noteOrder),["First reminder","First reminder","","Second reminder"]);
+   await page.click(el('[aria-label="Dashboard layout"]'));
+   await page.click(button("Show quick actions first"));
+   assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').firstElementChild.classList.contains('smart-quick')"),true);
+   await page.click(navButton("Products"));await waitFor(()=>page.visible(button("New product")),"leave customized dashboard");
+   await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-dashboard-mid")),"return to customized dashboard");
+   assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').firstElementChild.classList.contains('smart-quick')"),true);
+   await page.click(el('[aria-label="Dashboard layout"]'));
+   await page.click(button("Reset dashboard layout"));
+   assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').firstElementChild.classList.contains('smart-readiness')"),true);
    await page.click(navButton("Send"));await waitFor(()=>page.visible(el(".send-page")),"send");
    assert.equal(await page.evaluate("document.body.innerText.includes('First reminder')"),false);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);

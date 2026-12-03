@@ -1,12 +1,14 @@
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState, useRef, useLayoutEffect, useMemo } from "react";
 import type { Ref } from "react";
 import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
 import type { Family, Workspace } from "../../model";
 import { departmentNames, money } from "../../model";
-import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
+import { CategoryIcon, CategoryLabel } from "../../ui";
 import { labels } from "../../labels";
 import { ProductBoard } from "./ProductBoard";
+import { ProductMenu } from "./ProductActions";
+import type { ProductActions } from "./ProductActions";
 import { catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "./view.mjs";
 import type { CatalogueFilters, CatalogueReadiness } from "./view.mjs";
 
@@ -14,8 +16,10 @@ type Props = {
   workspace: Workspace; loaded: boolean; initialBoard?:boolean; mode: "products" | "collections";
   filters: CatalogueFilters; changeFilters: (filters: CatalogueFilters) => void;
   query: string; setQuery: (value: string) => void; searchRef: Ref<HTMLInputElement>;
-  edit: (family: Family, readyVariantId?: string) => void;
-  rates: (family: Family) => void; boardEdit: (family:Family,variantId?:string)=>void; bulkRates:(ids:string[])=>void; newProduct: () => void;
+  edit: (family: Family, variantId?: string) => void;
+  review: (family: Family, readyVariantId: string) => void;
+  productActions: ProductActions;
+  rates: (family: Family) => void; bulkRates:(ids:string[])=>void; newProduct: () => void;
   createCollection: () => void; manageCollection: (name: string) => void;
   openCollection: (name: string) => void;
 };
@@ -31,15 +35,25 @@ function Rates({family}: {family: Family}) {
     {summary.missing > 0 && summary.ranges.length > 0 && <small data-tone="missing">{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }
-export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, rates, boardEdit, bulkRates, newProduct, createCollection, manageCollection, openCollection}: Props) {
+export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, review, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection}: Props) {
   const [view, setView] = useState<"auto" | "grid" | "list" | "board">(initialBoard?"board":"auto");
   const boardRef=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{if(view==="board"&&loaded&&mode==="products") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"})},[view,loaded,mode]);
-  const families = catalogueView(workspace, {...filters, query});
-  const tiles = collectionTiles(workspace).filter(tile => tile.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const families = useMemo(() => mode === "products" ? catalogueView(workspace, {...filters, query}) : [], [mode, workspace, filters, query]);
+  const [page, setPage] = useState({ key: "", limit: 48 });
+  const filterKey = JSON.stringify({...filters, query});
+  const limit = page.key === filterKey ? page.limit : 48;
+  const nextProductIndex = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (nextProductIndex.current === null) return;
+    boardRef.current?.querySelectorAll<HTMLButtonElement>(".catalogue-photo-button")[nextProductIndex.current]?.focus();
+    nextProductIndex.current = null;
+  }, [limit]);
+  const allTiles = useMemo(() => mode === "collections" ? collectionTiles(workspace) : [], [mode, workspace]);
+  const tiles = allTiles.filter(tile => tile.name.toLowerCase().includes(query.trim().toLowerCase()));
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
   const categories = filters.department ? workspace.departments[filters.department] ?? [] : departments.flatMap(name => workspace.departments[name] ?? []);
-  const brands = new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)));
+  const brands = useMemo(() => new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const))), [workspace.families]);
   const filtered = !!(query.trim() || filters.brand || filters.department || filters.category || filters.collection || filters.readiness);
   const clear = () => {changeFilters({}); setQuery("");};
   return <section ref={boardRef} className="catalogue-browser" aria-label={mode === "products" ? "Product catalogue" : "Collections"}>
@@ -69,14 +83,14 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
-      {view==="board" ? <ProductBoard key={JSON.stringify({...filters,query})} families={families} workspace={workspace} brand={filters.brand} edit={boardEdit} rates={rates} bulkRates={bulkRates}/> : families.length ? <div className="rows catalogue-products" data-view={view}>
-        {families.map(family => {
+      {view==="board" ? <ProductBoard key={filterKey} families={families} workspace={workspace} brand={filters.brand} edit={edit} review={review} productActions={productActions} bulkRates={bulkRates}/> : families.length ? <><div className="rows catalogue-products" data-view={view}>
+        {families.slice(0, limit).map(family => {
           const shown=filters.brand?{...family,variants:family.variants.filter(v=>filters.brand===":unbranded"?!v.brand:"brand:"+brandKey(v.brand)===filters.brand)}:family;
           const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
           const draft = shown.variants.find(variant => !variant.ready);
           const names=[...new Map(shown.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)).values()];
           return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id} data-catalogue-state={state}>
-            <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family)}>
+            <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family, filters.brand ? shown.variants[0]?.id : undefined)}>
               {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
             </button>
             <div className="catalogue-card-body">
@@ -87,14 +101,14 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
               {names.length>0&&<small>{names.join(" · ")}</small>}
               <Rates family={shown} />
               <div className="catalogue-card-actions">
-                <button className="secondary edit-action" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family)}><Pencil size={17} aria-hidden="true" /> Edit</button>
-                {draft && <button type="button" className="secondary mark-ready" onClick={() => edit(family, draft.id)}>{labels.readiness.mark}</button>}
-                <MoreMenu actions={[{label:"Edit details",run:() => edit(family)},{label:"Update product rates",run:() => rates(shown)}]} />
+                <button className="secondary edit-action" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family, filters.brand ? shown.variants[0]?.id : undefined)}><Pencil size={17} aria-hidden="true" /> Edit</button>
+                {draft && <button type="button" className="secondary mark-ready" onClick={() => review(family, draft.id)}>{labels.readiness.mark}</button>}
+                <ProductMenu {...productActions} family={family} rates={() => rates(shown)} />
               </div>
             </div>
           </article>;
         })}
-      </div> : <div className="empty panel"><Package size={36} aria-hidden="true" /><p>{workspace.families.length ? "No products match these filters." : labels.empty.products}</p>
+      </div>{families.length > limit && <button type="button" className="secondary catalogue-more-products" onClick={() => { nextProductIndex.current = limit; setPage({ key: filterKey, limit: limit + 48 }); }}>Show more products</button>}</> : <div className="empty panel"><Package size={36} aria-hidden="true" /><p>{workspace.families.length ? "No products match these filters." : labels.empty.products}</p>
         <button type="button" className="secondary" onClick={workspace.families.length ? clear : newProduct}>{workspace.families.length ? "Clear filters" : labels.empty.addProduct}</button></div>}
     </> : tiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
       <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name}>

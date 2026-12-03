@@ -58,9 +58,12 @@ import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
 import { mrpFields } from "../shared/mrp.mjs";
 import { SmartDashboard } from "./smart-dashboard";
+import { duplicateProduct } from "./product-actions";
+import { ProductMenu } from "./features/catalogue-browser/ProductActions";
 import "./style.css";
 type Modal =
-  | { kind: "product"; family?: Family; readyVariantId?: string; drawer?: boolean }
+  | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
+  | { kind: "archive-products"; ids: string[] }
   | { kind: "collection"; current?: string }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
@@ -71,7 +74,7 @@ type Modal =
   | { kind: "fast-entry" }
   | { kind: "shares" }
   | { kind: "help" }
-  | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" | "Extraction review" }
+  | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" | "Extraction review" | "Archive and restore" }
   | { kind: "taxonomy" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
@@ -257,6 +260,13 @@ function App({ profile, signOut, checkSession }: {
     formRevision.current = version.current;
     D(m);
   }
+  function quickEdit(family: Family, variantId?: string) {
+    open({ kind: "product", family, variantId, drawer: true });
+  }
+  const productActions = {
+    duplicate: (family: Family) => open({ kind: "product", family: duplicateProduct(family, data.families), copy: true, drawer: true }),
+    archive: recordTransport.current ? (ids: string[]) => open({ kind: "archive-products", ids }) : undefined,
+  };
   async function closeDialog() {
     const form = productForm.current;
     if (writes.current || form?.dataset.working === "true") return;
@@ -458,7 +468,7 @@ function App({ profile, signOut, checkSession }: {
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
-          rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={family=>open({kind:"product",family,drawer:true})}
+          rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={quickEdit} productActions={productActions}
           board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)} builder={()=>open({kind:"collection"})}/>
         : tab === labels.send ? (
           <main className="send-page"><StatusLegend/>
@@ -532,6 +542,7 @@ function App({ profile, signOut, checkSession }: {
                 label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
               }] : [
                 { label: labels.catalogueExcel, disabled: !revision, run: () => open({ kind: "excel" }) },
+                ...(recordTransport.current ? [{ label: "Archive and restore", run: () => open({ kind: "tools", initialTool: "Archive and restore" }) }] : []),
                 { label: labels.tools, disabled: !revision, run: () => open({ kind: "tools" }) },
                 { label: labels.addProduct, disabled: !revision, run: () => open({ kind: "product" }) },
               ]} />
@@ -596,8 +607,8 @@ function App({ profile, signOut, checkSession }: {
           </nav>}
           {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
-            edit={(family,readyVariantId) => open({kind:"product",family,readyVariantId})}
-            boardEdit={(family,readyVariantId)=>open({kind:"product",family,readyVariantId,drawer:true})}
+            edit={quickEdit} productActions={productActions}
+            review={(family,readyVariantId) => open({kind:"product",family,readyVariantId,drawer:true})}
             bulkRates={ids=>open({kind:"rate-grid",variantIds:ids})}
             rates={family => open({kind:"rate-grid",variantIds:family.variants.map(v=>v.id)})}
             newProduct={() => open({kind:"fast-entry"})} createCollection={() => open({kind:"collection"})}
@@ -734,7 +745,7 @@ function App({ profile, signOut, checkSession }: {
                         <div className="row-actions">
                           {!inRates && draftSize && (
                             <button className="secondary mark-ready" disabled={!revision}
-                              onClick={() => open({ kind: "product", family, readyVariantId: draftSize.id })}>
+                              onClick={() => open({ kind: "product", family, readyVariantId: draftSize.id, drawer: true })}>
                               {labels.readiness.mark}
                             </button>
                           )}
@@ -744,9 +755,12 @@ function App({ profile, signOut, checkSession }: {
                             </button>
                           )}
                           <button className="secondary edit-action" disabled={!revision} aria-label={"Edit " + name}
-                            onClick={() => open(inRates ? { kind: "rate", p } : { kind: "product", family })}>
+                            onClick={() => inRates ? open({ kind: "rate", p }) : quickEdit(family)}>
                             <Pencil size={16} aria-hidden="true" /> Edit
                           </button>
+                          <ProductMenu {...productActions} family={family} disabled={!revision}
+                            edit={inRates ? () => quickEdit(family, p.id) : undefined}
+                            rates={inRates ? undefined : () => open({ kind: "rate-grid", variantIds: family.variants.map(v => v.id) })} />
                         </div>
                       </div>;
                     })}
@@ -873,9 +887,10 @@ function App({ profile, signOut, checkSession }: {
         <Dialog
           title={
             modal.kind === "product"
-              ? modal.family
+              ? modal.copy ? "Duplicate product as draft" : modal.family
                 ? modal.readyVariantId ? labels.readiness.title : "Edit product"
                 : labels.addProduct
+              : modal.kind === "archive-products" ? "Archive products"
               : modal.kind === "customer"
                 ? modal.c
                   ? "Edit customer"
@@ -901,7 +916,7 @@ function App({ profile, signOut, checkSession }: {
                           : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
           }
           close={() => void closeDialog()}
-          restoreFocusTo=".show-guide, .heading-actions .primary:enabled"
+          restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
             ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":"workspace-editor wide-entry-editor"
             : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "collection"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
@@ -911,6 +926,9 @@ function App({ profile, signOut, checkSession }: {
               formRef={productForm}
               profileId={profile.id}
               initial={modal.family}
+              copy={modal.copy}
+              records={recordTransport.current}
+              variantId={modal.variantId}
               readyVariantId={modal.readyVariantId}
               tree={departments}
               order={orderedDepartments}
@@ -933,17 +951,20 @@ function App({ profile, signOut, checkSession }: {
                     departments: nextDepartments,
                     departmentOrder,
                     collections,
-                    families: modal.family
+                    families: modal.family && !modal.copy
                       ? data.families.map((f) =>
                           f.id === family.id ? family : f,
                         )
                       : [...data.families, family],
                   },
-                  "Product saved.",
+                  modal.copy ? "Product draft created." : "Product saved.",
                 );
                 D(null);
               }}
             />
+          )}
+          {modal.kind === "archive-products" && (
+            <ArchiveProducts workspace={data} ids={modal.ids} close={() => D(null)} save={save} />
           )}
           {modal.kind === "collection" && (
             <CollectionBuilder
@@ -1070,7 +1091,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "taxonomy" && <TaxonomyManager workspace={data} profileId={profile.id} records={recordTransport.current} formRef={productForm}
             save={save} close={()=>{D(null);F("");Q("");setBrowseFilters({});setBrowseMode("products");}} />}
           {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save} formRef={productForm}
-            records={recordTransport.current} initialTool={modal.initialTool} edit={family => open({ kind: "product", family })} />}
+            records={recordTransport.current} initialTool={modal.initialTool} edit={quickEdit} />}
         </Dialog>
       )}
     </div>
@@ -1080,6 +1101,44 @@ type BuyerProduct = Pick<
   Product,
   "id" | "familyId" | "name" | "variant" | "category" | "unit" | "photo" | "brand"
 >;
+function ArchiveProducts({ workspace, ids, close, save }: {
+  workspace: Workspace;
+  ids: string[];
+  close: () => void;
+  save: (workspace: Workspace, message: string) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const selection = new Set(ids);
+  const products = workspace.families.filter(family => selection.has(family.id));
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || !products.length) return;
+    setBusy(true);
+    setError("");
+    try {
+      await save({ ...workspace, families: workspace.families.filter(family => !selection.has(family.id)) },
+        products.length === 1 ? "Product archived." : "Products archived.");
+      close();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not archive products.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <form className="fields" onSubmit={submit}>
+    <p>{products.length === 1 ? products[0].name : quantity(products.length, "product")} and all associated variants will be removed from the active catalogue. Restore them under Archive and restore.</p>
+    <p>Prepared links and confirmed quotations retain their snapshots. Revoke prepared links under Send to prevent future opens.</p>
+    {error && <p role="alert">{error}</p>}
+    <footer>
+      <button type="button" className="secondary" data-dialog-focus disabled={busy} onClick={close}>Cancel</button>
+      <button type="submit" className="primary" data-tone="danger" disabled={busy || !products.length}>
+        {busy ? "Archiving…" : products.length === 1 ? "Archive product" : "Archive products"}
+      </button>
+    </footer>
+  </form>;
+}
+
 function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession: () => Promise<void> }) {
   const raw =
     new URLSearchParams(location.search).get("collection") || "Full catalog";
