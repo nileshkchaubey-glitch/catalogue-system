@@ -43,6 +43,14 @@ test("PDF inspection reads real local pages without provider calls or workspace 
   await page.click(button("Next page"));
   await waitFor(()=>page.evaluate("document.querySelector('textarea[aria-label=\"PDF page text\"]')?.value.includes('Synthetic cup 100 ml')"),"page 2 local text");
   assert.equal(await page.evaluate("document.querySelector('.pdf-page-controls strong').textContent"),"Page 2 of 2");
+  await page.click(button("Read all PDF page text"));
+  const allText=el('textarea[aria-label="All-page extracted text"]');
+  await waitFor(()=>page.visible(allText),"all-page embedded text");
+  const extracted=await page.evaluate(allText+".value");
+  assert.ok(extracted.includes(createHash("sha256").update(original).digest("hex")));
+  assert.ok(extracted.includes("PAGE 1 / 2 [EMBEDDED TEXT]"));assert.ok(extracted.includes("Synthetic tray 250 ml"));
+  assert.ok(extracted.includes("PAGE 2 / 2 [EMBEDDED TEXT]"));assert.ok(extracted.includes("Synthetic cup 100 ml"));
+  assert.equal(await page.evaluate("document.querySelector('.pdf-page-controls strong').textContent"),"Page 2 of 2");
   await page.click(button("Prepare all-page prompt"));
   const batchPrompt=el('textarea[aria-label="All-page prompt"]');
   await waitFor(()=>page.visible(batchPrompt),"all-page prompt");
@@ -70,6 +78,9 @@ test("PDF inspection reads real local pages without provider calls or workspace 
   await setFile(fixturePdf([""]));
   await page.click(button("Inspect PDF locally"));
   await waitFor(()=>page.evaluate("document.querySelector('.local-pdf-inspection').innerText.includes('No embedded text found')"),"blank page warning");
+  await page.click(button("Read all PDF page text"));
+  await waitFor(()=>page.evaluate(allText+"?.value.includes('[NO EMBEDDED TEXT]')"),"all-page blank warning");
+  assert.equal(await page.evaluate("document.querySelector('[aria-label=\"All-page local text\"] [role=alert]').textContent.includes('scanned pages need OCR')"),true);
   await page.click(button("Close PDF inspection"));
   await setFile(fixturePdf(Array.from({length:11},(_,i)=>"Page "+i)));
   await page.click(button("Inspect PDF locally"));

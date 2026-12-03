@@ -16,3 +16,13 @@ Official references:
 - https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html
 - https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModel.html
 - https://docs.aws.amazon.com/bedrock/latest/userguide/projects.html
+
+## Local connectivity readiness command
+
+After the dedicated trust principal is explicitly approved and a scoped temporary session is established in an owner-controlled local process, run:
+
+    node scripts/check-aws-pilot.mjs --check
+
+It accepts only the existing CATALOGUE_AWS_* runtime environment bindings. It does not accept credentials on the command line, create credentials, change AWS resources or invoke a model. It prints only PASS/FAIL/NOT RUN for credential shape, signed exact identity and Free Plan verification, and Mumbai invocation logging. A denial returns a nonzero exit code and stops later checks. Do not paste secrets into chat, shell history, repository files or logs. Use an owner-controlled secret input/session. The current Dell environment has no configured pilot credentials, and the command correctly returns FAIL before any network call. Mocked unit test passed under Node 24.16.0, including request allowlist, denial and redaction. Actual signed network acceptance remains unverified.
+
+Recommended provisioning choice for explicit owner approval: a dedicated, non-root CatalogueStudio-Operator identity protected by MFA, with no permanent programmatic access keys and only permission to assume CatalogueStudio-Pilot; the pilot role trusts only that exact dedicated identity subject to MFA, has the previously validated narrow permission policy, and uses a short expiry. Establish the identity and session through an owner-controlled AWS sign-in, then deliver temporary runtime credentials securely. This is a proposal, not an existing role or an approved trust policy. Do not reuse the root connector or unrelated project credentials.
