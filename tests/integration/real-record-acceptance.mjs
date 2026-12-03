@@ -338,8 +338,28 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     const evidence = await (await history(alice, profileA, "?batch=" + proposalId)).json();
     assert.equal(evidence.length, 2);
     assert.doesNotMatch(JSON.stringify(evidence), /purchase|overridePhoto/);
-    expectStatus(await apply({ ...request, selectedIds: ["draft"] }), 409);
-    expectStatus(await apply({ action: "reverse", proposalId, revision: beforeRevision }), 409);
+    await step("AI Exchange changed-selection replay returns conflict without mutation", async () => {
+      expectStatus(await apply({ ...request, selectedIds: ["draft"] }), 409);
+      assert.deepEqual(await (await read(alice)).json(), document);
+    });
+    await step("AI Exchange stale reversal returns conflict without mutation", async () => {
+      expectStatus(await apply({ action: "reverse", proposalId, revision: beforeRevision }), 409);
+      assert.deepEqual(await (await read(alice)).json(), document);
+    });
+    await step("AI Exchange direct RPC requires write capability and returns typed conflict", async () => {
+      const rpcPath = "/rest/v1/rpc/manage_catalogue_ai_exchange";
+      const payload = { command: "reverse", args: { id: proposalId, revision: beforeRevision } };
+      expectStatus(await api(rpcPath, { ...jsonRequest("POST", payload), token: alice.token }), 403);
+      const rejected = await api(rpcPath, {
+        ...jsonRequest("POST", payload, { "X-Catalogue-Workspace-Write-Key": writeKey }), token: alice.token,
+      });
+      const code = (await rejected.json().catch(() => ({})))?.code;
+      console.log("START AI Exchange direct conflict diagnostic | HTTP " + rejected.status +
+        " | code " + (["PT409","40001","42501","PGRST003","57014"].includes(code) ? code : "other"));
+      expectStatus(rejected, 409);
+      assert.equal(code, "PT409");
+      assert.deepEqual(await (await read(alice)).json(), document);
+    });
     const undone = await apply({ action: "reverse", proposalId, revision });
     expectStatus(undone, 200);
     revision = (await undone.json()).revision;

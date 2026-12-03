@@ -24,7 +24,7 @@ export async function manageAIExchange(request, supabase, owner, token, writeKey
       return value === null ? fail("Proposal is unavailable.", 404) : reply(value);
     }
     const { code } = await response.json().catch(() => ({}));
-    if (code === "40001") return fail("The workspace or proposal changed. Review the current workspace before retrying.", 409);
+    if (code === "PT409" || code === "40001") return fail("The workspace or proposal changed. Review the current workspace before retrying.", 409);
     if (code === "23514") return fail("The proposal could not be reconciled with private catalogue records.", 422);
     if (code === "42501") return fail("An active catalogue owner is required.", 403);
     throw Error("AI Exchange transaction unavailable");

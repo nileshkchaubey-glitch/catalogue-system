@@ -1,5 +1,7 @@
 -- Private, transactionally coupled audit and reversal. Existing roles, CAS,
 -- archive and quote guards continue to govern all catalogue writes.
+-- Deliberate revision/identity conflicts use PT409 rather than 40001:
+-- PostgREST 14 can retry serialization failures indefinitely.
 create table catalogue_private.ai_exchange_batches (
   owner_id uuid not null references catalogue_private.relational_heads(owner_id) on delete restrict,
   id uuid not null,
@@ -62,7 +64,7 @@ begin
   select * into batch from catalogue_private.ai_exchange_batches where owner_id = owner and id = batch_id;
   if command <> 'reverse' and found then
     if batch.digest is distinct from args ->> 'digest' then
-      raise exception 'Proposal identity already used' using errcode = '40001';
+      raise exception 'Proposal identity already used' using errcode = 'PT409';
     end if;
     return jsonb_build_object('id', batch.id, 'revision', coalesce(batch.reversed_revision, batch.applied_revision),
       'replayed', true, 'reversed', batch.reversed_at is not null);
@@ -71,16 +73,16 @@ begin
   select revision into current_revision from catalogue_private.relational_heads
     where owner_id = owner and active;
   if current_revision is null or expected is distinct from current_revision or command = 'replay' then
-    raise exception 'Workspace revision mismatch' using errcode = '40001';
+    raise exception 'Workspace revision mismatch' using errcode = 'PT409';
   end if;
 
   if command = 'reverse' then
     if batch.id is null or batch.reversed_at is not null or batch.applied_revision is distinct from current_revision then
-      raise exception 'Proposal can only be reversed at its applied revision' using errcode = '40001';
+      raise exception 'Proposal can only be reversed at its applied revision' using errcode = 'PT409';
     end if;
     next_revision := case when jsonb_array_length(batch.inverse) = 0 then current_revision
       else catalogue_private.write_record_workspace(current_revision, null, batch.inverse) end;
-    if next_revision is null then raise exception 'Workspace revision mismatch' using errcode = '40001'; end if;
+    if next_revision is null then raise exception 'Workspace revision mismatch' using errcode = 'PT409'; end if;
     update catalogue_private.ai_exchange_batches set reversed_revision = next_revision, reversed_at = statement_timestamp()
       where owner_id = owner and id = batch_id;
     return jsonb_build_object('id', batch_id, 'revision', next_revision, 'reversed', true);
@@ -107,7 +109,7 @@ begin
   -- Also advance the head for flag/map-only batches so every batch has an
   -- exclusive applied revision and can be reversed in a predictable order.
   next_revision := catalogue_private.write_record_workspace(current_revision, null, changes);
-  if next_revision is null then raise exception 'Workspace revision mismatch' using errcode = '40001'; end if;
+  if next_revision is null then raise exception 'Workspace revision mismatch' using errcode = 'PT409'; end if;
   insert into catalogue_private.ai_exchange_batches
     (owner_id, id, digest, base_revision, applied_revision, review, inverse)
     values (owner, batch_id, args ->> 'digest', expected, next_revision, args -> 'review', inverse_changes);

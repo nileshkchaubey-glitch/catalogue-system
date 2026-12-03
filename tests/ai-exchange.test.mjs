@@ -109,7 +109,7 @@ test("gateway rejects stale and cross-owner requests and detects replay", async 
     const { command, args } = JSON.parse(options.body);
     if (command === "inspect") return Response.json(signedIn === ownerId && audit ? audit.review : null);
     if (command === "replay" && audit?.digest === args.digest) return Response.json({ id: batchId, revision: head, replayed: true });
-    if (args.revision !== head || command === "replay") return Response.json({ code: "40001" }, { status: 409 });
+    if (args.revision !== head || command === "replay") return Response.json({ code: "PT409" }, { status: 409 });
     if (command === "reverse") {
       document = applyRecordChanges(document, audit.inverse);
       return Response.json({ id: args.id, revision, reversed: true });
