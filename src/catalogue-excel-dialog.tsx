@@ -5,6 +5,7 @@ import { excelColumns, excelReferenceRows, previewCatalogueExcel, productExcelRo
 import type { ExcelPreview } from "./catalogue-excel";
 import { previewCataloguePaste } from "./features/product-entry/catalogue-paste";
 import { AIImportReview } from "./features/product-entry/AIImportReview";
+import { AIContextExport } from "./features/product-entry/AIContextExport";
 import { readAIReview, aiReviewTSV } from "./features/product-entry/ai-import-review";
 import type { AIReviewRow } from "./features/product-entry/ai-import-review";
 
@@ -44,8 +45,9 @@ function spreadsheetRows(rows: (string | number | null)[][]): SheetData {
   }));
 }
 
-export function CatalogueExcelDialog({ workspace, save, close, assisted = false }: {
+export function CatalogueExcelDialog({ workspace, revision, save, close, assisted = false }: {
   workspace: Workspace;
+  revision: string;
   save: (workspace: Workspace, message: string) => Promise<void>;
   close: () => void;
   assisted?: boolean;
@@ -156,6 +158,7 @@ export function CatalogueExcelDialog({ workspace, save, close, assisted = false 
           <div className="card-actions"><button type="button" className="primary" onClick={()=>void copyAssistantPrompt()}>Copy AI prompt</button><a className="secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></div>
           {copyNotice && <small role="status">{copyNotice}</small>}
           <details className="fold"><summary>View prompt</summary><textarea aria-label="AI import prompt" readOnly rows={7} value={assistantPrompt} onFocus={e=>e.target.select()}/></details>
+          <details className="fold ai-context-fold"><summary>AI Exchange context</summary><AIContextExport workspace={workspace} revision={revision} busy={!!busy}/></details>
         </div>}
       </section>
       {!assisted && <>

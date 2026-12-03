@@ -2045,3 +2045,5 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .variant-summary-sizes{font-size:12px;line-height:1.45;color:inherit;white-space:normal;overflow-wrap:anywhere;}
 .variant-summary .variant-summary-toggle{justify-self:start;max-width:100%;white-space:normal;text-align:left;font-size:12px;}
 @media(pointer:coarse){.variant-summary .variant-summary-toggle{min-height:44px;}}
+
+.ai-context-export{min-width:0;gap:10px;}.ai-context-selection{display:grid;gap:5px;max-height:250px;overflow:auto;}.ai-context-selection label{min-width:0;overflow-wrap:anywhere;}.ai-context-export textarea{max-width:100%;}

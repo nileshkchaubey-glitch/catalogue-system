@@ -1108,7 +1108,7 @@ function App({ profile, signOut, checkSession }: {
               onSave={save} close={() => D(null)} />
           )}
           {modal.kind === "excel" && (
-            <CatalogueExcelDialog workspace={data} assisted={modal.assisted} save={save} close={() => D(null)} />
+            <CatalogueExcelDialog workspace={data} revision={revision} assisted={modal.assisted} save={save} close={() => D(null)} />
           )}
           {modal.kind === "help" && (
             <>
