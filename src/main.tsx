@@ -51,7 +51,7 @@ import { BulkPricingForm } from "./bulk-pricing";
 import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
 import { RateGridForm } from "./features/pricing/RateGridForm";
-import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
+import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { BuyerShares, SharedCatalogue, useBuyerShareActivity } from "./buyer-shares";
 import { CustomerImport, WorkspaceTools } from "./workspace-tools";
 import { validPrice } from "./pricing";
@@ -1158,13 +1158,21 @@ function ArchiveProducts({ workspace, ids, close, save }: {
   const [error, setError] = useState("");
   const selection = new Set(ids);
   const products = workspace.families.filter(family => selection.has(family.id));
+  const [reviewed] = useState(()=>structuredClone(products));
+  const [reviewPage,setReviewPage]=useState(0);
+  const reviewPageSize=30;
+  const totalReviewPages=Math.max(1,Math.ceil(products.length/reviewPageSize));
+  const currentReviewPage=Math.min(reviewPage,totalReviewPages-1);
+  const stale=products.length!==selection.size||!sameValue(products,reviewed);
+  const next={...workspace,families:workspace.families.filter(family=>!selection.has(family.id))};
+  const tooLarge=!stale&&recordChanges(workspace,next).length>1000;
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy || !products.length) return;
+    if (busy || !products.length || stale || tooLarge) return;
     setBusy(true);
     setError("");
     try {
-      await save({ ...workspace, families: workspace.families.filter(family => !selection.has(family.id)) },
+      await save(next,
         products.length === 1 ? "Product archived." : "Products archived.");
       close(true);
     } catch (error) {
@@ -1176,10 +1184,13 @@ function ArchiveProducts({ workspace, ids, close, save }: {
   return <form className="fields" onSubmit={submit}>
     <p>{products.length === 1 ? products[0].name : quantity(products.length, "product")} and all associated variants will be removed from the active catalogue. Restore them under Archive and restore.</p>
     <p>Prepared links and confirmed quotations retain their snapshots. Revoke prepared links under Send to prevent future opens.</p>
+    <section className="archive-scope" aria-label="Products to archive"><strong>{products.length} products · {products.reduce((n,f)=>n+f.variants.length,0)} variants</strong><ul>{products.slice(currentReviewPage*reviewPageSize,(currentReviewPage+1)*reviewPageSize).map(f=><li key={f.id}>{f.name} — {f.variants.length} {f.variants.length===1?"variant":"variants"}</li>)}</ul>{totalReviewPages>1&&<div className="top-actions"><button type="button" className="secondary" disabled={busy||!currentReviewPage} onClick={()=>setReviewPage(currentReviewPage-1)}>Previous products</button><small>Page {currentReviewPage+1} of {totalReviewPages}</small><button type="button" className="secondary" disabled={busy||currentReviewPage+1>=totalReviewPages} onClick={()=>setReviewPage(currentReviewPage+1)}>Next products</button></div>}</section>
+    {stale&&<p role="alert">The selection changed after opening this review. Close and review the current products again.</p>}
+    {tooLarge&&<p role="alert">This archive would exceed the safe record update limit. Select a smaller batch or contact support. Nothing has been changed.</p>}
     {error && <p role="alert">{error}</p>}
     <footer>
       <button type="button" className="secondary" data-dialog-focus disabled={busy} onClick={() => close(false)}>Cancel</button>
-      <button type="submit" className="primary" data-tone="danger" disabled={busy || !products.length}>
+      <button type="submit" className="primary" data-tone="danger" disabled={busy || !products.length || stale || tooLarge}>
         {busy ? "Archiving…" : products.length === 1 ? "Archive product" : "Archive products"}
       </button>
     </footer>

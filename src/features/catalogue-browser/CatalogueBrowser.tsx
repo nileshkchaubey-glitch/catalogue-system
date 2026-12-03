@@ -1,5 +1,5 @@
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
-import { useState, useRef, useLayoutEffect, useMemo } from "react";
+import { useState, useRef, useLayoutEffect, useMemo, useEffect } from "react";
 import type { Ref } from "react";
 import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
 import type { Family, Workspace } from "../../model";
@@ -46,6 +46,25 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
   const [page, setPage] = useState({ key: "", limit: 48 });
   const filterKey = JSON.stringify({...filters, query});
   const limit = page.key === filterKey ? page.limit : 48;
+  const scopeKey = JSON.stringify([mode,filterKey]);
+  const [selectionState,setSelectionState]=useState<{key:string;ids:string[]}>({key:"",ids:[]});
+  const selected = useMemo(()=>new Set(selectionState.key===scopeKey?selectionState.ids:[]),[selectionState,scopeKey]);
+  const active=useMemo(()=>families.filter(f=>selected.has(f.id)),[families,selected]);
+  useEffect(()=>{
+    setSelectionState(old=>{
+      if(old.key!==scopeKey)return {key:scopeKey,ids:[]};
+      const available=new Set(families.map(f=>f.id));
+      const ids=old.ids.filter(id=>available.has(id));
+      return ids.length===old.ids.length?old:{key:scopeKey,ids};
+    });
+  },[scopeKey,families]);
+  function toggleSelection(id:string,checked:boolean){
+    setSelectionState(old=>{
+      const ids=old.key===scopeKey?old.ids:[];
+      return {key:scopeKey,ids:checked?[...new Set([...ids,id])]:ids.filter(value=>value!==id)};
+    });
+  }
+  const selectedVariantIds=useMemo(()=>active.flatMap(f=>f.variants.filter(v=>!filters.brand||(filters.brand===":unbranded"?!brandKey(v.brand):"brand:"+brandKey(v.brand)===filters.brand)).map(v=>v.id)),[active,filters.brand]);
   const nextProductIndex = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (nextProductIndex.current === null) return;
@@ -88,16 +107,27 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
-      {view==="board" ? <ProductBoard key={filterKey} families={families} workspace={workspace} brand={filters.brand} edit={edit} review={review} productActions={productActions} bulkRates={bulkRates}/> : families.length ? <><div className="rows catalogue-products" data-view={view}>
+      {!!families.length&&<section className="catalogue-bulk" aria-label="Product selection actions">
+        <div className="board-bulk">
+          <strong aria-live="polite">{active.length} selected</strong>
+          <button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:families.map(f=>f.id)})} disabled={active.length===families.length}>Select filtered</button>
+          <button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:[]})} disabled={!active.length}>Clear selection</button>
+          <button type="button" className="primary" disabled={!selectedVariantIds.length} onClick={()=>bulkRates(selectedVariantIds)}>Update selected rates ({active.length})</button>
+          {productActions.archive&&<button type="button" className="secondary" disabled={!active.length} onClick={()=>productActions.archive?.(active.map(f=>f.id))}>Archive selected products ({active.length})</button>}
+        </div>
+        <small>Select filtered includes all matching products, including those not yet displayed. Rate updates include {selectedVariantIds.length} matching variants.{filters.brand&&productActions.archive?" Archiving applies to entire products, including other brands.":""}</small>
+      </section>}
+      {view==="board" ? <ProductBoard key={filterKey} families={families} workspace={workspace} brand={filters.brand} edit={edit} review={review} productActions={productActions} bulkRates={bulkRates} selected={selected} toggleSelection={toggleSelection}/> : families.length ? <><div className="rows catalogue-products" data-view={view}>
         {families.slice(0, limit).map(family => {
           const shown=filters.brand?{...family,variants:family.variants.filter(v=>filters.brand===":unbranded"?!v.brand:"brand:"+brandKey(v.brand)===filters.brand)}:family;
           const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
           const draft = shown.variants.find(variant => !variant.ready);
-          return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id} data-catalogue-state={state}>
+          return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id} data-catalogue-state={state} data-selected={selected.has(family.id)}>
             <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family, filters.brand ? shown.variants[0]?.id : undefined)}>
               {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
             </button>
             <div className="catalogue-card-body">
+              <label className="catalogue-selection"><input type="checkbox" checked={selected.has(family.id)} onChange={e=>toggleSelection(family.id,e.target.checked)} aria-label={"Select "+family.name}/>Select</label>
               <span className="readiness" data-state={state} data-ready={state === "ready"}>{states[state]}</span>
               <h3>{family.name}</h3>
               <small><CategoryLabel category={family.category} departments={workspace.departments}/> · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
