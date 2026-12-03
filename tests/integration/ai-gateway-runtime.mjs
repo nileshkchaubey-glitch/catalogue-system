@@ -26,7 +26,7 @@ let authActive=true,planType="FREE";
 try{
  runtime=new Miniflare({modules:true,script:source+'\nexport default {fetch(){return new Response("Unavailable",{status:404})}};',compatibilityDate:"2026-05-01",host:"127.0.0.1",port:0,durableObjects:{CATALOGUE_AI_QUOTA:{className:"CatalogueAIQuota",useSQLite:true}},durableObjectsPersist:dir});
  const binding=await runtime.getDurableObjectNamespace("CATALOGUE_AI_QUOTA");
- const env={SUPABASE_URL:"http://127.0.0.1:54321",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_synthetic_gateway",CATALOGUE_RELATIONAL_ENABLED:"true",CATALOGUE_AI_PILOT_ENABLED:"true",CATALOGUE_AI_PROFILES:JSON.stringify([profile]),CATALOGUE_AI_PILOT_POLICY:JSON.stringify({owner,syntheticHashes:[hash],syntheticOnly:true,loggingReviewed:true}),CATALOGUE_AI_QUOTA:binding,CATALOGUE_AWS_ACCESS_KEY_ID:"ASIA"+"A".repeat(16),CATALOGUE_AWS_SECRET_ACCESS_KEY:"synthetic-secret",CATALOGUE_AWS_SESSION_TOKEN:"synthetic-token",CATALOGUE_AWS_CREDENTIAL_EXPIRY:new Date(Date.now()+3600000).toISOString(),CATALOGUE_AWS_ACCOUNT_ID:accountId};
+ const env={SUPABASE_URL:"http://127.0.0.1:54321",SUPABASE_PUBLISHABLE_KEY:"sb_publishable_synthetic_gateway",CATALOGUE_RELATIONAL_ENABLED:"true",CATALOGUE_AI_PILOT_ENABLED:"true",CATALOGUE_AI_PROFILES:JSON.stringify([profile]),CATALOGUE_AI_PILOT_POLICY:JSON.stringify({owner,syntheticHashes:[hash],syntheticOnly:true,loggingReviewed:true}),CATALOGUE_AI_QUOTA:binding,CATALOGUE_AWS_ACCESS_KEY_ID:"ASIA"+"A".repeat(16),CATALOGUE_AWS_SECRET_ACCESS_KEY:"synthetic-secret",CATALOGUE_AWS_SESSION_TOKEN:"synthetic-token",CATALOGUE_AWS_CREDENTIAL_EXPIRY:new Date(Date.now()+3600000).toISOString(),CATALOGUE_AWS_ACCOUNT_ID:accountId,CATALOGUE_AWS_ROLE_NAME:"CatalogueStudio-Pilot",CATALOGUE_AWS_ROLE_ID:"AROA"+"A".repeat(17)};
  const mock=async(url,options)=>{
   const u=new URL(url);calls.push(u.hostname+u.pathname);
   if(u.origin===env.SUPABASE_URL){
@@ -36,6 +36,7 @@ try{
    if(u.pathname==="/auth/v1/user")return Response.json({id:actor,role:"authenticated",is_anonymous:false});
    if(u.pathname==="/rest/v1/business_profiles")return Response.json([{id:actor===owner?profileId:otherProfile,owner_id:actor,business_name:"Synthetic catalogue",currency:"INR"}]);
   }
+  if(u.hostname==="sts.ap-south-1.amazonaws.com")return new Response("<GetCallerIdentityResponse><GetCallerIdentityResult><Arn>arn:aws:sts::"+accountId+":assumed-role/CatalogueStudio-Pilot/test-session</Arn><UserId>"+env.CATALOGUE_AWS_ROLE_ID+":test-session</UserId><Account>"+accountId+"</Account></GetCallerIdentityResult></GetCallerIdentityResponse>");
   if(u.hostname==="freetier.us-east-1.api.aws"&&u.pathname==="/")return Response.json({accountId,accountPlanType:planType,accountPlanStatus:"ACTIVE",accountPlanRemainingCredits:{amount:84,unit:"USD"},accountPlanExpirationDate:Date.now()/1000+86400});
   if(u.hostname==="bedrock.ap-south-1.amazonaws.com"&&u.pathname==="/logging/modelinvocations")return Response.json({});
   if(u.hostname==="bedrock-runtime.ap-south-1.amazonaws.com"&&u.pathname==="/model/"+profile.model+"/invoke")return Response.json(modelResponse);
@@ -51,7 +52,7 @@ try{
  };
  const extract=options=>request("/api/ai/extract",options);
  const status=options=>request("/api/ai/providers",{method:"GET",...options});
- const awsCalls=()=>calls.filter(x=>x.startsWith("freetier.")||x.startsWith("bedrock-runtime.")||x.startsWith("bedrock."));
+ const awsCalls=()=>calls.filter(x=>x.startsWith("sts.")||x.startsWith("freetier.")||x.startsWith("bedrock-runtime.")||x.startsWith("bedrock."));
  assert.equal((await extract({token:null})).status,401);
  assert.equal((await extract({requestOrigin:"https://foreign.example.invalid"})).status,403);
  assert.equal((await extract({ownerHeader:null})).status,403);

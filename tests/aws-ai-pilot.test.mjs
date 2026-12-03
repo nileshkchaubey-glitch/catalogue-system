@@ -11,7 +11,9 @@ const image=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR
 const hash=createHash("sha256").update(image).digest("hex"),owner="synthetic-owner",accountId="123456789012";
 const profile={id:"bedrock-standard",provider:"bedrock",mode:"standard",model:"mistral.ministral-3-8b-instruct",enabled:true,dataPolicy:"synthetic-only",dailyRequests:5,monthlyRequests:25};
 const now=Date.now();
-const credentials={CATALOGUE_AWS_ACCESS_KEY_ID:"ASIA"+"A".repeat(16),CATALOGUE_AWS_SECRET_ACCESS_KEY:"synthetic-secret",CATALOGUE_AWS_SESSION_TOKEN:"synthetic-token",CATALOGUE_AWS_CREDENTIAL_EXPIRY:new Date(now+3600000).toISOString(),CATALOGUE_AWS_ACCOUNT_ID:accountId};
+const credentials={CATALOGUE_AWS_ACCESS_KEY_ID:"ASIA"+"A".repeat(16),CATALOGUE_AWS_SECRET_ACCESS_KEY:"synthetic-secret",CATALOGUE_AWS_SESSION_TOKEN:"synthetic-token",CATALOGUE_AWS_CREDENTIAL_EXPIRY:new Date(now+3600000).toISOString(),CATALOGUE_AWS_ACCOUNT_ID:accountId,CATALOGUE_AWS_ROLE_NAME:"CatalogueStudio-Pilot",CATALOGUE_AWS_ROLE_ID:"AROA"+"A".repeat(17)};
+const identityXml=(arn="arn:aws:sts::"+accountId+":assumed-role/CatalogueStudio-Pilot/test-session",user=credentials.CATALOGUE_AWS_ROLE_ID+":test-session",account=accountId)=>"<GetCallerIdentityResponse xmlns=\"https://sts.amazonaws.com/doc/2011-06-15/\"><GetCallerIdentityResult><Arn>"+arn+"</Arn><UserId>"+user+"</UserId><Account>"+account+"</Account></GetCallerIdentityResult><ResponseMetadata><RequestId>synthetic</RequestId></ResponseMetadata></GetCallerIdentityResponse>";
+const identityResponse=()=>new Response(identityXml(),{headers:{"Content-Type":"text/xml"}});
 const plan={accountId,accountPlanType:"FREE",accountPlanStatus:"ACTIVE",accountPlanRemainingCredits:{amount:84,unit:"USD"},accountPlanExpirationDate:(now+86400000)/1000};
 const input={profileId:profile.id,requestId:"synthetic-request-001",consent:true,image:image.toString("base64"),format:"png",kind:"product-photo"};
 const request=(data=input)=>new Request("https://example.invalid/api/ai/extract",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
@@ -43,7 +45,7 @@ test("pilot route uses approved source, fresh AWS plan and real quota reservatio
  const q=quota(),calls=[];
  const env={...credentials,CATALOGUE_AI_PILOT_ENABLED:"true",CATALOGUE_AI_PILOT_POLICY:JSON.stringify({owner,syntheticHashes:[hash],syntheticOnly:true,loggingReviewed:true}),CATALOGUE_AI_QUOTA:q.binding,CATALOGUE_AI_PROFILES:JSON.stringify([profile])};
  const registry=createProviderRegistry([profile]);
- const fetchAws=async(url,options)=>{calls.push({url,options});assert.equal(options.redirect,"error");assert.match(options.headers.Authorization,/AWS4-HMAC-SHA256/);return Response.json(url.includes("freetier")?plan:url.includes("/logging/modelinvocations")?{}:modelResponse)};
+ const fetchAws=async(url,options)=>{calls.push({url,options});assert.equal(options.redirect,"error");assert.match(options.headers.Authorization,/AWS4-HMAC-SHA256/);if(url.includes("sts."))return identityResponse();return Response.json(url.includes("freetier")?plan:url.includes("/logging/modelinvocations")?{}:modelResponse)};
  try{
   assert.equal(providerStatus(env,owner).automaticExtraction,true);
   assert.equal(providerStatus(env,"other-owner").automaticExtraction,false);
@@ -56,21 +58,33 @@ test("pilot route uses approved source, fresh AWS plan and real quota reservatio
   const result=await r.json();assert.equal(result.proposal.source.sha256,hash);assert.equal(result.proposal.products[0].variants[0].purchase.value,null);
   assert.equal(calls.filter(c=>c.url.includes("bedrock-runtime")).length,1);
   assert.equal(calls.filter(c=>c.url.includes("freetier")).length,2);
+  assert.equal(calls.filter(c=>c.url.includes("sts.")).length,2);
   const logging=calls.find(c=>c.url.includes("/logging/modelinvocations"));assert.equal(logging.options.method,"GET");assert.equal(logging.options.body,undefined);assert.match(logging.options.headers.Authorization,/ap-south-1\/bedrock\/aws4_request/);
   assert.equal((await quotaClient(q.binding).summary(owner)).daily,1);
   assert.equal((await extractPilot(request(),env,owner,registry,fetchAws)).status,422);
   assert.equal(calls.filter(c=>c.url.includes("bedrock-runtime")).length,1);
-  const paid=async(url)=>{assert.ok(url.includes("freetier"));return Response.json({...plan,accountPlanType:"PAID"})};
+  const paid=async(url)=>{if(url.includes("sts."))return identityResponse();assert.ok(url.includes("freetier"));return Response.json({...plan,accountPlanType:"PAID"})};
   assert.equal((await extractPilot(request({...input,requestId:"synthetic-request-002"}),env,owner,registry,paid)).status,422);
   assert.equal((await quotaClient(q.binding).summary(owner)).daily,1);
-  const upgradeRace=async(url)=>{assert.ok(url.includes("freetier"));return Response.json({...plan,accountPlanType:(++checks===1?"FREE":"PAID")})};
+  const upgradeRace=async(url)=>{if(url.includes("sts."))return identityResponse();assert.ok(url.includes("freetier"));return Response.json({...plan,accountPlanType:(++checks===1?"FREE":"PAID")})};
   let checks=0;
   assert.equal((await extractPilot(request({...input,requestId:"synthetic-request-003"}),env,owner,registry,upgradeRace)).status,422);
   assert.equal(checks,2);assert.equal((await quotaClient(q.binding).summary(owner)).daily,2);
   for(const [i,loggingResult] of [Response.json({loggingConfig:{imageDataDeliveryEnabled:true}}),Response.json({unexpected:true}),Response.json({}, {status:403})].entries()){
-   const blocked=async(url)=>{if(url.includes("freetier"))return Response.json(plan);assert.ok(url.includes("/logging/modelinvocations"));return loggingResult};
+   const blocked=async(url)=>{if(url.includes("sts."))return identityResponse();if(url.includes("freetier"))return Response.json(plan);assert.ok(url.includes("/logging/modelinvocations"));return loggingResult};
    assert.equal((await extractPilot(request({...input,requestId:"synthetic-logging-00"+i}),env,owner,registry,blocked)).status,422);
   }
   assert.equal((await quotaClient(q.binding).summary(owner)).daily,5);
  }finally{q.db.close()}
+});
+
+test("AWS runtime pins the exact assumed role identity and rejects root, wrong role and recreated role",async()=>{
+ assert.throws(()=>awsCredentials({...credentials,CATALOGUE_AWS_ROLE_ID:undefined},now));
+ assert.throws(()=>awsCredentials({...credentials,CATALOGUE_AWS_ROLE_NAME:"OtherProject"},now));
+ for(const xml of [identityXml("arn:aws:iam::"+accountId+":root",accountId),identityXml("arn:aws:sts::"+accountId+":assumed-role/OtherRole/test-session"),identityXml(undefined,"AROA"+"B".repeat(17)+":test-session"),identityXml(undefined,undefined,"999999999999"),identityXml().replace("</Account>","</Account><Account>"+accountId+"</Account>"),"<!DOCTYPE test>"+identityXml()]){
+  const calls=[];const aws=createAwsPilot(credentials,async(url)=>{calls.push(url);return new Response(xml)});
+  await assert.rejects(()=>aws.checkPlan(),/unavailable/);assert.deepEqual(calls,["https://sts.ap-south-1.amazonaws.com/"]);
+ }
+ const aws=createAwsPilot(credentials,async(url,opts)=>{if(url.includes("sts.")){assert.equal(opts.body,"Action=GetCallerIdentity&Version=2011-06-15");assert.match(opts.headers.Authorization,/ap-south-1\/sts\/aws4_request/);return identityResponse()}return Response.json(plan)});
+ assert.equal((await aws.checkPlan()).plan.accountId,accountId);
 });

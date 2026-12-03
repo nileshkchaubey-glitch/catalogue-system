@@ -5,9 +5,11 @@ async function hmac(key,s){return new Uint8Array(await crypto.subtle.sign("HMAC"
 const fail=()=>{throw Error("AWS pilot runtime unavailable.")};
 export function awsCredentials(env,now=Date.now()){
  const id=env.CATALOGUE_AWS_ACCESS_KEY_ID,secret=env.CATALOGUE_AWS_SECRET_ACCESS_KEY,token=env.CATALOGUE_AWS_SESSION_TOKEN,expires=Date.parse(env.CATALOGUE_AWS_CREDENTIAL_EXPIRY);
+ const roleName=env.CATALOGUE_AWS_ROLE_NAME,roleId=env.CATALOGUE_AWS_ROLE_ID;
  if(typeof id!=="string"||!/^ASIA[A-Z0-9]{16}$/.test(id)||typeof secret!=="string"||!secret||typeof token!=="string"||!token||
-   !Number.isFinite(expires)||expires<=now+60000||expires>now+43200000||typeof env.CATALOGUE_AWS_ACCOUNT_ID!=="string"||!/^\d{12}$/.test(env.CATALOGUE_AWS_ACCOUNT_ID))fail();
- return {id,secret,token,expires,accountId:env.CATALOGUE_AWS_ACCOUNT_ID};
+   !Number.isFinite(expires)||expires<=now+60000||expires>now+43200000||typeof env.CATALOGUE_AWS_ACCOUNT_ID!=="string"||!/^\d{12}$/.test(env.CATALOGUE_AWS_ACCOUNT_ID)||
+   typeof roleName!=="string"||!/^CatalogueStudio-[A-Za-z0-9+=,.@_-]{1,48}$/.test(roleName)||typeof roleId!=="string"||!/^AROA[A-Z0-9]{12,28}$/.test(roleId))fail();
+ return {id,secret,token,expires,accountId:env.CATALOGUE_AWS_ACCOUNT_ID,roleName,roleId};
 }
 async function signAwsRequest({method,url,region,service,body,headers,credentials,now}){
  const target=new URL(url);
@@ -26,7 +28,7 @@ async function signAwsRequest({method,url,region,service,body,headers,credential
 }
 export function signAwsPost(input){return signAwsRequest({...input,method:"POST"})}
 export function createAwsPilot(env,fetchAws=fetch,clock=Date.now){
- async function send(method,url,region,service,body,headers){
+ async function send(method,url,region,service,body,headers,format="json"){
   const now=clock(),credentials=awsCredentials(env,now);
   const signed=await signAwsRequest({method,url,region,service,body,headers,credentials,now});
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
@@ -36,7 +38,8 @@ export function createAwsPilot(env,fetchAws=fetch,clock=Date.now){
    const reader=response.body.getReader(),chunks=[];let size=0;
    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>262144){await reader.cancel();fail()}chunks.push(value)}
    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
-   return JSON.parse(new TextDecoder().decode(bytes));
+   const text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+   return format==="xml"?text:JSON.parse(text);
   }catch{fail()}finally{clearTimeout(timer)}
  }
  const post=(...args)=>send("POST",...args);
@@ -45,7 +48,21 @@ export function createAwsPilot(env,fetchAws=fetch,clock=Date.now){
   // Only an empty response or explicit null means no invocation logging configured.
   if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).some(k=>k!=="loggingConfig")||(Object.hasOwn(raw,"loggingConfig")&&raw.loggingConfig!==null))fail();
  }
+ async function checkIdentity(){
+  const expected=awsCredentials(env,clock());
+  const xml=await post("https://sts.ap-south-1.amazonaws.com/","ap-south-1","sts","Action=GetCallerIdentity&Version=2011-06-15",{"content-type":"application/x-www-form-urlencoded; charset=utf-8"},"xml");
+  // STS Query API emits bounded XML with simple ASCII identity fields. Do not expand entities or accept ambiguous fields.
+  if(typeof xml!=="string"||xml.length>16384||/<!|&/.test(xml))fail();
+  const result=xml.match(/<GetCallerIdentityResult>\s*([\s\S]*?)\s*<\/GetCallerIdentityResult>/g);
+  if(!result||result.length!==1||!/^\s*(?:<\?xml[^?]*\?>\s*)?<GetCallerIdentityResponse\b[^>]*>[\s\S]*<\/GetCallerIdentityResponse>\s*$/.test(xml))fail();
+  const field=name=>{const matches=[...result[0].matchAll(new RegExp("<"+name+">([^<>]+)</"+name+">","g"))];if(matches.length!==1)fail();return matches[0][1]};
+  const account=field("Account"),arn=field("Arn"),user=field("UserId"),prefix="arn:aws:sts::"+expected.accountId+":assumed-role/"+expected.roleName+"/";
+  if(account!==expected.accountId||!arn.startsWith(prefix))fail();
+  const session=arn.slice(prefix.length);
+  if(!/^[A-Za-z0-9+=,.@_-]{2,64}$/.test(session)||user!==expected.roleId+":"+session)fail();
+ }
  async function checkPlan(){
+  await checkIdentity();
   const raw=await post("https://freetier.us-east-1.api.aws/","us-east-1","freetier","{}",{"content-type":"application/x-amz-json-1.0","x-amz-target":"AWSFreeTierService.GetAccountPlanState"});
   if(raw.accountId!==env.CATALOGUE_AWS_ACCOUNT_ID)fail();
   const value=raw.accountPlanExpirationDate;
@@ -55,7 +72,7 @@ export function createAwsPilot(env,fetchAws=fetch,clock=Date.now){
   const checkedAt=clock();assertFreePlan(plan,checkedAt,checkedAt);
   return {plan,checkedAt,expiresAt:Math.min(timestamp,checkedAt+60000)};
  }
- return {checkPlan,checkLogging,async invoke({profile,request}){
+ return {checkIdentity,checkPlan,checkLogging,async invoke({profile,request}){
   if(profile.provider!=="bedrock"||!profile.enabled||request.provider!=="bedrock"||
     !Object.hasOwn(BEDROCK_MODELS,profile.mode)||BEDROCK_MODELS[profile.mode].id!==profile.model||request.modelId!==profile.model||
     typeof request.body!=="string"||request.body.length>1500000)fail();
