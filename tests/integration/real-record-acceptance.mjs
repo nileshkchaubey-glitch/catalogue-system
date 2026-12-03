@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { buildQuoteSnapshot } from "../../shared/quote-pricing.mjs";
+import { changeCustomerArchive } from "../../shared/customer-archive.mjs";
 import { mrpFields } from "../../shared/mrp.mjs";
 import { restoreArchivedVariant } from "../../shared/brands.mjs";
 
@@ -167,6 +168,52 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     assert.match(expired.id, /^[a-f0-9-]{36}$/);
     query(`update catalogue_private.buyer_shares set expires_at = now() - interval '1 second' where id = '${expired.id}'`);
     expectStatus(await publicOpen(expired.token), 404);
+  });
+
+  await step("customer archive preserves quote history and revokes only recipient-bound links", async () => {
+    const snapshot = document.quoteSnapshots.at(-1);
+    const customerId = snapshot.customerId;
+    const prepared = await mutate(alice, profileA, "/api/shares", { action: "prepare", quoteId: snapshot.id, days: 1 });
+    expectStatus(prepared, 200);
+    const quoteLink = await prepared.json();
+    const collection = await mutate(alice, profileA, "/api/shares", { action: "prepare", collection: "Full catalog", days: 1 });
+    expectStatus(collection, 200);
+    const catalogueLink = await collection.json();
+    const draft = { id: randomUUID(), customerId, lines: [{ variantId: snapshot.lines[0].variantId, quantity: "7", rateOverride: "" }] };
+    const withDraft = { ...document, quoteDrafts: [...document.quoteDrafts, draft],
+      quoteDraftCopies: [{ ...draft, id: randomUUID(), savedAt: new Date().toISOString() }] };
+    const saveDraft = await patch(alice, profileA, revision, recordChanges(document, withDraft));
+    expectStatus(saveDraft, 200);
+    revision = (await saveDraft.json()).revision;
+    const archived = changeCustomerArchive(withDraft, customerId, "archive", new Date().toISOString());
+    const archiveResponse = await patch(alice, profileA, revision, recordChanges(withDraft, archived));
+    expectStatus(archiveResponse, 200);
+    revision = (await archiveResponse.json()).revision;
+    assert.deepEqual(await (await read(alice)).json(), archived);
+    expectStatus(await publicOpen(quoteLink.token), 404);
+    expectStatus(await publicOpen(catalogueLink.token), 200);
+    const shares = await (await read(alice, "/api/shares")).json();
+    assert.ok(shares.find(share => share.id === quoteLink.id)?.revokedAt);
+    expectStatus(await mutate(alice, profileA, "/api/shares", { action: "prepare", quoteId: snapshot.id, days: 1 }), 422);
+    const restored = changeCustomerArchive(archived, customerId, "restore", new Date().toISOString());
+    let response = await patch(alice, profileA, revision, recordChanges(archived, restored));
+    expectStatus(response, 200);
+    revision = (await response.json()).revision;
+    assert.equal(restored.customers.find(customer => customer.id === customerId).consent, false);
+    const consented = { ...restored, customers: restored.customers.map(customer => customer.id === customerId
+      ? { ...customer, consent: true } : customer) };
+    response = await patch(alice, profileA, revision, recordChanges(restored, consented));
+    expectStatus(response, 200);
+    revision = (await response.json()).revision;
+    expectStatus(await publicOpen(quoteLink.token), 404);
+    document = await (await read(alice)).json();
+    assert.deepEqual(document, consented);
+    // Remove this unconfirmed test draft so later scenarios can open their own.
+    const cleaned = { ...document, quoteDrafts: withDraft.quoteDrafts.filter(item => item.id !== draft.id) };
+    response = await patch(alice, profileA, revision, recordChanges(document, cleaned));
+    expectStatus(response, 200);
+    revision = (await response.json()).revision;
+    document = cleaned;
   });
 
   await step("rollback reconstructs post-cutover records and permits verified reactivation", async () => {

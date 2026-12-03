@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { launchChromium, waitFor } from "./chromium.mjs";
 import { createLocalFixture, owners } from "./local-fixture.mjs";
+import { buildQuoteSnapshot } from "../../shared/quote-pricing.mjs";
 
 const button = (text, scope = "body", enabled = true) =>
   '[...document.querySelectorAll(' + JSON.stringify(scope + " button") + ')].find(e => ' +
@@ -247,6 +248,85 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.equal(await page.visible(link), false);
   assert.deepEqual(page.errors, []);
   assert.deepEqual(page.outside, []);
+});
+
+test("customer archive and draft copies preserve history, suspend sharing and support touch recovery", { timeout: 45_000 }, async t => {
+  const { app, page } = await fixture(t, { width: 390, height: 844, mobile: true });
+  const owner = owners.desktop;
+  const workspace = app.rows.get(owner.id).document;
+  const customer = { id: "fixture-customer-archive", name: "Archive fixture", phone: "910000000001", collection: "Full catalog", consent: true };
+  const variant = workspace.families[0].variants[0];
+  const originalDraft = { id: "fixture-active-quote", customerId: customer.id,
+    lines: [{ variantId: variant.id, quantity: "2", rateOverride: "5.50" }] };
+  workspace.customers = [customer];
+  const snapshot = buildQuoteSnapshot(workspace, { ...originalDraft, id: "fixture-historic-quote" }, new Date().toISOString());
+  workspace.quoteSnapshots = [snapshot];
+  workspace.quoteDrafts = [originalDraft];
+  const savedWorkspace = () => app.rows.get(owner.id).document;
+
+  await signIn(page, owner);
+  await page.click(button("Send", ".rail"));
+  await select(page, ".send-page select", "quote:" + snapshot.id);
+  await page.click(button("Prepare link", ".send-page"));
+  await waitFor(() => page.visible(button("Copy link", ".send-page")), "owner link ready");
+  const buyerUrl = await page.evaluate(element(".prepared-link input") + ".value");
+  const token = new URL(buyerUrl).hash.slice(1);
+  const publicOpen = () => app.request("/api/shared", { method: "POST",
+    headers: { Origin: app.origin, "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+  assert.equal((await publicOpen()).status, 200);
+  assert.equal(await page.visible(element(".prepared-link a[href*='/share#']")), true);
+
+  await page.click(button("Customers", ".rail"));
+  await page.click(button("Quotation", ".customer-row"));
+  await page.click(element('dialog button[aria-label="Quotation draft actions"]'));
+  await page.click(button("Save a draft copy", "[role=menu]"));
+  await waitFor(() => savedWorkspace().quoteDraftCopies?.length === 1, "draft copy saved");
+  const [draftCopy] = savedWorkspace().quoteDraftCopies;
+  assert.notEqual(draftCopy.id, originalDraft.id);
+  assert.deepEqual(draftCopy.lines, originalDraft.lines);
+  await page.click(element("dialog summary"));
+  await page.click(button("Open draft copy", "dialog"));
+  await page.click(button("Confirm", "dialog[data-confirm]"));
+  await waitFor(() => savedWorkspace().quoteDrafts[0].id === draftCopy.id, "draft copy became active");
+  assert.equal(savedWorkspace().quoteDraftCopies[0].id, originalDraft.id);
+  await page.key("Escape");
+  await closed(page);
+
+  await page.click(element('.customer-row button[aria-label="Actions for Archive fixture"]'));
+  await page.click(button("Archive customer", "[role=menu]"));
+  await page.click(button("Cancel", "dialog"));
+  await closed(page);
+  assert.equal(savedWorkspace().customers[0].archive, undefined);
+  await page.click(element('.customer-row button[aria-label="Actions for Archive fixture"]'));
+  await page.click(button("Archive customer", "[role=menu]"));
+  await page.click(button("Archive customer", "dialog"));
+  await closed(page);
+  assert.equal(savedWorkspace().customers[0].consent, false);
+  assert.equal(savedWorkspace().customers[0].archive.previousConsent, true);
+  assert.deepEqual(savedWorkspace().quoteSnapshots, [snapshot]);
+  assert.equal((await publicOpen()).status, 404);
+
+  await select(page, '[aria-label="Filter customer status"]', "Archived");
+  await page.click(button("Quotations and drafts", ".customer-row"));
+  assert.equal(await page.visible(button("Save draft", "dialog")), false);
+  await page.key("Escape");
+  await closed(page);
+  await page.click(button("Restore", ".customer-row"));
+  await page.click(button("Restore customer", "dialog"));
+  await closed(page);
+  await select(page, '[aria-label="Filter customer status"]', "");
+  await page.click(element('button[aria-label="Edit Archive fixture"]'));
+  await page.click(element('dialog input[type="checkbox"]'));
+  await page.click(button("Save customer", "dialog"));
+  await closed(page);
+  assert.equal(savedWorkspace().customers[0].consent, true);
+  assert.equal((await publicOpen()).status, 404);
+  assert.equal(savedWorkspace().quoteDrafts[0].id, draftCopy.id);
+  await page.click(button("Send", ".rail"));
+  await page.click(button("Revoked", '[aria-label="Filter link activity"]'));
+  assert.equal(await page.visible(element(".link-activity article")), true);
+  assert.equal(await page.visible(button("Copy link", ".send-page")), false);
+  assert.deepEqual(page.errors, []);
 });
 
 test("touch layout, unavailable share history, More, Help, and manual clipboard fallback", { timeout: 45_000 }, async t => {

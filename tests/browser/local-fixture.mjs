@@ -7,6 +7,7 @@ import { access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Log, LogLevel, Miniflare } from "miniflare";
 import { applyRecordChanges, workspaceRecords } from "../../shared/workspace-records.mjs";
+import { isCustomerArchived } from "../../shared/customer-archive.mjs";
 import taxonomy from "../../shared/taxonomy.json" with { type: "json" };
 
 const password = "browser-test-password";
@@ -245,6 +246,10 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
           else archived.delete(change.id);
         }
         archive.set(actor.id, [...archived.values()]);
+      }
+      const archivedIds = new Set(document.customers.filter(isCustomerArchived).map(customer => customer.id));
+      for (const share of shares.get(actor.id) ?? []) {
+        if (archivedIds.has(share.customerId)) share.revokedAt ??= new Date().toISOString();
       }
       rows.set(actor.id, { owner_id: actor.id, revision, document });
       return Response.json(revision);

@@ -7,10 +7,12 @@ import {
   markedUp,
   quotableProducts,
   quoteRecipientAllowed,
+  quoteDraftCopyLimit,
   quoteText,
   validQuoteTransition,
   validQuoteWorkspace,
 } from "../shared/quote-pricing.mjs";
+import { changeCustomerArchive, isCustomerArchived, validCustomerArchive } from "../shared/customer-archive.mjs";
 
 const at = "2026-02-01T00:00:00.000Z";
 const earlier = "2026-01-01T00:00:00.000Z";
@@ -72,6 +74,42 @@ test("Customer drafts retain independent overrides and exact, buyer-safe quotati
   assert.doesNotMatch(JSON.stringify(snapshot), /purchase|history|override|10\.01|99\.99/i);
   assert.match(quoteText(snapshot), /Total INR 63\.55/);
   assert.doesNotMatch(quoteText(snapshot), /91000000000[12]|purchase|10\.01|99\.99/);
+});
+
+test("Customer archive preserves records and requires new current consent after restore", () => {
+  const { workspace, snapshot } = withConfirmedQuote();
+  const original = workspace.customers[0];
+  const archived = changeCustomerArchive(workspace, original.id, "archive", at);
+  assert.deepEqual(archived.customers[0], { ...original, consent: false, archive: { at, previousConsent: true } });
+  assert.equal(isCustomerArchived(archived.customers[0]), true);
+  assert.equal(validCustomerArchive({ ...archived.customers[0], consent: true }), false);
+  assert.equal(quoteRecipientAllowed(archived, snapshot), false);
+  assert.deepEqual(archived.quoteDrafts, workspace.quoteDrafts);
+  assert.throws(() => buildQuoteSnapshot(archived, draft, at), /current consent/);
+  assert.throws(() => changeCustomerArchive(archived, original.id, "archive", at), /changed/);
+  const restored = changeCustomerArchive(archived, original.id, "restore", at);
+  assert.equal(restored.customers[0].id, original.id);
+  assert.equal(restored.customers[0].phone, original.phone);
+  assert.equal(restored.customers[0].archive.previousConsent, true);
+  assert.equal(restored.customers[0].consent, false);
+  assert.equal(isCustomerArchived(restored.customers[0]), false);
+  assert.equal(validQuoteWorkspace(restored), true);
+});
+
+test("Parked draft copies remain private and cannot confirm until made active", () => {
+  const { workspace, confirmed } = withConfirmedQuote();
+  const copy = { ...draft, id: "sample-copy", savedAt: at };
+  const withCopy = { ...workspace, quoteDraftCopies: [copy] };
+  assert.equal(validQuoteWorkspace(withCopy), true);
+  assert.equal(validQuoteWorkspace({ ...withCopy, quoteDraftCopies: [{ ...copy, id: draft.id }] }), false);
+  assert.equal(validQuoteWorkspace({ ...withCopy, quoteDraftCopies: [{ ...copy, customerId: "missing" }] }), false);
+  assert.equal(validQuoteWorkspace({ ...withCopy, quoteDraftCopies: [{ ...copy, savedAt: "invalid" }] }), false);
+  assert.equal(validQuoteWorkspace({ ...withCopy,
+    quoteDraftCopies: Array.from({ length: quoteDraftCopyLimit + 1 }, (_, index) => ({ ...copy, id: `copy-${index}` })),
+  }), false);
+  const attempted = { ...withCopy, quoteSnapshots: [{ ...confirmed.quoteSnapshots[0], id: copy.id }], quoteDraftCopies: [] };
+  assert.equal(validQuoteTransition(withCopy, attempted), false);
+  assert.equal(validQuoteTransition(withCopy, { ...confirmed, quoteDraftCopies: [copy] }), true);
 });
 
 test("Quote preview and export use the customer's current consent and recipient", () => {

@@ -1,5 +1,8 @@
 import { validBrand } from "./brands.mjs";
 import { sameValue } from "./workspace-records.mjs";
+import { isCustomerArchived } from "./customer-archive.mjs";
+
+export const quoteDraftCopyLimit = 20;
 
 const identifier = /^[a-zA-Z0-9-]{1,64}$/;
 const amount = /^\d{1,8}(\.\d{1,2})?$/;
@@ -83,11 +86,21 @@ function validSnapshot(snapshot) {
 export function validQuoteWorkspace(workspace) {
   const drafts = workspace.quoteDrafts === undefined ? [] : workspace.quoteDrafts;
   const snapshots = workspace.quoteSnapshots === undefined ? [] : workspace.quoteSnapshots;
-  return Array.isArray(drafts) && Array.isArray(snapshots) &&
-    drafts.every(validDraft) && snapshots.every(validSnapshot) &&
-    distinct(drafts.map((draft) => draft.customerId)) &&
-    distinct([...drafts, ...snapshots].map((quote) => quote.id)) &&
-    drafts.every((draft) => workspace.customers.some(({ id }) => id === draft.customerId));
+  const copies = workspace.quoteDraftCopies === undefined ? [] : workspace.quoteDraftCopies;
+  if (!Array.isArray(drafts) || !Array.isArray(snapshots) || !Array.isArray(copies) ||
+      !drafts.every(validDraft) || !snapshots.every(validSnapshot)) return false;
+  const customerIds = new Set(workspace.customers.map(({ id }) => id));
+  const copiesPerCustomer = new Map();
+  for (const copy of copies) {
+    if (!hasKeys(copy, ["id", "customerId", "lines", "savedAt"]) || !validInstant(copy.savedAt) ||
+        !validDraft({ id: copy.id, customerId: copy.customerId, lines: copy.lines }) || !copy.lines.length) return false;
+    const count = (copiesPerCustomer.get(copy.customerId) ?? 0) + 1;
+    if (count > quoteDraftCopyLimit) return false;
+    copiesPerCustomer.set(copy.customerId, count);
+  }
+  return distinct(drafts.map(draft => draft.customerId)) &&
+    distinct([...drafts, ...copies, ...snapshots].map(quote => quote.id)) &&
+    [...drafts, ...copies].every(draft => customerIds.has(draft.customerId));
 }
 
 export function buildQuoteSnapshot(workspace, draft, confirmedAt) {
@@ -95,7 +108,7 @@ export function buildQuoteSnapshot(workspace, draft, confirmedAt) {
     throw Error("Add at least one valid item to the quotation.");
   }
   const customer = workspace.customers.find(({ id }) => id === draft.customerId);
-  if (!customer?.consent) throw Error("Record the customer's consent before previewing the quotation.");
+  if (!customer?.consent || isCustomerArchived(customer)) throw Error("Use an active customer with current consent before previewing the quotation.");
   const variants = new Map(quotableProducts(workspace).map((product) => [product.id, product]));
   let total = 0n;
   const lines = draft.lines.map((line) => {
@@ -150,7 +163,7 @@ export function validQuoteTransition(previous, next) {
 
 export function quoteRecipientAllowed(workspace, snapshot) {
   return workspace.customers.some((customer) => customer.id === snapshot.customerId &&
-    customer.phone === snapshot.customerPhone && customer.consent);
+    customer.phone === snapshot.customerPhone && customer.consent && !isCustomerArchived(customer));
 }
 
 export function quoteText(snapshot) {

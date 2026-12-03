@@ -12,6 +12,9 @@ export type QuoteDraft = {
   lines: QuoteLine[];
 };
 
+export type QuoteDraftCopy = QuoteDraft & { savedAt: string };
+export const quoteDraftCopyLimit: number;
+
 export type QuoteSnapshot = {
   id: string;
   customerId: string;

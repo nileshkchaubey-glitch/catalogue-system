@@ -1,6 +1,6 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import { effectiveMedia } from "../shared/brands.mjs";
-import type { QuoteDraft, QuoteSnapshot } from "../shared/quote-pricing.mjs";
+import type { QuoteDraft, QuoteDraftCopy, QuoteSnapshot } from "../shared/quote-pricing.mjs";
 import type { ExtractionJob } from "./features/product-entry/extraction-contract";
 import type { ProductEntry, SellingUnit } from "./features/product-entry/entry";
 export const departments: Record<string, string[]> = taxonomy.departments;
@@ -66,6 +66,7 @@ export type Customer = {
   customerStatus?: string;
   collection: Collection;
   consent: boolean;
+  archive?: { at: string; previousConsent: boolean; restoredAt?: string };
 };
 export type Workspace = {
   schema: 3;
@@ -76,6 +77,7 @@ export type Workspace = {
   collections: string[];
   collectionOrder?: { name: string; familyIds: string[] }[];
   quoteDrafts?: QuoteDraft[];
+  quoteDraftCopies?: QuoteDraftCopy[];
   quoteSnapshots?: QuoteSnapshot[];
   entryPresets?: { category: string; unit: SellingUnit; sizes: string[] }[];
   entryRecovery?: { entry: ProductEntry; savedAt: string };

@@ -15,6 +15,12 @@ type SharePayload = { businessName: string; title: string; date?: string; total?
     quantity?: string; rate?: string; subtotal?: string; photoIndex?: number }[] };
 
 type ShareListing = { state: "pending" | "loaded" | "unavailable"; shares: ShareEvent[] };
+type ActivityFilter = "all" | "active" | "expired" | "revoked";
+const activityFilters: { value: ActivityFilter; label: string }[] = [
+  { value: "all", label: "All links" }, { value: "active", label: "Active" },
+  { value: "expired", label: "Expired" }, { value: "revoked", label: "Revoked" },
+];
+
 type PreparedLink = { id: string; url: string; content: string; days: number; expiresAt: string; photos: boolean };
 
 function wasPrepared(share: ShareEvent) {
@@ -119,6 +125,8 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
+  const [activitySearch, setActivitySearch] = useState("");
   const linkField = useRef<HTMLInputElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const prepareButton = useRef<HTMLButtonElement>(null);
@@ -144,6 +152,15 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
   const content = options.find(option => option.value === selection) ?? options[0];
   const isQuote = content.value.startsWith("quote:");
   const withPhotos = includePhotos && !isQuote;
+  const filteredShares = shares.filter(share => {
+    if (!share.title.toLowerCase().includes(activitySearch.trim().toLowerCase())) return false;
+    switch (activityFilter) {
+      case "active": return hasActiveShare(share);
+      case "expired": return !share.revokedAt && Date.parse(share.expiresAt) <= Date.now();
+      case "revoked": return !!share.revokedAt;
+      default: return true;
+    }
+  });
 
   const canCopy = (link: PreparedLink, history: ShareEvent[]) =>
     Date.parse(link.expiresAt) > Date.now() && history.some(share => share.id === link.id && hasActiveShare(share));
@@ -271,6 +288,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
         <label>{labels.shares.buyerLink}<input ref={linkField} value={currentLink.url} readOnly onFocus={event => event.target.select()} /></label>
         <div className="prepared-link-actions">
           <button ref={copyButton} type="button" className="primary" disabled={busy} onClick={() => void copyLink(currentLink)}>{labels.shares.copy}</button>
+          {!busy && <a className="secondary" href={currentLink.url} target="_blank" rel="noopener noreferrer">Preview buyer link</a>}
           {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>}
         </div>
         {!isQuote && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
@@ -288,11 +306,19 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
         <p className="muted">{labels.shares.historyLimit}</p>
       </header>
       {activity.state === "loaded" && !shares.length && <p className="muted">{labels.shares.empty}</p>}
+      {!!shares.length && <>
+        <label>Search link titles<input type="search" value={activitySearch} onChange={event => setActivitySearch(event.target.value)} /></label>
+        <div role="group" className="top-actions" aria-label="Filter link activity">
+          {activityFilters.map(({ value, label }) => <button key={value} type="button" className="secondary"
+            aria-pressed={value === activityFilter} onClick={() => setActivityFilter(value)}>{label}</button>)}
+        </div>
+        <small role="status">{filteredShares.length ? `${filteredShares.length} of ${shares.length} links` : "No matching links."}</small>
+      </>}
       {activity.state === "pending" && <p role="status">{labels.shares.checking}</p>}
       {activity.state === "unavailable" && <p role="status">{labels.shares.unavailable}.{" "}
         <button type="button" className="link" onClick={() => void refresh()}>{labels.shares.retry}</button>
       </p>}
-      {shares.map(share => {
+      {filteredShares.map(share => {
         const active = activity.state === "loaded" && hasActiveShare(share);
         const status = share.revokedAt ? labels.shares.revokedAt :
           Date.parse(share.expiresAt) <= Date.now() ? labels.shares.expired :
@@ -304,8 +330,8 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
           </div>
           <p>{labels.shares.preparedAt} {when(share.preparedAt)} · {labels.shares.expiresAt} {when(share.expiresAt)}</p>
           <p>{share.sentAt ? `${labels.shares.sentAt} ${when(share.sentAt)}` : labels.shares.awaitingSend} · {share.openedAt ? `${labels.shares.openedAt} ${when(share.openedAt)}` : labels.shares.awaitingOpen}</p>
-          {share.revokedAt ? <p>{labels.shares.revokedAt} {when(share.revokedAt)}</p> : <div className="top-actions">
-            {!share.sentAt && hasActiveShare(share) &&
+          {share.revokedAt ? <p>{labels.shares.revokedAt} {when(share.revokedAt)}</p> : hasActiveShare(share) && <div className="top-actions">
+            {!share.sentAt &&
               <button className="secondary" disabled={busy || activity.state !== "loaded"} onClick={() => void action({ action: "sent", id: share.id })}>{labels.shares.markSent}</button>}
             <button className="secondary" data-tone="danger" disabled={busy || activity.state !== "loaded"} onClick={async () => {
               if (await confirmAction(labels.shares.confirmRevoke)) await action({ action: "revoke", id: share.id });

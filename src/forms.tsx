@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, Ref } from "react";
 import { english, digits, money, featuredCollection, fullCatalog } from "./model";
 import type { Product, Customer, Collection } from "./model";
 import { normalizeRate, validPrice } from "./pricing";
@@ -34,24 +34,27 @@ function Footer({
 export function CustomerForm({
   initial,
   collections,
+  formRef,
   onSave,
   close,
+  cancel = close,
 }: {
+  formRef?: Ref<HTMLFormElement>;
+  cancel?: () => void;
   initial?: Customer;
   collections: string[];
   onSave: Submit<Customer>;
   close: () => void;
 }) {
-  const [c, set] = useState<Customer>(
-    initial ?? {
+  const [original] = useState<Customer>(() => initial ?? {
       id: crypto.randomUUID(),
       name: "",
       phone: "",
       customerStatus: "New Customer",
       collection: collections.includes(featuredCollection) ? featuredCollection : fullCatalog,
       consent: false,
-    },
-  );
+    });
+  const [c, set] = useState(original);
   const [busy, B] = useState(false),
     [error, E] = useState("");
   async function submit(e: FormEvent) {
@@ -76,7 +79,7 @@ export function CustomerForm({
     }
   }
   return (
-    <form noValidate onSubmit={submit}>
+    <form ref={formRef} data-working={busy} data-dirty={c !== original} noValidate onSubmit={submit}>
       <label>
         Customer or business name
         <input
@@ -140,7 +143,7 @@ export function CustomerForm({
         </span>
       </label>
       {error && <p role="alert">{error}</p>}
-      <Footer busy={busy} close={close} label="Save customer" />
+      <Footer busy={busy} close={cancel} label="Save customer" />
     </form>
   );
 }

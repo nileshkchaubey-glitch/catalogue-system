@@ -1,5 +1,7 @@
 import { labels } from "./labels";
 import { CUSTOMER_STATUSES } from "../shared/customer-business.mjs";
+import { isCustomerArchived } from "../shared/customer-archive.mjs";
+import { CustomerArchiveForm } from "./customer-actions";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -68,6 +70,7 @@ type Modal =
   | { kind: "collection"; current?: string }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
+  | { kind: "customer-archive"; c: Customer; action: "archive" | "restore" }
   | { kind: "rate"; p: Product }
   | { kind: "draft"; customerId: string }
   | { kind: "bulk"; variantIds: string[]; search: string }
@@ -281,7 +284,8 @@ function App({ profile, signOut, checkSession }: {
     if (writes.current || form?.dataset.working === "true") return;
     if (
       form?.dataset.dirty === "true" &&
-      !(await confirmAction("Discard unsaved product changes?"))
+      !(await confirmAction(modal?.kind === "draft" ? "Discard the unsaved quotation changes?" :
+      modal?.kind === "customer" ? "Discard the unsaved customer changes?" : "Discard unsaved product changes?"))
     ) return;
     D(null);
   }
@@ -344,7 +348,9 @@ function App({ profile, signOut, checkSession }: {
     Q("");
     window.scrollTo(0, 0);
   };
-  const chosen = data.customers.find((c) => c.id === selected);
+  const activeCustomers = data.customers.filter(c => !isCustomerArchived(c));
+  const archivedCustomers = data.customers.filter(isCustomerArchived);
+  const chosen = activeCustomers.find(c => c.id === selected);
   function choose(c?: Customer) {
     C(c?.id || "");
   }
@@ -394,14 +400,18 @@ function App({ profile, signOut, checkSession }: {
       matches(key) ||
       (isLibrary && departments[key].some((cat) => matches(cat))),
   );
-  const visibleCustomers = data.customers.filter(c => (!customerStatusFilter||(c.customerStatus||"Not classified")===customerStatusFilter)&&matches([c.name,c.phone,c.city,c.area,c.businessType,c.customerStatus].filter(Boolean).join(" ")));
+  const viewingArchived = customerStatusFilter === "Archived";
+  const directoryCustomers = viewingArchived ? archivedCustomers : activeCustomers;
+  const visibleCustomers = directoryCustomers.filter(customer =>
+    (viewingArchived || !customerStatusFilter || (customer.customerStatus || "Not classified") === customerStatusFilter) &&
+    matches([customer.name, customer.phone, customer.city, customer.area, customer.businessType, customer.customerStatus].filter(Boolean).join(" ")));
   const hasProduct = data.families.some(family => family.id && family.name.trim() && family.variants.some(variant => variant.id));
   const steps = [
     { title: labels.guide.product, action: labels.guide.addFirstProduct, done: hasProduct,
       run: () => open({ kind: "fast-entry" }) },
     { title: labels.guide.rate, action: labels.guide.setRate, done: products.some(product => product.id && !!product.rate && validPrice(product.rate)),
       disabled: !products.length, run: () => open({ kind: "rate-grid", variantIds: products.map(product => product.id) }) },
-    { title: labels.guide.customer, action: labels.addCustomer, done: data.customers.some(customer =>
+    { title: labels.guide.customer, action: labels.addCustomer, done: activeCustomers.some(customer =>
       customer.id && customer.name.trim() && /^\d{8,15}$/.test(customer.phone)),
       run: () => open({ kind: "customer" }) },
     { title: labels.guide.link, action: labels.shares.prepare, done: shareActivity.hasPrepared,
@@ -638,7 +648,7 @@ function App({ profile, signOut, checkSession }: {
                   </h2>
                   <small>
                     {tab === labels.customers
-                      ? (search || customerStatusFilter) ? `${visibleCustomers.length} of ${data.customers.length} contacts` : quantity(data.customers.length, "contact")
+                      ? (search || customerStatusFilter) ? `${visibleCustomers.length} of ${directoryCustomers.length} contacts` : quantity(directoryCustomers.length, "contact")
                       : tab === labels.rates
                         ? search ? `${filtered.length} of ${products.length} variants` : quantity(filtered.length, "variant")
                         : search
@@ -787,7 +797,7 @@ function App({ profile, signOut, checkSession }: {
                 )}
               {tab === labels.customers && (
                 <div className="rows">
-                  <div className="customer-status-filter"><label>Customer status <select aria-label="Filter customer status" value={customerStatusFilter} onChange={e=>setCustomerStatusFilter(e.target.value)}><option value="">All customers ({data.customers.length})</option>{[...CUSTOMER_STATUSES,"Not classified"].map(status=><option key={status} value={status}>{status} ({data.customers.filter(c=>(c.customerStatus||"Not classified")===status).length})</option>)}</select></label></div>
+                  <div className="customer-status-filter"><label>Customer status <select aria-label="Filter customer status" value={customerStatusFilter} onChange={e=>setCustomerStatusFilter(e.target.value)}><option value="">All active customers ({activeCustomers.length})</option>{[...CUSTOMER_STATUSES,"Not classified"].map(status=><option key={status} value={status}>{status} ({activeCustomers.filter(c=>(c.customerStatus||"Not classified")===status).length})</option>)}{recordTransport.current && <option value="Archived">Archived ({archivedCustomers.length})</option>}</select></label></div>
                   {visibleCustomers.map(c => (
                     <div className="row customer-row" key={c.id}>
                       <div className="row-identity">
@@ -798,22 +808,30 @@ function App({ profile, signOut, checkSession }: {
                           {(c.businessType || c.city || c.area) && <small className="customer-business-details">{[c.businessType,c.area,c.city].filter(Boolean).join(" · ")}</small>}
                           <span className="customer-status-tag" data-status={c.customerStatus || "unclassified"}>{c.customerStatus || "Not classified"}</span>
                           <span className="readiness" data-ready={c.consent}>
-                            {c.consent ? "WhatsApp consent recorded" : "WhatsApp consent pending"}
+                            {viewingArchived ? "Archived" : c.consent ? "WhatsApp consent recorded" : "WhatsApp consent pending"}
                           </span>
                         </div>
                       </div>
                       <div className="row-actions">
                         <button className="secondary" disabled={!revision} onClick={() => draft(c)}>
-                          <Send size={15} /> Quotation
+                          <Send size={15} /> {viewingArchived ? "Quotations and drafts" : "Quotation"}
                         </button>
-                        <button className="secondary edit-action" disabled={!revision} aria-label={"Edit " + c.name}
-                          onClick={() => open({ kind: "customer", c })}>
-                          <Pencil size={16} aria-hidden="true" /> Edit
-                        </button>
+                        {viewingArchived
+                          ? <button className="secondary" disabled={!revision} onClick={() => open({ kind: "customer-archive", c, action: "restore" })}>Restore</button>
+                          : <>
+                              <button className="secondary edit-action" disabled={!revision} aria-label={"Edit " + c.name}
+                                onClick={() => open({ kind: "customer", c })}>
+                                <Pencil size={16} aria-hidden="true" /> Edit
+                              </button>
+                              {recordTransport.current && <MoreMenu compact name={`Actions for ${c.name}`} actions={[
+                                { label: "Archive customer", danger: true, disabled: !revision,
+                                  run: () => open({ kind: "customer-archive", c, action: "archive" }) },
+                              ]} />}
+                            </>}
                       </div>
                     </div>
                   ))}
-                  {revision && (!data.customers.length
+                  {revision && (!directoryCustomers.length && viewingArchived ? <p className="muted">No archived customers.</p> : !directoryCustomers.length
                     ? emptyPanel(
                         labels.empty.customers,
                         labels.empty.addContact,
@@ -836,12 +854,12 @@ function App({ profile, signOut, checkSession }: {
                       value={selected}
                       onChange={(e) =>
                         choose(
-                          data.customers.find((c) => c.id === e.target.value),
+                          activeCustomers.find((c) => c.id === e.target.value),
                         )
                       }
                     >
                       <option value="">Select a customer</option>
-                      {data.customers.map((c) => (
+                      {activeCustomers.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
@@ -902,6 +920,7 @@ function App({ profile, signOut, checkSession }: {
                 ? modal.readyVariantId ? labels.readiness.title : "Edit product"
                 : labels.addProduct
               : modal.kind === "archive-products" ? "Archive products"
+              : modal.kind === "customer-archive" ? modal.action === "archive" ? "Archive customer" : "Restore customer"
               : modal.kind === "customer"
                 ? modal.c
                   ? "Edit customer"
@@ -1002,11 +1021,15 @@ function App({ profile, signOut, checkSession }: {
               initialProduct={modal.id}
             />
           )}
+          {modal.kind === "customer-archive" && <CustomerArchiveForm customer={modal.c} action={modal.action}
+            workspace={data} save={save} close={() => D(null)} />}
           {modal.kind === "customer" && (
             <CustomerForm
               collections={allGroups}
               initial={modal.c}
+              formRef={productForm}
               close={() => D(null)}
+              cancel={() => void closeDialog()}
               onSave={async (c) => {
                 if (
                   data.customers.some(
@@ -1061,7 +1084,7 @@ function App({ profile, signOut, checkSession }: {
             />
           )}
           {modal.kind === "draft" && (
-            <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} />
+            <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} formRef={productForm} save={save} />
           )}
           {modal.kind === "bulk" && (
             <BulkPricingForm workspace={data} variantIds={modal.variantIds} search={modal.search} save={saveRates} close={() => D(null)} />
