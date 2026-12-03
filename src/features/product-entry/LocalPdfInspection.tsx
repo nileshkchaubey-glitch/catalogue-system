@@ -1,6 +1,8 @@
 import { useEffect,useRef,useState } from "react";
+import { PdfBatchReview } from "./PdfBatchReview";
+import type { ExtractionProposalV1 } from "./extraction-contract";
 type Reader=Awaited<ReturnType<typeof import("./local-pdf-reader")["openLocalPdf"]>>;
-export function LocalPdfInspection({source}:{source:Blob}){
+export function LocalPdfInspection({source,kind,categories,onProposal,disabled,hasProposal}:{source:Blob;kind:ExtractionProposalV1["source"]["kind"];categories:string[];onProposal:(p:ExtractionProposalV1)=>void;disabled:boolean;hasProposal:boolean}){
  const [pages,setPages]=useState(0),[page,setPage]=useState(1),[busy,setBusy]=useState(false),[issue,setIssue]=useState(""),[content,setContent]=useState<{text:string;limited:boolean}|null>(null);
  const [opened,setOpened]=useState(false);
  const canvas=useRef<HTMLCanvasElement>(null),reader=useRef<Reader|null>(null),generation=useRef(0);
@@ -44,6 +46,7 @@ export function LocalPdfInspection({source}:{source:Blob}){
     {!content.text&&<p>No embedded text found. This may be a scanned page; check the image and use manual review.</p>}
     {content.limited&&<p role="alert">Text preview is limited to 12,000 characters. Check the complete original page.</p>}
    </>}
+   {pages>0&&<PdfBatchReview source={source} pages={pages} kind={kind} categories={categories} onProposal={onProposal} disabled={busy||disabled} hasProposal={hasProposal}/>}
   </>}
  </section>;
 }

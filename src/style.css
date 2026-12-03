@@ -2007,3 +2007,5 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .advanced-help{display:grid;gap:8px;margin-top:16px;min-width:0}.advanced-help h3{margin:0;font-size:16px}.advanced-help details{border:1px solid #dbe3ef;border-radius:8px;background:#f8fafc;padding:0 12px;overflow-wrap:anywhere}.advanced-help summary{min-height:44px;cursor:pointer;padding:12px 0;font-weight:650;line-height:1.4}.advanced-help details p{font-size:14px;line-height:1.5;color:#334155;margin:0 0 12px}
 
 .local-pdf-inspection{display:grid;gap:8px;min-width:0}.local-pdf-inspection canvas{width:100%;max-width:600px;height:auto;border:1px solid #dbe3ef;border-radius:6px;background:white}.local-pdf-inspection canvas[hidden]{display:none}.pdf-page-controls{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.pdf-page-controls button{min-height:44px}.local-pdf-inspection textarea{width:100%;min-width:0}
+
+.pdf-batch-review{min-width:0;border-top:1px solid #dbe3ef;padding-top:12px}.pdf-batch-review h4{margin:0;font-size:14px}.pdf-batch-review textarea{width:100%;min-width:0}.pdf-batch-review button{min-height:44px}

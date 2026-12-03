@@ -100,7 +100,7 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
         <small>{Math.max(1,Math.ceil(source.size/1024))} KiB · {isPdf?"PDF document":source.type==="image/png"||source.type==="image/jpeg"?"Image":"Original file"}</small>
         {(!source.size||source.size>MAX_SOURCE)&&<p role="alert">Choose a non-empty file up to 10 MiB.</p>}
         {isPdf&&<p>PDFs use manual evidence review. Attach the original PDF in ChatGPT and check every page reference. Automatic PDF extraction is not enabled.</p>}
-        {isPdf&&source.size>0&&source.size<=MAX_SOURCE&&<LocalPdfInspection key={sourceRevision} source={source}/>}
+        {isPdf&&source.size>0&&source.size<=MAX_SOURCE&&<LocalPdfInspection key={sourceRevision} source={source} kind={kind} categories={Object.values(workspace.departments).flat()} disabled={busy} hasProposal={!!proposalText.trim()} onProposal={p=>setProposalText(JSON.stringify(p,null,2))}/>}
         {proposalText.trim()&&<small>Existing proposal text is retained. Its checksum and source type must match before import.</small>}
       </section>}
       <label>Source type<select value={kind} disabled={busy} onChange={event=>{setKind(event.target.value as ExtractionProposalV1["source"]["kind"]);setPrompt("");setCopyNotice("")}}><option value="supplier-sheet">Supplier catalogue or spreadsheet</option><option value="invoice">Invoice</option><option value="product-photo">Product photograph</option></select></label>
