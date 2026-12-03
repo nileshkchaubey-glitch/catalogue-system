@@ -1,5 +1,7 @@
 # Development checkpoint
 
+> Historical record. For the verified current release, source of truth, and remaining work, read [CURRENT_STATUS.md](CURRENT_STATUS.md). Do not execute obsolete release instructions.
+
 The production-equivalent source on `main` comes from the previously deployed
 Sites commit `bae88f180b8db06fa0220d874c0be01a866b0cb6`. All application source,
 the brand asset and the original fixture test are carried forward byte for

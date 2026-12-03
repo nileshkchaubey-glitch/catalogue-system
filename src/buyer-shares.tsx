@@ -8,6 +8,7 @@ import { quoteRecipientAllowed } from "../shared/quote-pricing.mjs";
 import { confirmAction } from "./confirm";
 import { prepareBuyerPhotos } from "./buyer-share-photos";
 import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
+import { DesignatedTestHandoff } from "./test-catalogue-handoff";
 
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
@@ -372,6 +373,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         <p role="status">{notice}</p>}
     </div>
     <TestCatalogueHandoff />
+    <DesignatedTestHandoff customers={workspace.customers} revision={revision} profileId={profileId} />
     <section aria-label={labels.shares.activity} className="fields link-activity">
       <header className="activity-header">
         <h2 ref={activityHeading} id={inline ? "send-link-activity" : undefined} tabIndex={-1}>{labels.shares.activity}</h2>
@@ -455,14 +457,24 @@ function TestCatalogueHandoff() {
   </details>;
 }
 
-export function SharedCatalogue() {
+export function SharedCatalogue({ test = false }: { test?: boolean }) {
+  const [hash, setHash] = useState(() => location.hash);
+  useEffect(() => {
+    if (!test) return;
+    const change = () => setHash(location.hash);
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, [test]);
+  return <SharedCatalogueView key={test ? hash : "buyer"} test={test} token={(test ? hash : location.hash).slice(1)} />;
+}
+
+function SharedCatalogueView({ test, token }: { test: boolean; token: string }) {
   const [snapshot, setSnapshot] = useState<SharePayload | null>(null);
   const [state, setState] = useState("");
-  const token = location.hash.slice(1);
   async function open() {
     setState("Opening…");
     try {
-      const response = await fetch("/api/shared", { method: "POST", credentials: "omit",
+      const response = await fetch(test ? "/api/shared/test" : "/api/shared", { method: "POST", credentials: "omit",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
       if (!response.ok) throw Error((await response.json()).error);
       const value: SharePayload = await response.json();
@@ -471,8 +483,8 @@ export function SharedCatalogue() {
     } catch (error) { setState((error as Error).message || "This link is unavailable."); }
   }
   return <main className="shared-catalogue">
-    {snapshot ? <ShareView snapshot={snapshot} print /> : <><h1>Buyer catalogue</h1>
-      {/^[a-f0-9]{64}$/.test(token) ? <button className="primary" disabled={state === "Opening…"} onClick={() => void open()}>Open catalogue or quotation</button>
+    {snapshot ? <ShareView snapshot={snapshot} print sample={test} /> : <><h1>{test ? "TEST sample catalogue" : "Buyer catalogue"}</h1>
+      {/^[a-f0-9]{64}$/.test(token) ? <button className="primary" disabled={state === "Opening…"} onClick={() => void open()}>{test ? "Open TEST sample catalogue" : "Open catalogue or quotation"}</button>
         : <p>This link is unavailable.</p>}
       {state && <p role="status">{state}</p>}
     </>}

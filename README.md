@@ -1,77 +1,53 @@
 # XL Traders Catalogue Studio
 
-Catalogue management for products, size variants, departments, collections,
-customers, and selling rates. Owners can preview the buyer catalogue, prepare
-customer quotations, and download confirmed quotes or product snapshots.
+Mobile-first catalogue management for product families, brand/size variants, departments, categories, collections, media, rates, customers, quotations and controlled buyer links. React + TypeScript frontend; Cloudflare Worker gateway; Supabase Auth, relational records and private storage.
 
-## Local development
+## Start here
 
-Use Node.js 24 LTS and npm. The dependency manifest pins direct dependencies.
-The lockfile records the dependency resolution for this export.
+- [AGENTS.md](AGENTS.md) — provider-neutral AI/developer instructions.
+- [Current status](docs/CURRENT_STATUS.md) — verified live release, pending changes, tests, next task.
+- [Architecture](docs/ARCHITECTURE.md) — module map and data/security boundaries.
+- [Development workflow](docs/DEVELOPMENT_WORKFLOW.md) — setup, QA, release and maintenance.
+- [Documentation index](docs/INDEX.md) — current guidance vs historical evidence.
+
+Repository: https://github.com/nileshkchaubey-glitch/catalogue-system (private).
+Live application: https://catalogue-studio.nileshk-chaubey.workers.dev/
+Use the current status document and Git to identify the actual candidate. The package manifest version is not a deployment identifier.
+
+## Local setup
+
+Use Node.js 24 LTS. Reuse installed dependencies if the lockfile matches; otherwise install from the lockfile using npm ci. Do not use live credentials or data for QA.
 
 ```sh
 npm ci
-npm run build
-npm run dev
-```
-
-Before starting the app, start an unlinked local Supabase stack and provision a
-synthetic password user and one matching business profile in the local Studio.
-Follow the [local migration and provisioning guide](docs/supabase-staging.md).
-Set `SUPABASE_URL` to the loopback API origin and `SUPABASE_PUBLISHABLE_KEY` to
-that stack's publishable key in the ignored `.dev.vars` file. Configure the
-Worker-only `CATALOGUE_WORKSPACE_WRITE_KEY` and its database digest using the
-[local setup guide](docs/supabase-staging.md). The browser uses same-origin
-requests with HTTP-only session cookies. Public signup is disabled.
-
-Open `http://127.0.0.1:5173` and sign in using the provisioned account. Rebuild
-after changing source. This checkpoint uses an isolated Supabase workspace
-and the catalogue's existing INR price format.
-
-Run the typecheck and the storage, editor and buyer-projection tests with:
-
-```sh
 npm run typecheck
 npm test
+npm run build:hosted
 ```
 
-Test the packaged Worker against an in-process synthetic Supabase fixture, then
-run the desktop and touch-mobile flows with a local Chromium installation.
-Build first with `npm run build`; the fixture serves that local bundle and stores
-only synthetic data in memory. No Supabase stack, credentials, or paid service is
-needed for these tests. Set `CHROMIUM_PATH` to choose an installed Chrome or Edge
-executable if it is at a non-default path. Each run uses a disposable profile.
+For local authenticated interactive development, use the unlinked synthetic Supabase setup described in [supabase-staging.md](docs/supabase-staging.md). Configure the ignored .dev.vars file with local SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and the Worker-only CATALOGUE_WORKSPACE_WRITE_KEY, with its matching local DB digest. Never commit these values. Then run npm run dev and use http://127.0.0.1:5173.
 
-On Windows, the test runner must allow Chromium and its crash helper to start.
-A restricted runner can fail before opening a page with `spawn EPERM`,
-`TransactNamedPipe`, or `crash server failed to launch`. Rerun the local test with
-approved normal Windows process permissions; keep the browser sandbox enabled.
-Startup failures now include the executable, exit reason, and bounded browser
-stderr. A transient Windows lock on `DevToolsActivePort` is retried within the
-existing startup timeout.
+Browser tests use the packaged Worker with an in-memory synthetic API fixture and disposable Chromium profiles. Build first. Set CHROMIUM_PATH to an installed Chrome/Edge when needed.
 
 ```sh
-node --test --test-isolation=none --test-name-pattern "Packaged Worker" tests/browser/browser.test.mjs
+node --test --test-concurrency=1 tests/browser/send-test-handoff.test.mjs
 node --test --test-isolation=none tests/browser/*.test.mjs
+node scripts/run-supabase-acceptance.mjs --check
 ```
 
-## Source layout
+The real isolated acceptance stack is a pinned Linux amd64 Docker environment. See the development workflow before executing it; never point it at hosted Supabase.
 
-| Path | Contents |
+## Main directories
+
+| Directory | Responsibility |
 | --- | --- |
-| `src/` | React workspace, sign-in, product editor, buyer preview, quotations, and bulk markup |
-| `server/` | Auth gateway, Supabase adapter, catalogue API, validation, schema upgrades, and buyer projection |
-| `supabase/` | Local Auth configuration, versioned SQL migrations, and SQL permission checks |
-| `shared/taxonomy.json` | Default departments and categories plus legacy collection mappings |
-| `public/logo.png` | XL Traders brand image |
-| `scripts/` | Development launcher, Worker packaging, and schema 3 staging command |
-| `wrangler.json` | Local Cloudflare Worker configuration |
+| src/ | React views, forms, client state, API calls |
+| src/features/ | Catalogue browser/data, entry, pricing, taxonomy |
+| server/ | Worker routes, session/owner checks, data access, buyer/AI endpoints |
+| shared/ | Pure contracts, validation, projections and calculations |
+| supabase/ | Local configuration, immutable versioned migrations |
+| tests/ | Unit, browser and real isolated integration tests |
+| scripts/ | Development, packaging, diagnostics and migration/recovery tools |
+| docs/ | Current status, architecture, workflow and historical evidence |
 
-The deployed R2 workspace is the source of truth. Staged imports retain source
-IDs and media references for reconciliation. The staging archive, local editor
-workspace, and deployed data stay independent. A later production cutover
-requires reviewed migrations, verified authentication, workspace and media
-reconciliation, and confirmation of hosting free-tier terms.
-
-See [the development checkpoint](docs/development-checkpoint.md) and
-[the storage migration guide](docs/storage-migrations.md).
+The live data store is Supabase. Older Sites/R2 migration documents are retained as historical recovery evidence; they are not instructions to overwrite production.

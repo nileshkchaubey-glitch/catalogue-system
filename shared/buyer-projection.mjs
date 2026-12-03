@@ -93,9 +93,15 @@ export const testCatalogueContact = Object.freeze({
   destination: "+1 ••• ••• 0100",
 });
 export const testCatalogueMessage = "TEST ONLY — XL Traders Catalogue Studio sample. This rate-free test contains synthetic products. No order or quotation is being sent.";
+export function testCatalogueLink(origin, bearer) {
+  return new URL("/share/test#" + bearer, origin).href;
+}
+export function testHandoffMessage(link) {
+  return testCatalogueMessage + "\n\n" + link;
+}
 export function testCataloguePayload() {
   return {
-    businessName: "XL Traders · TEST",
+    businessName: "Catalogue Studio · TEST",
     title: "TEST · Synthetic sample catalogue",
     items: [
       { name: "TEST sample paper bowl", category: "Synthetic catering", variant: "250 ml", unit: "Pack" },

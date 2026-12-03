@@ -1,5 +1,7 @@
 # Consolidated fast-track release plan
 
+> Historical record. For the verified current release, source of truth, and remaining work, read [CURRENT_STATUS.md](CURRENT_STATUS.md). Do not execute obsolete release instructions.
+
 Owner requested earliest safe live release. Use one integrated candidate from feat/issue8-9-entry; do not redevelop completed work or deploy intermediate obsolete candidates. Keep existing production v0.2.0 (Worker version 10, source 1ede62c5ed67c49550a39e5768bed7aa018818d1) intact until gates pass. Existing v0.2.1 release branch remains preserved at 40440765ead1abdbbea9f4608045ec011b91fb24. The latest committed feature checkpoint e0b3482 contains the completed v0.2.1 changes plus #8/#9/#10; its real isolated acceptance passed on application source 5160640. Post-review corrections are local and must be tested before release.
 
 | Gate | Completion evidence | Status |

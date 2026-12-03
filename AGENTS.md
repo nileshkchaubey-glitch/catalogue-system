@@ -1,36 +1,29 @@
-# Catalogue Studio engineering instructions
+# Catalogue Studio — AI and engineering instructions
 
-## Scope and authority
+Read this file, [README.md](README.md), [current status](docs/CURRENT_STATUS.md), [architecture](docs/ARCHITECTURE.md), and [development workflow](docs/DEVELOPMENT_WORKFLOW.md) before making changes. Read the relevant GitHub issue and feature documentation, not the entire historical archive.
 
-Continue this repository, do not rebuild the application or alter other XL
-projects. The original Sites/R2 workspace is the source of truth until the owner
-explicitly approves and verifies cutover. Continuous development approval covers
-routine fixes, feature-branch commits/pushes and necessary standard free public
-GitHub Actions tests only. No paid resources, main merge, hosted database changes,
-live deployment, or unauthorized access to sensitive data. Stop at release gates.
+## Authority and scope
 
-The repository is public. Never commit customer records, business data, purchase
-or private selling prices, actual catalogue photos, production bindings, exports,
-passwords, tokens, keys or raw diagnostics. Use synthetic test records only. Keep
-real exports and independent backups in owner-controlled private locations,
-outside the repository. Do not obtain data by exploiting an exposed endpoint.
+- XL Traders Catalogue Studio only. Do not rebuild the app, alter XL Billing Desktop, or mix other projects.
+- Use the existing React/TypeScript, Worker, Supabase relational workspace. Production Supabase is the current data store; Sites/R2 is a historical migration source, not the live authority.
+- The GitHub repository is private (verified 2026-12-04 IST). Never commit credentials, tokens, actual customer data, costs, private rates, production exports, catalogue media, or sensitive diagnostic logs. Use synthetic fixtures.
+- Routine development, feature-branch commits and pushes are authorized. No paid services, unnecessary CI, main merge, hosted migration, deployment, customer messaging, or public release without separate owner approval.
+- One daily checkout: on Dell, C:\dev\Catalogue-Studio\Development. Do not create new folders in C:\dev for ordinary features. Repository and archived worktrees preserve Git history and local changes.
 
-## Engineering workflow
+## Workflow for any AI
 
-- Read docs/release-handover.md and the latest Issue #1 comments. Verify exact
-  local and remote SHA, migration history and CI results before changing source.
-- Use Node.js 24 LTS, npm ci, npm test and npm run build. Run focused tests first
-  after narrow changes. Use the pinned isolated Supabase runtime for database,
-  Auth, Storage and browser acceptance; do not repeat already valid gates without
-  a relevant change. Never use real data on public CI.
-- Keep owner/session checks, RLS, write capability, CAS, immutable quotation
-  history and private content-addressed media intact. No weakening tests to
-  obtain a green result. Stop on missing or mismatched image bytes and conflicts.
-- Keep changes in a clean feature branch, record exact commit and test evidence,
-  preserve source and release rollback. A successful CI is not deployment approval.
-- Do not print secrets or private records in logs, commits, or issue comments.
-- Release approval is separate from development. No publication of a GitHub
-  release, main merge, hosted migration or deployment without the owner's approval.
+1. Run git status --short --branch, git rev-parse HEAD, and verify the intended branch and current remote checkpoint. Check whether another developer or Codex is active. Preserve all existing changes.
+2. Read CURRENT_STATUS and the relevant issue. Identify completed, pending, and deployed work separately. Use exact source evidence, not an old checkpoint as current truth.
+3. Plan the smallest coherent change. Reuse existing shared validation and data flows. Keep app UI, code, and technical documentation in English. Keep unknown data unknown.
+4. Use Node 24 LTS and pinned package-lock. Use cached dependencies when available; do not install or upgrade gratuitously. Run targeted tests, then typecheck, build, and relevant regression checks. For SQL/auth/storage changes, run the pinned isolated acceptance stack before release. Do not use production for synthetic tests.
+5. Preserve owner/session checks, RLS, Worker-only write capability, CAS, immutable quote history, buyer projection, and private content-addressed media. No weakening tests or silently broadening access.
+6. Record exact changed scope, source SHA, test results, blockers, and next action in docs/CURRENT_STATUS.md and the appropriate feature/checkpoint document. Mark untested and undeployed explicitly. Update current docs whenever a material checkpoint changes; retain dated historical evidence.
+7. Stage only intended files; preserve unrelated uncommitted work. Never force clean/reset/prune or delete backups, source, migrations, actual tests, or unique changes. Stop at release gates.
 
-Read docs/supabase-staging.md, docs/storage-migrations.md and the release handover
-for the supported rehearsal and recovery commands.
+## Quality and storage
+
+TypeScript strict mode and unused-local/parameter checks are enforced. An unused import may be removed after verification; do not delete an exported API, migration, legacy recovery function, disabled provider, or test merely because a static search finds no caller. Confirm runtime/CLI/test entry points and contract compatibility first.
+
+Generated screenshots, logs and browser evidence belong in dated folders under the project's 02-QA-Evidence outside the Git checkout. Cleanup candidates must be reviewed, with a reproducible dependency/build path and preserved release evidence. Never expose secrets or delete active dependencies.
+
+See docs/INDEX.md for document ownership and docs/supabase-staging.md, docs/storage-migrations.md for isolated database procedures. Current status takes precedence over historical plans.

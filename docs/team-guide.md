@@ -29,7 +29,7 @@ Use **Mark sent** after you send the message. The guide counts the first
 recorded preparation, even after the link expires or is revoked. Link activity
 shows the latest 100 prepared links.
 
-## Advanced workspace (smart-workspace candidate)
+## Advanced workspace (released in Worker 11)
 
 - **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Use Device notes for notes stored in this browser. Open Synced notes and choose Save to access notes on another signed-in device. Copy existing device notes manually. Dashboard layout preferences stay on the browser where you set them.
 - **Visual product board:** derived readiness stages reflect actual product records. Use Quick Edit or the product editor to complete missing details; moving a card cannot make a size Ready.
@@ -38,4 +38,4 @@ shows the latest 100 prepared links.
 - **AI-assisted import:** guided TSV supports reviewed product rows, including brand and MRP. Source evidence review uses the original file checksum and a matching JSON proposal. For PDF files the manual prompt asks for actual page references. Review every locator and unknown field; the checksum is file identity, not accuracy. Approve private drafts explicitly.
 - **AI Provider Manager:** select a preferred profile and inspect configuration/usage status. A preference is not activation. The AWS synthetic-image pilot is disabled by default and requires verified temporary credentials, an approved synthetic source, an active Free Plan and a quota reservation. Gemini and OpenAI are not activated. No API keys belong in the browser. Automatic PDF extraction is not implemented.
 
-These additions describe the candidate, not the currently deployed production version. See the current release-readiness record and tracker before deploying.
+These workspace improvements are included in the last verified live release. The designated TEST contact and guest link feature is a separate local candidate, not live. See [current status](CURRENT_STATUS.md) before making deployment decisions.

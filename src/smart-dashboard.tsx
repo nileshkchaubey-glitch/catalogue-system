@@ -2,7 +2,7 @@ import { useMemo, useState, useRef, useId } from "react";
 import { DndContext, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Package, Tags, Check, Users, Plus, Send, ImagePlus, LibraryBig, Pencil, LayoutGrid } from "lucide-react";
+import { Package, Tags, Check, Users, Plus, Send, ImagePlus, LibraryBig, Pencil } from "lucide-react";
 import { ProductMenu } from "./features/catalogue-browser/ProductActions";
 import type { ProductActions } from "./features/catalogue-browser/ProductActions";
 import type { Family, Product, Workspace } from "./model";

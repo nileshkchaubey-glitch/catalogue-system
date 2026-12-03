@@ -1,6 +1,7 @@
 import { handleAPI, valid } from "./worker.mjs";
 import { catalogueRpc, ownerProfile, supabaseClient, supabaseWorkspace, validWorkspaceWriteKey } from "./supabase.mjs";
 import { manageBuyerShare, openBuyerShare } from "./buyer-shares.mjs";
+import { manageTestCatalogue, openTestCatalogue } from "./test-catalogue.mjs";
 import { managePrivateNotes } from "./private-notes.mjs";
 import { getProviderStatus, configuredRegistry } from "./ai-provider-status.mjs";
 import { extractPilot } from "./ai-extract-route.mjs";
@@ -138,6 +139,8 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   const mediaList = relational && url.pathname === "/api/media";
   const publicShare = relational && url.pathname === "/api/shared";
   const shareManager = relational && url.pathname === "/api/shares";
+  const testGuest = relational && url.pathname === "/api/shared/test";
+  const testManager = relational && url.pathname === "/api/shares/test";
   const notesManager = relational && url.pathname === "/api/notes";
   const aiProviders = relational && url.pathname === "/api/ai/providers";
   const aiExchange = relational && url.pathname === "/api/ai/exchange";
@@ -145,7 +148,7 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   if (
     url.pathname !== "/api/session" && url.pathname !== "/api/workspace" &&
     url.pathname !== "/api/buyer" && url.pathname !== "/api/photos" &&
-    !recordPage && !mediaList && !publicShare && !shareManager && !notesManager && !aiProviders && !aiExtract && !aiExchange && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
+    !recordPage && !mediaList && !publicShare && !shareManager && !testGuest && !testManager && !notesManager && !aiProviders && !aiExtract && !aiExchange && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
   ) return reply("Page unavailable.", 404);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     return reply("HTTPS required.", 403);
@@ -156,16 +159,17 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
     const supabase = supabaseClient(env, fetchUpstream);
     if (url.pathname === "/api/session") return await handleSession(request, url, supabase);
     if (publicShare) return await openBuyerShare(request, supabase);
+    if (testGuest) return await openTestCatalogue(request, supabase);
     const token = cookie(request, access);
     const result = await ownerProfile(supabase, token);
     if (!result.profile) return rejected(result);
     const workspaceSave = url.pathname === "/api/workspace" &&
       (request.method === "PUT" || (relational && request.method === "PATCH"));
     const photoUpload = url.pathname === "/api/photos" && request.method === "POST";
-    const shareWrite = shareManager && request.method === "POST";
+    const shareWrite = (shareManager || testManager) && request.method === "POST";
     const notesWrite = notesManager && request.method === "PUT";
     const expectedProfile = request.headers.get("X-Owner-Profile");
-    if ((workspaceSave || photoUpload || shareWrite || notesManager || aiExchange || expectedProfile !== null) && expectedProfile !== result.profile.id)
+    if ((workspaceSave || photoUpload || shareWrite || testManager || notesManager || aiExchange || expectedProfile !== null) && expectedProfile !== result.profile.id)
       return reply("The signed-in owner changed. Reload the workspace.", 403);
     const workspaceWriteKey = workspaceSave || shareWrite || notesWrite || aiExchange ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
     if ((workspaceSave || shareWrite || notesWrite || aiExchange) && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
@@ -180,6 +184,7 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
       return Response.json(await getProviderStatus(env,result.ownerId),{headers:{"Cache-Control":"no-store"}});
     }
     if (shareManager) return await manageBuyerShare(request, supabase, result, token, workspaceWriteKey);
+    if (testManager) return await manageTestCatalogue(request, supabase, token, workspaceWriteKey);
     if (notesManager) return await managePrivateNotes(request, supabase, token, workspaceWriteKey);
     if (mediaList) {
       if (request.method !== "GET") return reply("Method unavailable.", 405);

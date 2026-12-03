@@ -27,7 +27,7 @@ In the same private PowerShell window, paste this block. Provide the role ARN, R
 
 ```powershell
 & {
-  Set-Location -LiteralPath 'C:\dev\catalogue-brands-824496e' -ErrorAction Stop
+  Set-Location -LiteralPath 'C:\dev\Catalogue-Studio\06-Archived-Worktrees\Release-Baseline-v0.2.1' -ErrorAction Stop
   $operatorProfile = 'catalogue-studio-operator'
   $pilotProfile = 'catalogue-studio-pilot'
   $roleArn = Read-Host 'CatalogueStudio-Pilot role ARN'

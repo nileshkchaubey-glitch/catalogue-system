@@ -1375,7 +1375,7 @@ function Buyer({ profile, checkSession }: { profile: OwnerProfile; checkSession:
   );
 }
 createRoot(document.getElementById("root")!).render(
-  location.pathname === "/share" ? <SharedCatalogue /> : <SessionBoundary>
+  location.pathname === "/share" || location.pathname === "/share/test" ? <SharedCatalogue test={location.pathname === "/share/test"} /> : <SessionBoundary>
     {(session) => location.pathname === "/buyer"
       ? <Buyer key={session.profile.id} {...session} />
       : <App key={session.profile.id} {...session} />}

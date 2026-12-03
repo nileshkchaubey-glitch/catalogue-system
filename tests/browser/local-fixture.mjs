@@ -122,6 +122,11 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   const privateNotes = new Map();
   const archivedVariants = new Map();
   const shareControl = { listUnavailable: false };
+  const testLinks = new Map();
+  const testContact = (ownerId, contactId) => rows.get(ownerId)?.document.customers.find(customer =>
+    customer.id === contactId && customer.consent && !isCustomerArchived(customer) && /^\d{8,15}$/.test(customer.phone));
+  const liveTestLink = (ownerId, link) => link && !link.revoked && Date.parse(link.expiresAt) > Date.now() &&
+    !!testContact(ownerId, link.contactId);
   const accessTokens = new Map();
   const refreshTokens = new Map();
   const unauthenticated = () => Response.json({ message: "Invalid fixture session" }, { status: 401 });
@@ -143,6 +148,8 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     for (const share of shares.get(ownerId) ?? []) {
       if (archivedIds.has(share.customerId)) share.revokedAt ??= new Date().toISOString();
     }
+    const testLink = testLinks.get(ownerId);
+    if (testLink && changes.some(change => change.kind === "customer" && change.id === testLink.contactId)) testLink.revoked = true;
     rows.set(ownerId, { owner_id: ownerId, revision, document });
     return revision;
   }
@@ -173,7 +180,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     const event = { actor: actor?.id, method, pathname, ownerFilter: searchParams.get("owner_id") };
     audit.push(event);
     const capability = request.headers.get("X-Catalogue-Workspace-Write-Key");
-    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares", "manage_catalogue_private_notes", "manage_catalogue_ai_exchange"]
+    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares", "manage_catalogue_test_link", "manage_catalogue_private_notes", "manage_catalogue_ai_exchange"]
       .some(name => pathname === "/rest/v1/rpc/" + name)) assert.equal(capability, null);
     if (pathname === "/auth/v1/token" && method === "POST") {
       const body = await request.json();
@@ -186,6 +193,12 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       if (searchParams.get("grant_type") !== "password") return unauthenticated();
       const owner = Object.values(owners).find((item) => item.email === body.email && item.password === body.password);
       return owner ? issue({ owner, active: true }) : unauthenticated();
+    }
+    if (pathname === "/rest/v1/rpc/can_open_catalogue_test_link" && method === "POST") {
+      assert.equal(actor, undefined);
+      const { bearer } = await request.json();
+      const digest = createHash("sha256").update(bearer).digest("hex");
+      return Response.json([...testLinks].some(([ownerId, link]) => link.digest === digest && liveTestLink(ownerId, link)));
     }
     if (pathname === "/rest/v1/rpc/open_catalogue_buyer_share" && method === "POST") {
       const {buyer_token} = await request.json();
@@ -314,6 +327,34 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       const items=all.slice(0,page_size);
       return Response.json({items,nextCursor:all.length>items.length?items.at(-1).id:null});
     }
+    if (pathname === "/rest/v1/rpc/manage_catalogue_test_link" && method === "POST") {
+      const args = await request.json();
+      if (args.command === "status" ? capability !== null : capability !== writeKey) return denied();
+      const link = testLinks.get(actor.id);
+      const active = liveTestLink(actor.id, link);
+      const summary = item => ({ id: item.id, expiresAt: item.expiresAt });
+      if (args.command === "status") return Response.json(active ? summary(link) : null);
+      if (args.command === "prepare") {
+        assert.equal(args.confirmed, true);
+        assert.match(args.link_digest, /^[a-f0-9]{64}$/);
+        if (active || args.reviewed_revision !== rows.get(actor.id)?.revision) return new Response(null, { status: 409 });
+        const contact = testContact(actor.id, args.contact_id);
+        if (!contact) return new Response(null, { status: 422 });
+        if (link && link.preparedAt > Date.now() - 60_000) return new Response(null, { status: 429 });
+        const next = { id: randomUUID(), contactId: contact.id, digest: args.link_digest, preparedAt: Date.now(),
+          expiresAt: new Date(Date.now() + 900_000).toISOString() };
+        testLinks.set(actor.id, next);
+        return Response.json({ ...summary(next), destination: "+••• ••• " + contact.phone.slice(-4) });
+      }
+      if (args.link_id !== link?.id) return Response.json(null);
+      if (args.command === "revoke") {
+        link.revoked = true;
+        return Response.json(summary(link));
+      }
+      assert.equal(args.command, "handoff");
+      return Response.json(active && args.link_digest === link.digest
+        ? { ...summary(link), phone: testContact(actor.id, link.contactId).phone } : null);
+    }
     if (pathname === "/rest/v1/rpc/manage_catalogue_buyer_shares" && method === "POST") {
       const { command, args } = await request.json();
       if (command === "list" ? capability !== null : capability !== writeKey) return denied();
@@ -369,7 +410,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     }
     return new Response("Unexpected fixture route", { status: 404 });
   }
-  return { handle, audit, rows, shares, shareControl, archivedFamilies, proposals };
+  return { handle, audit, rows, shares, shareControl, archivedFamilies, proposals, testLinks };
 }
 
 export async function createLocalFixture(t, { logoutDelayMs = 0, relational = false } = {}) {
@@ -414,6 +455,7 @@ export async function createLocalFixture(t, { logoutDelayMs = 0, relational = fa
     rows: supabase.rows,
     audit: supabase.audit,
     shares: supabase.shares,
+    testLinks: supabase.testLinks,
     proposals: supabase.proposals,
     shareControl: supabase.shareControl,
     archivedFamilies: supabase.archivedFamilies,

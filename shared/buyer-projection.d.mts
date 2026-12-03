@@ -15,4 +15,6 @@ export function collectionEligibility(workspace: Workspace, collection: string):
 };
 export const testCatalogueContact: Readonly<{ name: string; destination: string }>;
 export const testCatalogueMessage: string;
+export function testCatalogueLink(origin: string, bearer: string): string;
+export function testHandoffMessage(link: string): string;
 export function testCataloguePayload(): SharePayload;
