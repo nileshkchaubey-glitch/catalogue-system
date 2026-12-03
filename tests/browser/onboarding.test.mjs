@@ -298,6 +298,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
 
   // Use the other synthetic owner, whose fixture already contains a Ready size.
   await page.click(button("Sign out", ".top"));
+  await waitFor(() => page.visible(button("Sign in")), "sign-out response and sign-in form");
   await signIn(page, owners.desktop);
   const workspace = app.rows.get(owners.desktop.id).document;
   const category = workspace.families[0].category;
