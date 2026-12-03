@@ -15,7 +15,7 @@ create function catalogue_private.revoke_archived_customer_links()
 returns trigger language plpgsql security invoker set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and old.kind = 'customer' and old.value ? 'archive' then
-    if not (new.value ? 'archive') or (old.archived_at is null and new.archived_at is not null) then
+    if not (new.value ? 'archive') then
       raise exception 'Keep the customer archive record' using errcode = '23514';
     end if;
     if not ((old.value -> 'archive') ? 'restoredAt') and (new.value -> 'archive') ? 'restoredAt'
@@ -39,5 +39,5 @@ revoke all on function catalogue_private.revoke_archived_customer_links()
   from public, anon, authenticated, service_role;
 grant execute on function catalogue_private.revoke_archived_customer_links() to catalogue_workspace_writer;
 create trigger relational_archived_customer_links
-  after insert or update of value, archived_at on catalogue_private.relational_records
+  after insert or update of value on catalogue_private.relational_records
   for each row execute function catalogue_private.revoke_archived_customer_links();
