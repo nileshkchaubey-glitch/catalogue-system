@@ -40,6 +40,12 @@ test("source evidence workflow verifies original bytes and saves only reviewed d
   await page.focus(box);await page.type(JSON.stringify({...proposal,source:{...proposal.source,sha256:"0".repeat(64)}}));
   await page.click(button("Import proposal"));await waitFor(()=>page.evaluate("document.querySelector('dialog').innerText.includes('matching the proposal checksum')"),"reject mismatch");
   await page.focus(box);await page.evaluate(box+".select()");await page.type(JSON.stringify(proposal)); assert.equal(await page.evaluate(box+".value"),JSON.stringify(proposal));
+  const sourceKind=el('dialog select:has(option[value="invoice"])');
+  await page.evaluate(`(()=>{const s=${sourceKind};s.value="invoice";s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  await page.click(button("Import proposal"));
+  await waitFor(()=>page.evaluate("document.querySelector('dialog').innerText.includes('source type matching the proposal')"),"reject source kind mismatch");
+  assert.equal((app.rows.get(owner.id).document.extractionJobs??[]).length,0);
+  await page.evaluate(`(()=>{const s=${sourceKind};s.value="supplier-sheet";s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
   await page.click(button("Import proposal"));try{await waitFor(()=>page.visible(button("Back to extraction jobs")),"review")}catch(e){console.log("REVIEW_DIAG",await page.evaluate("document.querySelector(\u0027dialog\u0027).innerText"));throw e}
   assert.equal(app.rows.get(owner.id).document.families.some(f=>f.name===name),false);
   await page.click(el('dialog fieldset input[type=checkbox]'));
@@ -48,6 +54,14 @@ test("source evidence workflow verifies original bytes and saves only reviewed d
   const f=app.rows.get(owner.id).document.families.find(f=>f.name===name);
   assert.equal(f.variants[0].ready,false);assert.equal(f.variants[0].rate,"");assert.equal(f.variants[0].purchase,"");
   assert.equal(app.rows.get(owner.id).document.extractionJobs[0].state,"applied");
+  await page.click(button("Back to extraction jobs"));
+  await page.evaluate(`(()=>{const d=new DataTransfer();d.items.add(new File(["%PDF-1.4 synthetic source"],"synthetic.pdf",{type:"application/pdf"}));const i=document.querySelector("dialog input[type=file]");i.files=d.files;i.dispatchEvent(new Event("change",{bubbles:true}))})()`);
+  await waitFor(()=>page.evaluate("document.querySelector('.evidence-source-summary').innerText.includes('PDF document')"),"PDF source summary");
+  await page.click(button("Prepare evidence prompt"));
+  await waitFor(()=>page.visible(el('textarea[aria-label="Evidence prompt"]')),"PDF evidence prompt");
+  const pdfPrompt=await page.evaluate(el('textarea[aria-label="Evidence prompt"]')+".value");
+  assert.ok(pdfPrompt.includes("1-based page number"));assert.ok(pdfPrompt.includes("Inspect every page"));
+  assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
   assert.deepEqual(page.outside,[]);assert.deepEqual(page.errors,[]);
  }finally{await page.close()}
 });

@@ -20,6 +20,11 @@ async function sha256(source: Blob) {
 export function ExtractionReview({ workspace, profileId, save }: { workspace: Workspace; profileId:string; save: Save }) {
   const [proposalText, setProposalText] = useState("");
   const [source, setSource] = useState<Blob | null>(null);
+  const [sourceName,setSourceName]=useState("");
+  const isPdf=!!source&&(source.type==="application/pdf"||/\.pdf$/i.test(sourceName));
+  function chooseSource(file:File|null){
+    setSource(file);setSourceName(file?.name??"");setPrompt("");setCopyNotice("");setIssue("");
+  }
   const [kind,setKind]=useState<ExtractionProposalV1["source"]["kind"]>("supplier-sheet");
   const [prompt,setPrompt]=useState("");
   const [copyNotice,setCopyNotice]=useState("");
@@ -28,7 +33,7 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
     setIssue("");setPrompt("");setCopyNotice("");setBusy(true);
     try{
       if(!source.size||source.size>MAX_SOURCE)throw Error("Choose a non-empty source file up to 10 MiB.");
-      setPrompt(extractionPrompt(kind,await sha256(source),Object.values(workspace.departments).flat()));
+      setPrompt(extractionPrompt(kind,await sha256(source),Object.values(workspace.departments).flat(),isPdf?"pdf":"other"));
     }catch(error){setIssue((error as Error).message)}
     finally{setBusy(false)}
   }
@@ -53,7 +58,7 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
         size: field("Sample pack", "B"), unit: field("Pack", "C"), purchase: field(null, "D"), selling: field(null, "E"),
       }] }],
     };
-    setSource(bytes); setProposalText(JSON.stringify(proposal, null, 2)); setIssue("");setPrompt("");setCopyNotice("");
+    setSource(bytes);setSourceName("Synthetic example");setKind("supplier-sheet");setProposalText(JSON.stringify(proposal, null, 2)); setIssue("");setPrompt("");setCopyNotice("");
   }
 
   async function importProposal() {
@@ -63,14 +68,16 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
       if (proposalText.length > 240000) throw Error("Use a proposal smaller than 240 KB.");
       const proposal: unknown = JSON.parse(proposalText);
       if (!validExtractionProposal(proposal)) throw Error("Use an ExtractionProposalV1 JSON with evidence and confidence for each field.");
-      if (!source || source.size > MAX_SOURCE || await sha256(source) !== proposal.source.sha256)
-        throw Error("Choose the original source file matching the proposal checksum (up to 10 MiB). The file stays on this device.");
+      if (!source || !source.size || source.size > MAX_SOURCE || await sha256(source) !== proposal.source.sha256)
+        throw Error("Choose the original source file matching the proposal checksum (up to 10 MiB).");
+      if (proposal.source.kind !== kind)
+        throw Error("Select the source type matching the proposal before importing.");
       const existing = jobs.find(item => item.proposal.source.kind === proposal.source.kind && item.proposal.source.sha256 === proposal.source.sha256);
       if (existing) { setJobId(existing.id); return; }
       if (jobs.length >= 100) throw Error("This workspace has reached its extraction job limit.");
       const entry: ExtractionJob = { id: crypto.randomUUID(), version: 1, proposal, createdAt: new Date().toISOString(), state: "review" };
       await save({ ...workspace, extractionJobs: [...jobs, entry] }, "Extraction proposal saved privately.");
-      setJobId(entry.id); setProposalText(""); setSource(null);setPrompt("");setCopyNotice("");
+      setJobId(entry.id); setProposalText(""); setSource(null);setSourceName("");setPrompt("");setCopyNotice("");
     } catch (error) { setIssue(error instanceof SyntaxError ? "Enter valid proposal JSON." : (error as Error).message); }
     finally { setBusy(false); }
   }
@@ -85,9 +92,16 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
     <p>Manual path: choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. The manual path does not upload the source. The optional synthetic-image pilot sends a source only after explicit consent.</p>
     <p className="muted">The checksum matches file bytes, not the accuracy of AI claims. Review every field against the original. This evidence format supports name, category, size, unit, purchase and selling prices; use guided TSV for brand and MRP.</p>
     <form className="fields" onSubmit={event => { event.preventDefault(); void importProposal(); }}>
-      <label>Original source file<input type="file" disabled={busy} onChange={event => {setSource(event.target.files?.[0] ?? null);setPrompt("");setCopyNotice("");setIssue("")}} /></label>
+      <label>Original source file<input type="file" disabled={busy} onChange={event => chooseSource(event.target.files?.[0] ?? null)} /></label>
+      {source&&<section className="evidence-source-summary" aria-label="Selected source">
+        <b>{sourceName||"Selected source"}</b>
+        <small>{Math.max(1,Math.ceil(source.size/1024))} KiB · {isPdf?"PDF document":source.type==="image/png"||source.type==="image/jpeg"?"Image":"Original file"}</small>
+        {(!source.size||source.size>MAX_SOURCE)&&<p role="alert">Choose a non-empty file up to 10 MiB.</p>}
+        {isPdf&&<p>PDFs use manual evidence review. Attach the original PDF in ChatGPT and check every page reference. Automatic PDF extraction is not enabled.</p>}
+        {proposalText.trim()&&<small>Existing proposal text is retained. Its checksum and source type must match before import.</small>}
+      </section>}
       <label>Source type<select value={kind} disabled={busy} onChange={event=>{setKind(event.target.value as ExtractionProposalV1["source"]["kind"]);setPrompt("");setCopyNotice("")}}><option value="supplier-sheet">Supplier catalogue or spreadsheet</option><option value="invoice">Invoice</option><option value="product-photo">Product photograph</option></select></label>
-      <button type="button" className="secondary" disabled={busy||!source} onClick={()=>void preparePrompt()}>Prepare evidence prompt</button>
+      <button type="button" className="secondary" disabled={busy||!source||!source.size||source.size>MAX_SOURCE} onClick={()=>void preparePrompt()}>Prepare evidence prompt</button>
       {prompt&&<div className="fields evidence-prompt">
         <label>Evidence prompt<textarea aria-label="Evidence prompt" rows={6} value={prompt} readOnly onFocus={e=>e.target.select()}/></label>
         <div className="card-actions"><button type="button" className="secondary" onClick={()=>void copyPrompt()}>Copy evidence prompt</button><a className="secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></div>
@@ -95,7 +109,7 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
       </div>}
       <label>Proposal JSON<textarea aria-label="Proposal JSON" rows={5} maxLength={240000} disabled={busy} value={proposalText} onChange={event => setProposalText(event.target.value)} /></label>
       <div className="top-actions"><button type="button" className="secondary" disabled={busy} onClick={() => void sample()}>Load synthetic example</button>
-        <button className="primary" disabled={busy || !proposalText.trim() || !source}>Import proposal</button></div>
+        <button className="primary" disabled={busy || !proposalText.trim() || !source || !source.size || source.size>MAX_SOURCE}>Import proposal</button></div>
     </form>
     {issue && <p role="alert">{issue}</p>}
     {jobs.map(item => <button className="secondary" key={item.id} onClick={() => setJobId(item.id)}>
