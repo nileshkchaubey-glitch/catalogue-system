@@ -96,6 +96,29 @@ export function planTaxonomy(workspace, command, archived = null) {
   return {next, products, customers, presets, draft, categories: kind === "department" ? affectedCategories.length : 0};
 }
 
+export function taxonomySiblings(workspace, kind, current) {
+  if (kind === "collection") return workspace.collections;
+  const order = workspace.departmentOrder ?? Object.keys(workspace.departments);
+  if (kind === "department") return order;
+  const department = order.find(value => workspace.departments[value].includes(current));
+  return department ? workspace.departments[department] : [];
+}
+
+export function reorderTaxonomy(workspace, kind, current, offset) {
+  if (!["department", "category", "collection"].includes(kind) || ![-1, 1].includes(offset))
+    throw Error("Invalid organization move.");
+  const siblings = taxonomySiblings(workspace, kind, current);
+  const from = siblings.indexOf(current);
+  const to = from + offset;
+  if (from < 0 || to < 0 || to >= siblings.length) throw Error("This entry cannot move there.");
+  const ordered = [...siblings];
+  [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+  if (kind === "collection") return {...workspace, collections: ordered};
+  if (kind === "department") return {...workspace, departmentOrder: ordered};
+  const department = Object.keys(workspace.departments).find(value => workspace.departments[value] === siblings);
+  return {...workspace, departments: {...workspace.departments, [department]: ordered}};
+}
+
 // Bounded, fail-closed pagination. An unavailable or truncated archive is not an empty archive.
 export async function readArchivedFamilies(loadPage) {
   const rows = [], seen = new Set();

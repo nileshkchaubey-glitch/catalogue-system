@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planTaxonomy, readArchivedFamilies } from "../src/features/taxonomy/taxonomy.mjs";
+import { planTaxonomy, readArchivedFamilies, reorderTaxonomy } from "../src/features/taxonomy/taxonomy.mjs";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
 import { valid } from "../server/worker.mjs";
 const sample = () => ({
@@ -56,6 +56,20 @@ test("collection rename and deletion preserve all products and confirmed quotes,
   assert.equal(next.customers[0].collection,"Retail");assert.deepEqual(next.quoteSnapshots,w.quoteSnapshots);
   assert.deepEqual(next.entryRecovery.entry.collections,[]);assert.ok(valid(next));
   assert.deepEqual(applyRecordChanges(w,recordChanges(w,next)),next);
+});
+test("ordering stays inside each department and changes settings only",()=>{
+  const w=sample();
+  const next=reorderTaxonomy(reorderTaxonomy(reorderTaxonomy(w,"department","Samples",-1),"category","Trays",1),"collection","Retail",-1);
+  assert.deepEqual(next.departmentOrder,["Samples","Other"]);
+  assert.deepEqual(next.departments,{Samples:["Cups","Trays"],Other:["Other category"]});
+  assert.deepEqual(next.collections,["Retail","Restaurant"]);
+  assert.deepEqual(next.families,w.families);
+  assert.deepEqual(next.customers,w.customers);
+  assert.deepEqual(next.quoteSnapshots,w.quoteSnapshots);
+  assert.deepEqual(recordChanges(w,next).map(row=>row.kind),["settings"]);
+  assert.ok(valid(next));
+  assert.throws(()=>reorderTaxonomy(w,"category","Other category",1),/cannot move/);
+  assert.throws(()=>reorderTaxonomy(w,"collection","Restaurant",2),/Invalid/);
 });
 test("archive pagination checks each page and rejects malformed or unavailable responses",async()=>{
   const v={category:"Trays",collections:["Retail"]};

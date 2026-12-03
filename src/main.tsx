@@ -41,7 +41,7 @@ import { Dialog, CategoryIcon, CategoryLabel, MoreMenu, StatusLegend } from "./u
 import { CustomerForm, RateForm } from "./forms";
 import { FamilyForm } from "./family";
 import { CollectionBuilder } from "./collection-builder";
-import { saveCollectionOrder } from "../shared/collection-order.mjs";
+import { saveCollectionOrder, deleteCollectionDraft, publishCollectionDraft, saveCollectionDraft } from "../shared/collection-order.mjs";
 import { Snapshot } from "./snapshot";
 import { confirmAction } from "./confirm";
 import { SessionBoundary } from "./session";
@@ -67,7 +67,7 @@ import "./style.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }
-  | { kind: "collection"; current?: string }
+  | { kind: "collection"; current?: string; copyFrom?: string; draftId?: string }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
   | { kind: "customer-archive"; c: Customer; action: "archive" | "restore" }
@@ -634,6 +634,8 @@ function App({ profile, signOut, checkSession }: {
             rates={family => open({kind:"rate-grid",variantIds:family.variants.map(v=>v.id)})}
             newProduct={() => open({kind:"fast-entry"})} createCollection={() => open({kind:"collection"})}
             manageCollection={name => open({kind:"collection",current:name})}
+            duplicateCollection={name=>open({kind:"collection",copyFrom:name})}
+            editCollectionDraft={draftId=>open({kind:"collection",draftId})}
             openCollection={name => {setBrowseMode("products"); setBrowseFilters({collection:name}); Q("");}} />}
           {!visualProducts && <div className={isLibrary ? "columns" : "onecol"}>
             <section className="panel directory">
@@ -930,7 +932,7 @@ function App({ profile, signOut, checkSession }: {
                   : modal.kind === "snapshot"
                     ? "Product snapshot"
                     : modal.kind === "collection"
-                      ? modal.current
+                      ? modal.draftId ? "Edit collection draft" : modal.copyFrom ? "Duplicate collection" : modal.current
                         ? "Manage collection"
                         : "Create collection"
                       : modal.kind === "bulk"
@@ -1002,10 +1004,18 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "collection" && (
             <CollectionBuilder
               current={modal.current}
+              copyFrom={modal.copyFrom} draftId={modal.draftId}
               workspace={data}
               formRef={productForm}
               close={()=>D(null)} cancel={()=>void closeDialog()}
               onShare={recordTransport.current?(name)=>{shareActivity.setPrepared(null);D(null);navigate(labels.send);setShareGroup(name)}:undefined}
+              onDraftAction={async (intent,name,ids)=>{
+                const next = intent === "remove" ? deleteCollectionDraft(data,modal.draftId!) :
+                  intent === "publish" ? publishCollectionDraft(data,name,ids,modal.draftId) :
+                    saveCollectionDraft(data,name,ids,modal.draftId);
+                await save(next,intent === "remove" ? "Collection draft deleted." :
+                  intent === "publish" ? "Collection published." : "Collection draft saved.");
+              }}
               onSave={(name, ids) =>
                 save(
                   saveCollectionOrder(data,name,ids),

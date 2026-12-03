@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {orderedCollectionFamilies,saveCollectionOrder,validCollectionOrder} from "../shared/collection-order.mjs";
+import {orderedCollectionFamilies,saveCollectionOrder,validCollectionOrder,collectionCopyName,saveCollectionDraft,validCollectionDrafts,deleteCollectionDraft,publishCollectionDraft} from "../shared/collection-order.mjs";
 import {recordChanges,applyRecordChanges} from "../shared/workspace-records.mjs";
+import {buyerProducts} from "../server/worker.mjs";
 import {buyerProjection} from "../server/buyer-shares.mjs";
 import {planTaxonomy} from "../src/features/taxonomy/taxonomy.mjs";
 const family=(id,ready=true)=>({id,name:id,category:"Boxes",photo:"",gallery:[],collections:["A","B"],variants:[{id:id+"-size",variant:"",unit:"Box",ready,rate:"99",purchase:"20",overridePhoto:"",history:[]}]});
@@ -34,4 +35,30 @@ test("new members append, archived or removed members are not projected, rename 
  next=planTaxonomy(next,{kind:"collection",action:"delete",current:"C"},[]).next;
  assert.deepEqual(next.collectionOrder,[]);
  assert.deepEqual(next.families.map(f=>f.id),["one","two","draft","new"]);
+});
+
+test("a persisted collection copy is private until intentionally published",()=>{
+ const source=saveCollectionOrder(initial,"A",["two","draft","one"]);
+ const name=collectionCopyName(source,"A");
+ const next=saveCollectionDraft(source,name,["two","draft","one"]);
+ const [draft]=next.collectionDrafts;
+ assert.equal(validCollectionDrafts(next),true);
+ assert.equal(validCollectionDrafts({...next,collectionDrafts:[{...draft,shareToken:"private"}]}),false);
+ assert.equal(collectionCopyName(next,"A"),"A (copy 2)");
+ assert.deepEqual(next.families,source.families);
+ assert.deepEqual(next.collections,source.collections);
+ assert.deepEqual(recordChanges(source,next).map(record=>record.kind),["settings"]);
+ assert.deepEqual(applyRecordChanges(source,recordChanges(source,next)),next);
+ assert.deepEqual(buyerProducts(next,name),[]);
+ assert.throws(()=>buyerProjection(next,"XL Traders",{collection:name}),/Choose a collection/);
+ assert.throws(()=>publishCollectionDraft(next,"a",draft.familyIds,draft.id),/unique/);
+ const archived={...next,families:next.families.filter(family=>family.id!=="two")};
+ assert.equal(validCollectionDrafts(archived),true);
+ assert.throws(()=>publishCollectionDraft(archived,name,draft.familyIds,draft.id),/Invalid collection selection/);
+ const published=publishCollectionDraft(next,name,draft.familyIds,draft.id);
+ assert.deepEqual(published.collectionDrafts,[]);
+ assert.deepEqual(orderedCollectionFamilies(published,name).map(family=>family.id),draft.familyIds);
+ assert.deepEqual(buyerProjection(published,"XL Traders",{collection:name}).payload.items.map(item=>item.name),["two","one"]);
+ assert.deepEqual(published.collectionOrder.find(entry=>entry.name==="A"),source.collectionOrder[0]);
+ assert.deepEqual(deleteCollectionDraft(next,draft.id).families,source.families);
 });

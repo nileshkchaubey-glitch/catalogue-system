@@ -502,7 +502,8 @@ test("organization management renames active records, blocks archived dependenci
   await openManager();
   await page.click(button("Collections",".taxonomy-kinds"));
   app.archivedFamilies.set(owner.id,[{id:"archived-fixture",value:{category:"Synthetic trays",collections:["Restaurant & Takeaway"]}}]);
-  await page.click(element("button[aria-label='Delete Restaurant & Takeaway']"));
+  await page.click(element("button[aria-label='Actions for Restaurant & Takeaway']"));
+  await page.click(button("Delete Restaurant & Takeaway","[role=menu]"));
   await select(page,".taxonomy-operation select","Tea & Café");
   await page.click(button("Review delete",".taxonomy-operation"));
   await waitFor(()=>page.visible(text("Archived products use this entry")),"archive prevents delete");

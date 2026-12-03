@@ -1,9 +1,10 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import type { Ref } from "react";
 import type { Workspace } from "../../model";
 import { departmentNames, fullCatalog } from "../../model";
 import { confirmAction } from "../../confirm";
-import { planTaxonomy, readArchivedFamilies } from "./taxonomy.mjs";
+import { MoreMenu } from "../../ui";
+import { planTaxonomy, readArchivedFamilies, reorderTaxonomy, taxonomySiblings } from "./taxonomy.mjs";
 import type { TaxonomyKind, TaxonomyCommand } from "./taxonomy.mjs";
 
 export function TaxonomyManager({workspace, profileId, records, formRef, save, close}: {
@@ -20,6 +21,8 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
   const [busy,setBusy] = useState(false);
   const working = useRef(false);
   const [issue,setIssue] = useState("");
+  const [movement,setMovement] = useState("");
+  const operationName = useId();
   const departments = departmentNames(workspace.departments,workspace.departmentOrder);
   const categories = departments.flatMap(dept=>workspace.departments[dept]);
   const names = kind === "department" ? departments : kind === "category" ? categories : workspace.collections;
@@ -28,6 +31,34 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
   const customerCount = (value:string) => workspace.customers.filter(c=>c.collection===value).length;
   const dirty = !!(name || firstCategory || current || replacement || department);
   const reset = () => {setCurrent("");setName("");setFirst("");setDepartment("");setReplacement("");setIssue("");};
+  async function move(value:string, offset:-1|1) {
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    setIssue("");
+    try {
+      const next = reorderTaxonomy(workspace,kind,value,offset);
+      const siblings = taxonomySiblings(next,kind,value);
+      await save(next,"Order saved.");
+      setMovement(`${value} is now position ${siblings.indexOf(value)+1} of ${siblings.length}.`);
+    } catch(error) {
+      setIssue(error instanceof Error ? error.message : "Could not save order.");
+    } finally {
+      working.current = false;
+      setBusy(false);
+      requestAnimationFrame(() => {
+        const name = `Actions for ${value}`;
+        document.querySelector<HTMLButtonElement>(`[aria-label="${CSS.escape(name)}"]`)?.focus({preventScroll:true});
+      });
+    }
+  }
+  function startRename(value: string) {
+    reset();
+    setAction("rename");
+    setCurrent(value);
+    setName(value);
+    requestAnimationFrame(() => document.getElementById(operationName)?.focus());
+  }
   async function submit() {
     if (working.current) return;
     working.current = true;setBusy(true);setIssue("");
@@ -57,15 +88,24 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
   return <form ref={formRef} className="fields taxonomy-manager" data-dirty={dirty} data-working={busy} onSubmit={event=>{event.preventDefault();void submit();}}>
     <p>Organize your catalogue without deleting products or changing rates. Archived products and saved drafts are protected.</p>
     <div className="taxonomy-kinds" role="group" aria-label="Organization type">{(["department","category","collection"] as const).map(value=>
-      <button key={value} type="button" className="secondary" aria-pressed={kind===value} disabled={busy} onClick={()=>{setKind(value);setAction("create");reset();}}>{value==="category"?"Categories":value[0].toUpperCase()+value.slice(1)+"s"}</button>)}</div>
-    <div className="taxonomy-directory" aria-label="Existing entries">{names.length?names.map(value=><div className="taxonomy-entry" key={value}>
-      <span><b>{value}</b><small>{productCount(value)} products{kind==="collection"?" · "+customerCount(value)+" customers":kind==="department"?" · "+workspace.departments[value].length+" categories":""}</small></span>
-      <button className="secondary" type="button" disabled={busy} aria-label={"Rename "+value} onClick={()=>{reset();setAction("rename");setCurrent(value);setName(value);}}>Rename</button>
-      <button className="secondary" type="button" disabled={busy} data-tone="danger" aria-label={"Delete "+value} onClick={()=>{reset();setAction("delete");setCurrent(value);}}>Delete</button>
-    </div>):<p>No entries yet.</p>}</div>
+      <button key={value} type="button" className="secondary" aria-pressed={kind===value} disabled={busy} onClick={()=>{setKind(value);setAction("create");setMovement("");reset();}}>{value==="category"?"Categories":value[0].toUpperCase()+value.slice(1)+"s"}</button>)}</div>
+    <div className="taxonomy-directory" aria-label="Existing entries">{names.length ? names.map(value => {
+      const siblings = taxonomySiblings(workspace,kind,value);
+      const index = siblings.indexOf(value);
+      return <div className="taxonomy-entry" key={value}>
+        <span><b>{value}</b><small>{productCount(value)} products{kind==="collection"?" · "+customerCount(value)+" customers":kind==="department"?" · "+workspace.departments[value].length+" categories":""}</small></span>
+        <button className="secondary" type="button" disabled={busy} aria-label={"Rename "+value} onClick={()=>startRename(value)}>Rename</button>
+        <MoreMenu compact name={`Actions for ${value}`} actions={[
+          {label:"Move earlier",disabled:busy || index < 1,run:()=>void move(value,-1)},
+          {label:"Move later",disabled:busy || index >= siblings.length-1,run:()=>void move(value,1)},
+          {label:`Delete ${value}`,disabled:busy,danger:true,run:()=>{reset();setAction("delete");setCurrent(value);}},
+        ]} />
+      </div>;
+    }) : <p>No entries yet.</p>}</div>
+    <small role="status">{movement}</small>
     <section className="taxonomy-operation">
       <div className="taxonomy-operation-head"><h3>{action==="create"?"New "+kind:action==="rename"?"Rename "+current:"Delete "+current}</h3>{action!=="create"&&<button type="button" className="link" disabled={busy} onClick={()=>{reset();setAction("create");}}>New {kind}</button>}</div>
-      {action!=="delete"&&<label>Name<input maxLength={100} value={name} data-field-state={name.trim()?"filled":"missing"} placeholder="Enter name" disabled={busy} required onChange={event=>setName(event.target.value)}/></label>}
+      {action!=="delete"&&<label>Name<input id={operationName} maxLength={100} value={name} data-field-state={name.trim()?"filled":"missing"} placeholder="Enter name" disabled={busy} required onChange={event=>setName(event.target.value)}/></label>}
       {action==="create"&&kind==="department"&&<label>First category<input maxLength={100} value={firstCategory} data-field-state={firstCategory.trim()?"filled":"missing"} placeholder="Enter category" required disabled={busy} onChange={event=>setFirst(event.target.value)}/></label>}
       {action==="create"&&kind==="category"&&<label>Department<select required value={department} disabled={busy} onChange={event=>setDepartment(event.target.value)}><option value="">Choose department</option>{departments.map(value=><option key={value}>{value}</option>)}</select></label>}
       {action==="delete"&&kind==="collection"&&customerCount(current)>0&&<label>Move affected customers to<select required value={replacement} disabled={busy} onChange={event=>setReplacement(event.target.value)}><option value="">Choose replacement</option>{[fullCatalog,...workspace.collections.filter(c=>c!==current)].map(value=><option key={value}>{value}</option>)}</select></label>}

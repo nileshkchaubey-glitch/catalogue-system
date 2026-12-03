@@ -1,0 +1,46 @@
+.collection-tile-actions,
+.gallery-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.collection-private-draft {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.collection-private-draft > small {
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--tone-bg);
+  color: var(--tone-ink);
+}
+.shell .builder-product-actions button,
+.shell .gallery-photo .more-menu button,
+.shell .gallery-feedback button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.builder-drag-preview small {
+  display: block;
+  margin-top: 4px;
+  color: #4338ca;
+}
+.gallery-photo[data-dragging="true"] {
+  opacity: 0.5;
+}
+.gallery-feedback [role="status"] {
+  display: block;
+  min-height: 1.5em;
+}
+.gallery-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 75dvh;
+  margin: auto;
+  object-fit: contain;
+}

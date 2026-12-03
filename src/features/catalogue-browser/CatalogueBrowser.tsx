@@ -4,7 +4,7 @@ import type { Ref } from "react";
 import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
 import type { Family, Workspace } from "../../model";
 import { departmentNames, money } from "../../model";
-import { CategoryIcon, CategoryLabel } from "../../ui";
+import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
 import { labels } from "../../labels";
 import { ProductBoard } from "./ProductBoard";
 import { ProductMenu } from "./ProductActions";
@@ -22,6 +22,8 @@ type Props = {
   rates: (family: Family) => void; bulkRates:(ids:string[])=>void; newProduct: () => void;
   createCollection: () => void; manageCollection: (name: string) => void;
   openCollection: (name: string) => void;
+  duplicateCollection: (name: string) => void;
+  editCollectionDraft: (id: string) => void;
 };
 const states = {draft: labels.readiness.draft, partial: labels.readiness.mixed, ready: labels.readiness.ready};
 function Rates({family}: {family: Family}) {
@@ -35,7 +37,7 @@ function Rates({family}: {family: Family}) {
     {summary.missing > 0 && summary.ranges.length > 0 && <small data-tone="missing">{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }
-export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, review, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection}: Props) {
+export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, review, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection, duplicateCollection, editCollectionDraft}: Props) {
   const [view, setView] = useState<"auto" | "grid" | "list" | "board">(initialBoard?"board":"auto");
   const boardRef=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{if(view==="board"&&loaded&&mode==="products") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"})},[view,loaded,mode]);
@@ -50,7 +52,9 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
     nextProductIndex.current = null;
   }, [limit]);
   const allTiles = useMemo(() => mode === "collections" ? collectionTiles(workspace) : [], [mode, workspace]);
-  const tiles = allTiles.filter(tile => tile.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const search = query.trim().toLowerCase();
+  const tiles = allTiles.filter(tile => tile.name.toLowerCase().includes(search));
+  const draftTiles = workspace.collectionDrafts?.filter(draft => draft.name.toLowerCase().includes(search)) ?? [];
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
   const categories = filters.department ? workspace.departments[filters.department] ?? [] : departments.flatMap(name => workspace.departments[name] ?? []);
   const brands = useMemo(() => new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const))), [workspace.families]);
@@ -79,7 +83,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
             <button className="secondary" type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /></button>
           </div>
         </div>
-      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections</small><button type="button" className="secondary" disabled={!loaded} onClick={createCollection}>Create collection</button></div>}
+      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections{draftTiles.length > 0 && ` · ${draftTiles.length} private drafts`}</small><button type="button" className="secondary" disabled={!loaded} onClick={createCollection}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
@@ -110,12 +114,22 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
         })}
       </div>{families.length > limit && <button type="button" className="secondary catalogue-more-products" onClick={() => { nextProductIndex.current = limit; setPage({ key: filterKey, limit: limit + 48 }); }}>Show more products</button>}</> : <div className="empty panel"><Package size={36} aria-hidden="true" /><p>{workspace.families.length ? "No products match these filters." : labels.empty.products}</p>
         <button type="button" className="secondary" onClick={workspace.families.length ? clear : newProduct}>{workspace.families.length ? "Clear filters" : labels.empty.addProduct}</button></div>}
-    </> : tiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
+    </> : tiles.length || draftTiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
       <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name}>
         <div className="collection-mosaic" aria-hidden="true">{Array.from({length:4}, (_, index) => tile.photos[index] ? <img key={index} src={tile.photos[index]} alt="" loading="lazy" /> : <span key={index}><ImageIcon size={20}/></span>)}</div>
         <b>{tile.name}</b><small data-tone={tile.count?"neutral":"pending"}>{tile.count} {tile.count === 1 ? "product" : "products"}</small>
       </button>
-      <button type="button" className="link" onClick={() => manageCollection(tile.name)}>Manage collection</button>
+      <div className="collection-tile-actions">
+        <button type="button" className="link" onClick={() => manageCollection(tile.name)}>Manage collection</button>
+        <MoreMenu compact name={`Actions for collection ${tile.name}`} actions={[
+          { label: "Duplicate as private draft", run: () => duplicateCollection(tile.name) },
+        ]} />
+      </div>
+    </article>)}
+    {draftTiles.map(draft => <article key={draft.id} className="collection-tile panel collection-private-draft">
+      <b>{draft.name}</b>
+      <small data-tone="pending">Private draft · {draft.familyIds.length} selected {draft.familyIds.length === 1 ? "product" : "products"}</small>
+      <button type="button" className="link" aria-label={`Edit private draft ${draft.name}`} onClick={() => editCollectionDraft(draft.id)}>Edit private draft</button>
     </article>)}</div> : <div className="empty panel"><Package size={32} aria-hidden="true" /><p>{query.trim() ? "No collections match this search." : "No collections yet."}</p><button type="button" className="secondary" onClick={query.trim() ? () => setQuery("") : createCollection}>{query.trim() ? "Clear search" : "Create collection"}</button></div>}
   </section>;
 }

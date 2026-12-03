@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { confirmAction } from "./confirm";
 import { uploadImage } from "./model";
+import { Dialog, MoreMenu } from "./ui";
+import "./organization.css";
 
 export function Gallery({ pictures, change, busy, setBusy, profileId, title = "Product gallery" }: {
   title?: string;
@@ -15,8 +17,54 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
   const [error, setError] = useState("");
   const [fileHover, setFileHover] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [source, setSource] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<{ before: string[]; after: string[] } | null>(null);
+  const gallery = useRef<HTMLElement>(null);
+  const replacement = useRef<HTMLInputElement>(null);
+  const replacingPhoto = useRef<string | null>(null);
   const draggedPhoto = useRef<string | null>(null);
   const uploading = useRef(false);
+
+  function apply(next: string[], message: string) {
+    change(next);
+    setPrevious({ before: pictures, after: next });
+    setStatus(message);
+  }
+
+  function focusPhoto(index: number) {
+    requestAnimationFrame(() => {
+      const container = gallery.current;
+      const menus = container?.querySelectorAll<HTMLButtonElement>(".gallery-photo [aria-haspopup=menu]");
+      const menu = menus?.[Math.min(index, menus.length - 1)];
+      (menu ?? container?.querySelector<HTMLInputElement>("[aria-label='Choose gallery photos']"))?.focus({preventScroll:true});
+    });
+  }
+
+  async function replacePhoto(file: File, photo: string) {
+    if (busy || uploading.current) return;
+    const index = pictures.indexOf(photo);
+    if (index < 0) return;
+    uploading.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const nextFill = await uploadImage(file,profileId);
+      if (photo === nextFill) {
+        setStatus("This photo already matches the selected file.");
+        return;
+      }
+      if (pictures.includes(nextFill)) throw Error("This photo already appears in the gallery.");
+      apply(pictures.map(item => item === photo ? nextFill : item), index === 0
+        ? "Cover photo replaced. Save the product to apply." : `Photo ${index + 1} replaced. Save the product to apply.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not replace the photo. Retry with another file.");
+    } finally {
+      uploading.current = false;
+      setBusy(false);
+      focusPhoto(index);
+    }
+  }
 
   async function upload(files: File[]) {
     if (!files.length || busy || uploading.current) return;
@@ -35,10 +83,10 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
         }
       }
       const next = [...new Set([...pictures, ...added])];
-      if (next.length !== pictures.length) change(next);
-      if (failed.length) setError(`Could not upload ${failed.join(", ")}. Choose JPG, PNG or WebP files under 16 MB.`);
       const count = next.length - pictures.length;
-      setStatus(count ? `${count} ${count === 1 ? "photo" : "photos"} added.` : "");
+      if (count) apply(next,`${count} ${count === 1 ? "photo" : "photos"} added.`);
+      else setStatus(failed.length ? "" : "The selected photos already appear in this gallery.");
+      if (failed.length) setError(`Could not upload ${failed.join(", ")}. Choose JPG, PNG or WebP files under 16 MB.`);
     } finally {
       uploading.current = false;
       setBusy(false);
@@ -50,17 +98,18 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
     const next = pictures.slice();
     const [photo] = next.splice(from, 1);
     next.splice(to, 0, photo);
-    change(next);
-    setStatus(to === 0 ? "Cover photo changed." : `Photo moved to position ${to + 1}.`);
+    apply(next,to === 0 || from === 0 ? "Cover photo changed." : `Photo moved to position ${to + 1}.`);
   }
 
   function endDrag() {
     draggedPhoto.current = null;
     setDropTarget(null);
+    setSource(null);
   }
 
+  const canRestore = previous && previous.after.length === pictures.length && previous.after.every((photo,index)=>photo === pictures[index]);
   return (
-    <section className="fold">
+    <section className="fold photo-gallery" ref={gallery}>
       <h3>{title}</h3>
       <p className="muted">The first photo is the cover. Drag photos to reorder them or use the move buttons.</p>
       <label
@@ -95,6 +144,13 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
           }}
         />
       </label>
+      <input type="file" hidden ref={replacement} accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{
+        const file = event.target.files?.[0];
+        const photo = replacingPhoto.current;
+        replacingPhoto.current = null;
+        event.target.value = "";
+        if(file && photo) void replacePhoto(file,photo);
+      }} />
       {pictures.length > 0 && (
         <div className="media-grid">
           {pictures.map((photo, index) => (
@@ -102,12 +158,14 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
               key={photo}
               className={dropTarget === photo ? "gallery-photo active-drop" : "gallery-photo"}
               draggable={!busy && pictures.length > 1}
+              data-dragging={source === photo}
               onDragStart={(event) => {
                 if (busy || (event.target instanceof Element && event.target.closest("button"))) {
                   event.preventDefault();
                   return;
                 }
                 draggedPhoto.current = photo;
+                setSource(photo);
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", String(index + 1));
               }}
@@ -129,25 +187,39 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
             >
               <img src={photo} draggable={false} alt={index === 0 ? "Cover photo" : `Product photo ${index + 1}`} />
               <small>{index === 0 ? "Cover" : `Photo ${index + 1}`}</small>
-              {index > 0 && <button type="button" className="link" disabled={busy} onClick={async () => {
-                if (await confirmAction("Make this the shared cover for sizes without their own photo?")) move(index, 0);
-              }}>Set cover</button>}
-              {pictures.length > 1 && (
-                <div className="gallery-photo-actions">
-                  <button type="button" className="link" disabled={busy || index === 0} aria-label={`Move photo ${index + 1} earlier`} onClick={() => move(index, index - 1)}>Earlier</button>
-                  <button type="button" className="link" disabled={busy || index === pictures.length - 1} aria-label={`Move photo ${index + 1} later`} onClick={() => move(index, index + 1)}>Later</button>
-                </div>
-              )}
-              <button type="button" className="link" disabled={busy} onClick={async () => {
-                if (await confirmAction("Remove this photo from the product gallery? Save the product to apply.")) {
-                  change(pictures.filter((picture) => picture !== photo));
-                }
-              }}>Remove photo</button>
+              <MoreMenu compact name={`Actions for photo ${index + 1} in ${title}`} actions={[
+                {label:"Preview photo",disabled:busy,run:()=>setPreview(photo)},
+                {label:"Replace photo",disabled:busy,run:()=>{
+                  replacingPhoto.current = photo;
+                  replacement.current?.click();
+                }},
+                {label:"Set cover",disabled:busy || index === 0,run:async()=>{
+                  if(await confirmAction("Make this the shared cover for sizes without their own photo?")) move(index,0);
+                }},
+                {label:"Move earlier",disabled:busy || index === 0,run:()=>move(index,index-1)},
+                {label:"Move later",disabled:busy || index === pictures.length-1,run:()=>move(index,index+1)},
+                {label:"Remove photo",disabled:busy,danger:true,run:async()=>{
+                  if(!await confirmAction(`Remove photo ${index + 1} from ${title}? Save changes to apply.`)) return;
+                  apply(pictures.filter(item=>item !== photo), "Photo removed from this gallery.");
+                  focusPhoto(index);
+                }},
+              ]} />
             </div>
           ))}
         </div>
       )}
-      <small role="status">{status}</small>
+      <div className="gallery-feedback">
+        <small role="status">{dropTarget ? `Release to move to position ${pictures.indexOf(dropTarget) + 1}.` : status}</small>
+        {canRestore && <button type="button" className="link" disabled={busy} onClick={()=>{
+          change(previous.before);
+          setPrevious(null);
+          setStatus("Previous gallery restored. Review readiness before saving.");
+          focusPhoto(0);
+        }}>Restore previous gallery</button>}
+      </div>
+      {preview && <Dialog title={`${title} photo preview`} close={()=>setPreview(null)} className="workspace-dialog gallery-preview">
+        <img src={preview} alt={preview === pictures[0] ? "Cover photo" : "Selected gallery photo"} />
+      </Dialog>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

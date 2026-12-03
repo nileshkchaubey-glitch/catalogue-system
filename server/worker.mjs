@@ -4,7 +4,7 @@ import { validCustomerArchive } from "../shared/customer-archive.mjs";
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
-import { orderedCollectionFamilies, validCollectionOrder } from "../shared/collection-order.mjs";
+import { orderedCollectionFamilies, validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
 import { validMrp, validMrpTransition, validWorkspaceMrpTransition } from "../shared/mrp.mjs";
 import { validBrand, variantKey, effectiveMedia, validBrandImages, validBrandTransition } from "../shared/brands.mjs";
 import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
@@ -159,7 +159,7 @@ export function valid(doc) {
     ) &&
     unique(doc.customers.map((c) => c.id)) &&
     unique(doc.customers.map((c) => c.phone)) &&
-    validQuoteWorkspace(doc) && validPrivateProductivity(doc) && validCollectionOrder(doc)
+    validQuoteWorkspace(doc) && validPrivateProductivity(doc) && validCollectionOrder(doc) && validCollectionDrafts(doc)
   );
 }
 export function buyerProducts(doc, group) {

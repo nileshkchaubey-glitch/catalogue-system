@@ -60,3 +60,44 @@ test("collection builder drag, touch fallback, ready-only preview and saved shar
   }finally{await page.close()}
  }
 });
+test("private collection copies stay outside buyer views until the owner publishes", {timeout:45000}, async t=>{
+ const app = await createLocalFixture(t,{relational:true});
+ const browser = await launchChromium();
+ t.after(()=>browser.close());
+ const owner = owners.desktop;
+ const page = await browser.newPage(app.origin,{width:390,height:844,mobile:true});
+ try {
+  await page.navigate();
+  await page.focus(el("input[name=email]"));await page.type(owner.email);
+  await page.focus(el("input[name=password]"));await page.type(owner.password);
+  await page.click(button("Sign in"));
+  await waitFor(()=>page.visible(el(".catalogue-card")),"loaded workspace");
+  await page.click(button("Collections",".catalogue-switch"));
+  await waitFor(()=>page.visible(el(".catalogue-collections")),"collections tab");
+  const source = app.rows.get(owner.id).document.families[0].collections[0];
+  const name = source + " (copy)";
+  const before = structuredClone(app.rows.get(owner.id).document);
+  await page.click(el('button[aria-label='+JSON.stringify("Actions for collection "+source)+']'));
+  await page.click(button("Duplicate as private draft","[role=menu]"));
+  await page.click(button("Save private draft","dialog"));
+  await waitFor(()=>page.visible(button("Edit private draft")),"private draft saved");
+  const ownerWorkspace = () => app.rows.get(owner.id).document;
+  assert.deepEqual(ownerWorkspace().families,before.families);
+  assert.deepEqual(ownerWorkspace().collections,before.collections);
+  assert.deepEqual(ownerWorkspace().collectionDrafts[0].familyIds,[before.families[0].id]);
+  const buyerStatus = () => page.evaluate("fetch('/api/buyer?collection=' + encodeURIComponent("+JSON.stringify(name)+")).then(r=>r.status)");
+  assert.equal(await buyerStatus(),404);
+  await page.click(button("Edit private draft"));
+  await page.click(button("Publish collection","dialog"));
+  await page.click(button("Cancel","dialog[data-confirm]"));
+  assert.equal(await buyerStatus(),404);
+  await page.click(button("Publish collection","dialog"));
+  await page.click(button("Confirm","dialog[data-confirm]"));
+  await waitFor(()=>page.visible(el("button[aria-label="+JSON.stringify("Open collection "+name)+"]")),"published collection");
+  assert.equal(await buyerStatus(),200);
+  assert.deepEqual(ownerWorkspace().collectionDrafts,[]);
+  assert.deepEqual(ownerWorkspace().families[0].collections,[...before.families[0].collections,name]);
+  assert.deepEqual(page.errors,[]);
+  assert.deepEqual(page.outside,[]);
+ } finally { await page.close(); }
+});
