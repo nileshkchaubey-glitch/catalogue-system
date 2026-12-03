@@ -3,7 +3,7 @@ import type { BrandImages, Family, Variant, Workspace } from "../../model.ts";
 
 export const sellingUnits = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"] as const;
 export type SellingUnit = typeof sellingUnits[number];
-export type EntryRow = { id: string; variant: string; unit: SellingUnit; purchase: string; rate: string; mrp?: string; brand?: string };
+export type EntryRow = { id: string; variant: string; unit: SellingUnit; purchase: string; rate: string; mrp?: string; brand?: string; overridePhoto?: string };
 export type ProductEntry = { name: string; category: string; collections: string[]; photo: string; gallery: string[]; brandImages?: BrandImages[]; rows: EntryRow[] };
 export const newRow = (unit: SellingUnit = "Piece"): EntryRow => ({ id: crypto.randomUUID(), variant: "", unit, purchase: "", rate: "" });
 // Copy setup only; never copy a size, prices, media or an existing ID.
@@ -44,7 +44,7 @@ export function prepareNewProduct(workspace: Workspace, draft: ProductEntry, at:
   if (workspace.families.some(f => f.category === draft.category && f.name.trim().toLowerCase() === draft.name.trim().toLowerCase())) throw Error("A product with this name already exists in this category. Edit the existing product.");
   const existingIds = new Set(workspace.families.flatMap(f => [f.id, ...f.variants.map(v => v.id)]));
   if (draft.rows.some(r => existingIds.has(r.id) || !sellingUnits.includes(r.unit))) throw Error("Invalid or existing variant ID or unit.");
-  const variants: Variant[] = draft.rows.map(r => ({ id: r.id, variant: r.variant, unit: r.unit, purchase: r.purchase, rate: r.rate, ...(r.mrp ? {mrp:r.mrp} : {}), ...(r.brand?{brand:r.brand}:{}), ready: false, history: [], overridePhoto: "" }));
+  const variants: Variant[] = draft.rows.map(r => ({ id: r.id, variant: r.variant, unit: r.unit, purchase: r.purchase, rate: r.rate, ...(r.mrp ? {mrp:r.mrp} : {}), ...(r.brand?{brand:r.brand}:{}), ready: false, history: [], overridePhoto: r.overridePhoto ?? "" }));
   const family: Family = { id: crypto.randomUUID(), name: draft.name, category: draft.category, collections: [...new Set(draft.collections)], photo: draft.photo, gallery: [...draft.gallery], ...(draft.brandImages?.length?{brandImages:draft.brandImages}:{}), variants };
   const prepared = prepareFamily(family, undefined, at);
   if ("error" in prepared) {

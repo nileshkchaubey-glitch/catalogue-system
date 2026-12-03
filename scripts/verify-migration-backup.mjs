@@ -3,6 +3,7 @@ import { lstat, mkdir, open, readFile, readdir, realpath } from "node:fs/promise
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { valid } from "../server/worker.mjs";
+import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
 
 const backupRoot = fileURLToPath(new URL("../backups/", import.meta.url));
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -42,9 +43,7 @@ function references(document) {
   let acceptable = false;
   try { acceptable = valid(document); } catch {}
   requireCheck(acceptable, "Workspace failed schema 3 validation.");
-  const items = document.families.flatMap((family) => [
-    family.photo, ...family.gallery, ...family.variants.map((variant) => variant.overridePhoto),
-  ]).filter(Boolean);
+  const items = workspaceMediaReferences(document);
   const digests = items.map((item) => {
     const match = photoPattern.exec(item);
     requireCheck(match, "Materialize inline photos in an isolated copy before backing up the workspace.");

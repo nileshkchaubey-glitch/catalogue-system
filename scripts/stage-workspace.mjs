@@ -3,6 +3,7 @@ import { lstat, mkdir, open, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { valid } from "../server/worker.mjs";
+import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
 import { verifyBundle } from "./verify-migration-backup.mjs";
 
 const maxBytes = 12 * 1024 * 1024;
@@ -41,9 +42,7 @@ function connection(env) {
 
 function counts(document) {
   const variants = document.families.flatMap((family) => family.variants);
-  const media = document.families.flatMap((family) => [
-    family.photo, ...family.gallery, ...family.variants.map((variant) => variant.overridePhoto),
-  ]).filter(Boolean);
+  const media = workspaceMediaReferences(document);
   return {
     departments: Object.keys(document.departments).length,
     categories: Object.values(document.departments).flat().length,
@@ -137,9 +136,7 @@ async function readPhotoResponse(response, expected) {
 }
 
 async function reconcileMedia(document, owner, request, bundleDirectory) {
-  const references = document.families.flatMap((family) => [
-    family.photo, ...family.gallery, ...family.variants.map((variant) => variant.overridePhoto),
-  ]).filter(Boolean);
+  const references = workspaceMediaReferences(document);
   const digests = [...new Set(references.map((reference) => {
     const match = photoRef.exec(reference);
     if (!match) throw Error("Expected a verified content-addressed media reference.");

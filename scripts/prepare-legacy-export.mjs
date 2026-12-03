@@ -148,6 +148,14 @@ export async function prepareLegacyExport({ sourcePath, sourceRevision, mediaDir
     family.photo = await materialize(family.photo);
     for (let i = 0; i < family.gallery.length; i++) family.gallery[i] = await materialize(family.gallery[i]);
     for (const variant of family.variants) variant.overridePhoto = await materialize(variant.overridePhoto);
+    for (const set of family.brandImages??[]) for(let i=0;i<set.pictures.length;i++) set.pictures[i]=await materialize(set.pictures[i]);
+  }
+  const recovery=doc.entryRecovery?.entry;
+  if(recovery){
+    recovery.photo=await materialize(recovery.photo);
+    for(let i=0;i<recovery.gallery.length;i++) recovery.gallery[i]=await materialize(recovery.gallery[i]);
+    for(const set of recovery.brandImages??[]) for(let i=0;i<set.pictures.length;i++) set.pictures[i]=await materialize(set.pictures[i]);
+    for(const row of recovery.rows) if(Object.hasOwn(row,"overridePhoto")) row.overridePhoto=await materialize(row.overridePhoto);
   }
   // Reject a normalized collision instead of silently removing a gallery entry.
   check(valid(doc), "Normalized schema 3 validation failed; manual review required.");

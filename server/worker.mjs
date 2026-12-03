@@ -4,6 +4,7 @@ import { validCustomerArchive } from "../shared/customer-archive.mjs";
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
+import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
 import { orderedCollectionFamilies, validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
 import { validMrp, validMrpTransition, validWorkspaceMrpTransition } from "../shared/mrp.mjs";
 import { validBrand, variantKey, effectiveMedia, validBrandImages, validBrandTransition } from "../shared/brands.mjs";
@@ -211,9 +212,7 @@ async function persistPhotos(doc, bucket) {
 }
 
 function photoReferences(doc) {
-  const recovery = doc.entryRecovery?.entry;
-  return new Set([...doc.families.flatMap(family => [family.photo, ...family.gallery,
-    ...family.variants.map(variant => variant.overridePhoto), ...(family.brandImages??[]).flatMap(set=>set.pictures)]), ...(recovery ? [recovery.photo, ...recovery.gallery,...(recovery.brandImages??[]).flatMap(set=>set.pictures)] : [])].filter(Boolean));
+  return new Set(workspaceMediaReferences(doc));
 }
 
 async function verifyPhotoReferences(previous, next, bucket, active) {

@@ -2047,3 +2047,6 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 @media(pointer:coarse){.variant-summary .variant-summary-toggle{min-height:44px;}}
 
 .ai-context-export{min-width:0;gap:10px;}.ai-context-selection{display:grid;gap:5px;max-height:250px;overflow:auto;}.ai-context-selection label{min-width:0;overflow-wrap:anywhere;}.ai-context-export textarea{max-width:100%;}
+
+/* Per-size private upload controls. */
+.entry-size-photo-control{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}.entry-size-photo-control .entry-size-photo-button{min-height:44px;min-width:44px;max-width:100%;white-space:normal;font-size:11px;padding:3px;line-height:1.25;}.entry-size-photo-control small{font-size:11px;line-height:1.3;}@media(max-width:800px){.entry-workspace .fast-entry-row .entry-size-photo-control{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;}.entry-size-photo-control .entry-variant-photo{flex:1;}.entry-size-photo-control small[role]{flex:1 0 100%;}}

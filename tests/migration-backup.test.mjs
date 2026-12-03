@@ -111,3 +111,19 @@ test("offline recovery refuses untrusted hashes, overlapping locations and corru
   await writeFile(join(original.bundleDirectory, "media", hash), Buffer.from([255, 216, 1, 217]));
   await assert.rejects(restoreBundle(args), /digest/);
 });
+
+
+test("backup verifies private draft size photos and brand photos, not only active product cover", async context=>{
+ const input=await fixture(context);
+ const doc=structuredClone(workspace);
+ const another=Buffer.from([255,216,1,255,217]),otherHash=createHash("sha256").update(another).digest("hex");
+ doc.families[0].brandImages=[{brand:"Sample",pictures:[reference]}];
+ doc.entryRecovery={savedAt:"2026-12-03T00:00:00.000Z",entry:{name:"Synthetic draft",category:"Containers",collections:[],photo:"",gallery:[],rows:[{id:"draft-row",variant:"Small",unit:"Pack",purchase:"",rate:"",overridePhoto:"/api/photos/"+otherHash}]}};
+ await writeFile(input.sourcePath,JSON.stringify(doc));
+ await assert.rejects(createBundle(input));
+ await writeFile(join(input.mediaDirectory,otherHash),another);
+ const result=await createBundle(input);
+ assert.equal(result.mediaReferences,5);assert.equal(result.uniquePhotos,2);
+ assert.deepEqual(await readFile(join(result.bundleDirectory,"media",otherHash)),another);
+ assert.equal((await verifyBundle(options(result))).verified,true);
+});
