@@ -9,14 +9,14 @@ export function awsCredentials(env,now=Date.now()){
    !Number.isFinite(expires)||expires<=now+60000||expires>now+43200000||typeof env.CATALOGUE_AWS_ACCOUNT_ID!=="string"||!/^\d{12}$/.test(env.CATALOGUE_AWS_ACCOUNT_ID))fail();
  return {id,secret,token,expires,accountId:env.CATALOGUE_AWS_ACCOUNT_ID};
 }
-export async function signAwsPost({url,region,service,body,headers,credentials,now}){
+async function signAwsRequest({method,url,region,service,body,headers,credentials,now}){
  const target=new URL(url);
  if(target.protocol!=="https:"||target.search||target.hash||target.username||target.password)fail();
  const date=new Date(now).toISOString().replace(/[:-]|\.\d{3}/g,""),day=date.slice(0,8),payload=await sha(body);
  const signed={...headers,host:target.host,"x-amz-date":date,"x-amz-content-sha256":payload,"x-amz-security-token":credentials.token};
  const names=Object.keys(signed).sort(),canonical=names.map(k=>k+":"+signed[k].trim().replace(/\s+/g," ")+"\n").join("");
  const scope=day+"/"+region+"/"+service+"/aws4_request";
- const request=["POST",target.pathname,"",canonical,names.join(";"),payload].join("\n");
+ const request=[method,target.pathname,"",canonical,names.join(";"),payload].join("\n");
  const toSign=["AWS4-HMAC-SHA256",date,scope,await sha(request)].join("\n");
  let key=encoder.encode("AWS4"+credentials.secret);
  for(const part of [day,region,service,"aws4_request"])key=await hmac(key,part);
@@ -24,19 +24,26 @@ export async function signAwsPost({url,region,service,body,headers,credentials,n
  const {host,...out}=signed;
  return {...out,Authorization:"AWS4-HMAC-SHA256 Credential="+credentials.id+"/"+scope+", SignedHeaders="+names.join(";")+", Signature="+signature};
 }
+export function signAwsPost(input){return signAwsRequest({...input,method:"POST"})}
 export function createAwsPilot(env,fetchAws=fetch,clock=Date.now){
- async function post(url,region,service,body,headers){
+ async function send(method,url,region,service,body,headers){
   const now=clock(),credentials=awsCredentials(env,now);
-  const signed=await signAwsPost({url,region,service,body,headers,credentials,now});
+  const signed=await signAwsRequest({method,url,region,service,body,headers,credentials,now});
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
   try{
-   const response=await fetchAws(url,{method:"POST",headers:signed,body,redirect:"error",cache:"no-store",signal:abort.signal});
+   const response=await fetchAws(url,{method,headers:signed,...(method==="POST"?{body}:{}),redirect:"error",cache:"no-store",signal:abort.signal});
    if(!response.ok||!response.body)fail();
    const reader=response.body.getReader(),chunks=[];let size=0;
    for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>262144){await reader.cancel();fail()}chunks.push(value)}
    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
    return JSON.parse(new TextDecoder().decode(bytes));
   }catch{fail()}finally{clearTimeout(timer)}
+ }
+ const post=(...args)=>send("POST",...args);
+ async function checkLogging(){
+  const raw=await send("GET","https://bedrock.ap-south-1.amazonaws.com/logging/modelinvocations","ap-south-1","bedrock","",{accept:"application/json"});
+  // Only an empty response or explicit null means no invocation logging configured.
+  if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).some(k=>k!=="loggingConfig")||(Object.hasOwn(raw,"loggingConfig")&&raw.loggingConfig!==null))fail();
  }
  async function checkPlan(){
   const raw=await post("https://freetier.us-east-1.api.aws/","us-east-1","freetier","{}",{"content-type":"application/x-amz-json-1.0","x-amz-target":"AWSFreeTierService.GetAccountPlanState"});
@@ -48,12 +55,13 @@ export function createAwsPilot(env,fetchAws=fetch,clock=Date.now){
   const checkedAt=clock();assertFreePlan(plan,checkedAt,checkedAt);
   return {plan,checkedAt,expiresAt:Math.min(timestamp,checkedAt+60000)};
  }
- return {checkPlan,async invoke({profile,request}){
+ return {checkPlan,checkLogging,async invoke({profile,request}){
   if(profile.provider!=="bedrock"||!profile.enabled||request.provider!=="bedrock"||
     !Object.hasOwn(BEDROCK_MODELS,profile.mode)||BEDROCK_MODELS[profile.mode].id!==profile.model||request.modelId!==profile.model||
     typeof request.body!=="string"||request.body.length>1500000)fail();
   // Re-check account immediately before dispatch, including after quota reservation.
   await checkPlan();
+  await checkLogging();
   return post("https://bedrock-runtime.ap-south-1.amazonaws.com/model/"+profile.model+"/invoke","ap-south-1","bedrock",request.body,{"content-type":"application/json",accept:"application/json"});
  }};
 }

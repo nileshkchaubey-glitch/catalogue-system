@@ -43,7 +43,7 @@ test("pilot route uses approved source, fresh AWS plan and real quota reservatio
  const q=quota(),calls=[];
  const env={...credentials,CATALOGUE_AI_PILOT_ENABLED:"true",CATALOGUE_AI_PILOT_POLICY:JSON.stringify({owner,syntheticHashes:[hash],syntheticOnly:true,loggingReviewed:true}),CATALOGUE_AI_QUOTA:q.binding,CATALOGUE_AI_PROFILES:JSON.stringify([profile])};
  const registry=createProviderRegistry([profile]);
- const fetchAws=async(url,options)=>{calls.push({url,options});assert.equal(options.redirect,"error");assert.match(options.headers.Authorization,/AWS4-HMAC-SHA256/);return Response.json(url.includes("freetier")?plan:modelResponse)};
+ const fetchAws=async(url,options)=>{calls.push({url,options});assert.equal(options.redirect,"error");assert.match(options.headers.Authorization,/AWS4-HMAC-SHA256/);return Response.json(url.includes("freetier")?plan:url.includes("/logging/modelinvocations")?{}:modelResponse)};
  try{
   assert.equal(providerStatus(env,owner).automaticExtraction,true);
   assert.equal(providerStatus(env,"other-owner").automaticExtraction,false);
@@ -56,6 +56,7 @@ test("pilot route uses approved source, fresh AWS plan and real quota reservatio
   const result=await r.json();assert.equal(result.proposal.source.sha256,hash);assert.equal(result.proposal.products[0].variants[0].purchase.value,null);
   assert.equal(calls.filter(c=>c.url.includes("bedrock-runtime")).length,1);
   assert.equal(calls.filter(c=>c.url.includes("freetier")).length,2);
+  const logging=calls.find(c=>c.url.includes("/logging/modelinvocations"));assert.equal(logging.options.method,"GET");assert.equal(logging.options.body,undefined);assert.match(logging.options.headers.Authorization,/ap-south-1\/bedrock\/aws4_request/);
   assert.equal((await quotaClient(q.binding).summary(owner)).daily,1);
   assert.equal((await extractPilot(request(),env,owner,registry,fetchAws)).status,422);
   assert.equal(calls.filter(c=>c.url.includes("bedrock-runtime")).length,1);
@@ -66,5 +67,10 @@ test("pilot route uses approved source, fresh AWS plan and real quota reservatio
   let checks=0;
   assert.equal((await extractPilot(request({...input,requestId:"synthetic-request-003"}),env,owner,registry,upgradeRace)).status,422);
   assert.equal(checks,2);assert.equal((await quotaClient(q.binding).summary(owner)).daily,2);
+  for(const [i,loggingResult] of [Response.json({loggingConfig:{imageDataDeliveryEnabled:true}}),Response.json({unexpected:true}),Response.json({}, {status:403})].entries()){
+   const blocked=async(url)=>{if(url.includes("freetier"))return Response.json(plan);assert.ok(url.includes("/logging/modelinvocations"));return loggingResult};
+   assert.equal((await extractPilot(request({...input,requestId:"synthetic-logging-00"+i}),env,owner,registry,blocked)).status,422);
+  }
+  assert.equal((await quotaClient(q.binding).summary(owner)).daily,5);
  }finally{q.db.close()}
 });

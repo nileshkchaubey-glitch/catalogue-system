@@ -37,6 +37,7 @@ try{
    if(u.pathname==="/rest/v1/business_profiles")return Response.json([{id:actor===owner?profileId:otherProfile,owner_id:actor,business_name:"Synthetic catalogue",currency:"INR"}]);
   }
   if(u.hostname==="freetier.us-east-1.api.aws"&&u.pathname==="/")return Response.json({accountId,accountPlanType:planType,accountPlanStatus:"ACTIVE",accountPlanRemainingCredits:{amount:84,unit:"USD"},accountPlanExpirationDate:Date.now()/1000+86400});
+  if(u.hostname==="bedrock.ap-south-1.amazonaws.com"&&u.pathname==="/logging/modelinvocations")return Response.json({});
   if(u.hostname==="bedrock-runtime.ap-south-1.amazonaws.com"&&u.pathname==="/model/"+profile.model+"/invoke")return Response.json(modelResponse);
   unexpected.push(u.hostname+u.pathname);
   return Response.json({}, {status:500});
@@ -50,7 +51,7 @@ try{
  };
  const extract=options=>request("/api/ai/extract",options);
  const status=options=>request("/api/ai/providers",{method:"GET",...options});
- const awsCalls=()=>calls.filter(x=>x.startsWith("freetier.")||x.startsWith("bedrock-runtime."));
+ const awsCalls=()=>calls.filter(x=>x.startsWith("freetier.")||x.startsWith("bedrock-runtime.")||x.startsWith("bedrock."));
  assert.equal((await extract({token:null})).status,401);
  assert.equal((await extract({requestOrigin:"https://foreign.example.invalid"})).status,403);
  assert.equal((await extract({ownerHeader:null})).status,403);

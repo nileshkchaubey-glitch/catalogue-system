@@ -13,3 +13,14 @@ No hosted activation, new resources, paid plan upgrade or real source transmissi
 ## Authenticated gateway + quota integration acceptance (2026-12-03)
 
 New local integration gate: `node tests/integration/ai-gateway-runtime.mjs`. On Dell (Node 26.2.0), PASS against the actual local Miniflare/workerd SQLite quota binding and the authenticated gateway with strictly intercepted synthetic Auth and AWS responses. No live provider request. Covers absent/revoked session, cross-origin POST, missing or mismatched profile, different owner, disabled pilot/relational route, missing consent, valid original image checksum and null price, duplicate request, paid-plan denial, owner-scoped usage, no public quota route, and no workspace or storage writes. Existing unit/browser results were not rerun; production code and build are unchanged. This is not hosted Worker, real Supabase Auth or actual signed AWS connectivity acceptance. Node 24 LTS release acceptance remains pending. No activation, migration, paid resources or deployment.
+
+
+## Live readiness and fail-closed logging check — 2026-12-03
+
+Read-only AWS account connector checks confirmed an active Free Plan above the configured credit reserve, no configured Bedrock invocation logging in Mumbai, and no catalogue/Bedrock/extraction-named role in the available IAM role inventory. This is not proof of a dedicated runtime identity. Dell had no AWS CLI on PATH and no CATALOGUE_AWS_* process bindings. Connector credentials must not be copied to the application.
+
+The server now signs a GET request to the fixed Mumbai Bedrock control-plane endpoint /logging/modelinvocations immediately before inference, after the fresh Free Plan check. An enabled or ambiguous logging configuration, malformed response or denied read blocks inference; an already reserved request remains consumed. The existing manual operator privacy review is still required. Logging can change after the check; this does not establish provider-wide retention policy.
+
+The future dedicated short-lived identity additionally needs bedrock:GetModelInvocationLoggingConfiguration (Resource "*", restricted to ap-south-1), in addition to the previous Free Tier read and narrow model invocation permissions. Verify any current project-level InvokeModel permission requirement during provisioning; do not grant blanket Bedrock or IAM access. No role, key, policy or hosted binding was created or changed. References: https://docs.aws.amazon.com/bedrock/latest/APIReference/API_GetModelInvocationLoggingConfiguration.html and https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html.
+
+Focused AWS pilot tests (2/2) and the changed authenticated gateway/local workerd integration passed. No full regression repeated. Actual application-signed network acceptance requires a separately approved scoped identity and remains blocked. No inference request or paid resource was used in this checkpoint.
