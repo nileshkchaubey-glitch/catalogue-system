@@ -238,7 +238,7 @@ function fixture(photoPath) {
     }],
     customers: [{
       id: "synthetic-buyer", name: "Synthetic Buyer", phone: "00000000000",
-      collection: "Full catalog", consent: true,
+      collection: "Full catalog", consent: true, city: "Surat", area: "Vesu", businessType: "Cafe", customerStatus: "Running Customer",
     }],
     quoteDrafts: [],
     quoteSnapshots: [],
@@ -718,6 +718,7 @@ async function integrate(settings) {
         expectNoRows, jsonRequest, active, userA, userB, bob, profileA, profileB, current, writeKey, query,
         photoRoute, legacyWrite: rpc, recordChanges, newOwner: () => createUser(settings, "Owner C", true) });
       checkpoint = "start Chromium";
+      assert.deepEqual([current.customers[0].city,current.customers[0].area,current.customers[0].businessType,current.customers[0].customerStatus],["Surat","Vesu","Cafe","Running Customer"]);
       await browserSmoke(recordOrigin, userA, userB, current.customers[0].name);
     } finally { await candidate.dispose(); }
   } finally {

@@ -49,3 +49,23 @@ test("parser rejects fabricated structure, unsupported values and truncated resp
  assert.throws(()=>parseBedrockProposal(truncated,context),/Incomplete/);
  assert.throws(()=>parseBedrockProposal(response(JSON.stringify(data),"advanced"),context),/Unexpected|unexpected/);
 });
+
+test("live synthetic contract failure stays rejected; prompt explicitly distinguishes schema placeholders",async()=>{
+ const source=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAZAAAACgAQAAAAAKyQd4AAACcklEQVR42u2YvW7UQBRGz9gmWaSFNV0KoswDUASqVMR0PAIlj5AHQGSWZht+8ggpU1BQpkJehEQKpHVLt1EiJQ3Cm6yUeLE9FPEuuyk8Y6GAhGa6udLxvf7mWvP5Ck3T5eEQh/wfSBEWyDfBhMMARMcjOS5UPTK+zBUU04BW+yG1SICfQqouYTmH7NZLWMp9Q5YWwNL0wX4MgvosAHJ1PuZfLJkU+xlfzIfes9VYZC8wIBMgVJPpu+gIsVd/MDrdPFpb/0qmh8taZyXlQ93RdcujnQQK5mR9yo6hMH8fbpPD8iXAC5seu78YUBZI+G1r/hw+9pp2srBq/k68EMoNSMDptchzc5ZMJiuAFtnVoRcmATzClcXIuimLcFeSQxziEIc45IZcXz8Ud4QCRrIvD+EsS0yub7ZJUxga7330+UWu9WuttdYnXwb67aZO00G9hxm3oHItKw/gnjFJZb3kLKDA8ywUm7tjpcLK9ZURHACMlI3Ik6ocgJQYEC0D0okgr9zO8drwDNg1IO0EsmrXkls2hfn74KHZAGKiuzPJ611fWu0+WLZlCMczw2vhr65EriQqFQx37Zo/AQ6ggFhZFHY6nh3LhHjnhwWSyc/hYSgU8D3oy0cRMGrZu74olsbKnOtziEMc4hCH3AxyOt5JuqsiAvpRd01Er0ZegywJwLbR9Z2c9waZPtFa68G7rNwuH59rw+Rqfj0Dyr7F67f/VLHCHjlokuX3qGuvcWEjBV1FERgR336etJhl42pQtq3wcyPiqb/fyb4NIuKG59IeX4tsmv+SJKo3/bPoye6TT4Xpe2lfm/XRda7PIQ5xiEP+DfILMGgbFruMIaEAAAAASUVORK5CYII=","base64");
+ const {context,request}=await prepareBedrockImage({...args,image:source,categories:[]});
+ assert.equal(context.source.sha256,"13456f034aa5481b0ec312308eeb922b1a423a6b501e53032b139f9bd74fac4f");
+ const prompt=JSON.parse(request.body).messages[0].content[1].text;
+ assert.match(prompt,/schema template, not a proposed answer/);
+ assert.match(prompt,/never return a null value with a non-null locator/);
+ const observed={products:[{name:{value:null,locator:"Sample Tray"},category:missing,variants:[{size:{value:"250 ML",locator:"SIZE: 250 ML"},unit:{value:"Piece",locator:"UNIT: PIECE"},purchase:missing,selling:missing}]}]};
+ const raw=response(JSON.stringify(observed));raw.usage={prompt_tokens:326,completion_tokens:174};
+ assert.throws(()=>parseBedrockProposal(raw,context),/Unknown fields cannot have a locator/);
+ const corrected=structuredClone(observed);corrected.products[0].name={value:"Sample Tray",locator:"SAMPLE TRAY"};
+ const verified=response(JSON.stringify(corrected));verified.usage={prompt_tokens:394,completion_tokens:203};
+ const result=parseBedrockProposal(verified,context);
+ assert.equal(result.proposal.products[0].name.value,"Sample Tray");
+ assert.equal(result.proposal.products[0].variants[0].size.value,"250 ML");
+ assert.equal(result.proposal.products[0].variants[0].unit.value,"Piece");
+ assert.equal(result.proposal.products[0].variants[0].purchase.value,null);
+ assert.equal(result.proposal.products[0].variants[0].selling.value,null);
+});
