@@ -197,6 +197,13 @@ function App({ profile, signOut, checkSession }: {
   const generation = useRef(0);
   const [showGuide, setShowGuide] = useState(false);
   const workspaceHeading = useRef<HTMLHeadingElement>(null);
+  const restoreArchiveFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!modal && restoreArchiveFocus.current) {
+      restoreArchiveFocus.current = false;
+      workspaceHeading.current?.focus({ preventScroll: true });
+    }
+  }, [modal]);
   const focusFolderHeading = useRef(false);
   const guideToggle = useRef<HTMLButtonElement>(null);
   const restoreGuideFocus = useRef(false);
@@ -964,7 +971,10 @@ function App({ profile, signOut, checkSession }: {
             />
           )}
           {modal.kind === "archive-products" && (
-            <ArchiveProducts workspace={data} ids={modal.ids} close={() => D(null)} save={save} />
+            <ArchiveProducts workspace={data} ids={modal.ids} close={archived => {
+              restoreArchiveFocus.current = archived;
+              D(null);
+            }} save={save} />
           )}
           {modal.kind === "collection" && (
             <CollectionBuilder
@@ -1104,7 +1114,7 @@ type BuyerProduct = Pick<
 function ArchiveProducts({ workspace, ids, close, save }: {
   workspace: Workspace;
   ids: string[];
-  close: () => void;
+  close: (archived: boolean) => void;
   save: (workspace: Workspace, message: string) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1119,7 +1129,7 @@ function ArchiveProducts({ workspace, ids, close, save }: {
     try {
       await save({ ...workspace, families: workspace.families.filter(family => !selection.has(family.id)) },
         products.length === 1 ? "Product archived." : "Products archived.");
-      close();
+      close(true);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not archive products.");
     } finally {
@@ -1131,7 +1141,7 @@ function ArchiveProducts({ workspace, ids, close, save }: {
     <p>Prepared links and confirmed quotations retain their snapshots. Revoke prepared links under Send to prevent future opens.</p>
     {error && <p role="alert">{error}</p>}
     <footer>
-      <button type="button" className="secondary" data-dialog-focus disabled={busy} onClick={close}>Cancel</button>
+      <button type="button" className="secondary" data-dialog-focus disabled={busy} onClick={() => close(false)}>Cancel</button>
       <button type="submit" className="primary" data-tone="danger" disabled={busy || !products.length}>
         {busy ? "Archiving…" : products.length === 1 ? "Archive product" : "Archive products"}
       </button>

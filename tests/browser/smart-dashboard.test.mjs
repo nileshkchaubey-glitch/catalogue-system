@@ -102,7 +102,11 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    await page.click(navButton("Dashboard"));await waitFor(()=>page.visible(el(".smart-dashboard-mid")),"return to customized dashboard");
    assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').firstElementChild.classList.contains('smart-quick')"),true);
    await page.click(el('[aria-label="Dashboard layout"]'));
+   await page.click(button("Stack panels"));
+   assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').dataset.stack"),"true");
+   await page.click(el('[aria-label="Dashboard layout"]'));
    await page.click(button("Reset dashboard layout"));
+   assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').dataset.stack"),"false");
    assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').firstElementChild.classList.contains('smart-readiness')"),true);
    await page.click(navButton("Send"));await waitFor(()=>page.visible(el(".send-page")),"send");
    assert.equal(await page.evaluate("document.body.innerText.includes('First reminder')"),false);

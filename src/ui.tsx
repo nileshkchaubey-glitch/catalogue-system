@@ -134,6 +134,12 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
     const below = Math.min(viewportBottom, dialog?.bottom ?? Infinity, railTop) - bounds.bottom - 8;
     const above = bounds.top - Math.max(viewportTop, dialog?.top ?? 0) - 8;
     const upwards = below < panel.offsetHeight && above > below;
+    const menuBounds = panel.getBoundingClientRect();
+    const left = Math.max(window.visualViewport?.offsetLeft ?? 0, dialog?.left ?? 0);
+    if (menuBounds.left < left + 8) {
+      const right = Math.min(left + (window.visualViewport?.width ?? innerWidth), dialog?.right ?? Infinity);
+      panel.style.translate = `${Math.max(0, Math.min(left + 8 - menuBounds.left, right - menuBounds.right - 8))}px`;
+    }
     panel.dataset.placement = upwards ? "above" : "below";
     panel.style.maxHeight = `${Math.max(44, upwards ? above : below)}px`;
     items().at(initialItem.current)?.focus({ preventScroll: true });
@@ -148,7 +154,7 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  return <div className="more-menu" ref={root} onBlur={event => {
+  return <div className="more-menu" data-open={open} ref={root} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) close(false);
   }}>
     <button ref={trigger} type="button" className="secondary"

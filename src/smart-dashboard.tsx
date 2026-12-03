@@ -10,6 +10,7 @@ import { variantsOf } from "./model";
 import { validPrice } from "./pricing";
 import { CategoryLabel, MoreMenu, StatusLegend } from "./ui";
 import { GripPointerSensor } from "./grip-pointer-sensor";
+import { ReadinessProgress } from "./readiness-progress";
 import { confirmAction } from "./confirm";
 
 const noteTasks = [
@@ -199,6 +200,12 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
   const [dock,setDock]=useState<NoteDock>(()=>readDock(dockKey));
   const layoutKey = "xl.catalogue.dashboard.layout.v1." + ownerId;
   const [actionsFirst, setActionsFirst] = useState(() => readDock(layoutKey) === "top");
+  const columnsKey = "xl.catalogue.dashboard.columns.v1." + ownerId;
+  const [stackPanels, setStackPanels] = useState(() => readDock(columnsKey) === "top");
+  function updatePanelColumns(stack: boolean) {
+    setStackPanels(stack);
+    storePosition(columnsKey, stack ? "top" : "bottom");
+  }
   function updateDock(next: NoteDock) {
     setDock(next);
     storePosition(dockKey, next);
@@ -233,13 +240,18 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
     {label:"Collections",value:workspace.collections.length,detail:"Catalogue groups",Icon:LibraryBig,tone:"action",run:collections},
     {label:"Customers",value:workspace.customers.length,detail:"Saved contacts",Icon:Users,tone:"action",run:customers}
   ];
-  const readiness = <section key="readiness" className="smart-panel smart-readiness"><div><p className="smart-eyebrow">BUYER READINESS</p><h2>{percent}% ready</h2><p>{ready.length} of {variants.length} variants verified with photos</p></div><div className="smart-progress" role="progressbar" aria-label="Catalogue readiness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{width:percent+"%"}}/></div><div className="smart-progress-foot"><span>{unverified.length} awaiting review</span><button type="button" className="secondary" disabled={!variants.length} onClick={review}>Review catalogue</button></div><small>Rate completeness is tracked separately. Missing counts may overlap.</small></section>;
+  const readiness = <section key="readiness" className="smart-panel smart-readiness"><div><p className="smart-eyebrow">BUYER READINESS</p><h2>{percent}% ready</h2><p>{ready.length} of {variants.length} variants verified with photos</p></div><ReadinessProgress percent={percent}/><div className="smart-progress-foot"><span>{unverified.length} awaiting review</span><button type="button" className="secondary" disabled={!variants.length} onClick={review}>Review catalogue</button></div><small>Rate completeness is tracked separately. Missing counts may overlap.</small></section>;
   const quickActions = <section key="quick" className="smart-panel smart-quick"><header><div><p className="smart-eyebrow">CREATE & SHARE</p><h2>Quick actions</h2></div></header><div className="smart-action-grid"><button type="button" className="secondary" onClick={board}>Visual product board</button><button type="button" className="secondary" onClick={builder}>Catalogue builder</button><button type="button" className="secondary" onClick={importProducts}>Import products</button><button type="button" className="secondary ai-entry-action" onClick={aiImport}>AI-assisted import</button><button type="button" className="secondary ai-entry-action" disabled={!records} onClick={evidence}>Source evidence review</button><button type="button" className="secondary" disabled={!records} onClick={photos}>Add photos</button><button type="button" className="secondary" disabled={!rateMissing.length} onClick={()=>rates(rateMissing.map(v=>v.id))}>Fill missing rates</button><button type="button" className="primary" disabled={!records||!ready.length} onClick={share}><Send size={16}/> Share catalogue</button></div></section>;
   return <main className="workspace-page smart-dashboard">
     <header className="smart-dashboard-heading"><div><p className="smart-eyebrow">CATALOGUE PRODUCTION</p><h1>Dashboard</h1><p>Everything you need to prepare, review and share your catalogue.</p></div><div className="smart-dashboard-actions">
       {loaded && <MoreMenu name="Dashboard layout" actions={[
         { label: actionsFirst ? "Show readiness first" : "Show quick actions first", run: () => updatePanelOrder(!actionsFirst) },
-        { label: "Reset dashboard layout", disabled: !actionsFirst && dock === "bottom", run: () => { updatePanelOrder(false); updateDock("bottom"); } },
+        { label: stackPanels ? "Show panels side by side" : "Stack panels", run: () => updatePanelColumns(!stackPanels) },
+        { label: "Reset dashboard layout", disabled: !actionsFirst && !stackPanels && dock === "bottom", run: () => {
+          updatePanelOrder(false);
+          updatePanelColumns(false);
+          updateDock("bottom");
+        } },
       ]} />}
       <button type="button" className="primary" disabled={!loaded} onClick={newProduct}><Plus size={18}/> Start entry</button>
     </div></header>
@@ -247,7 +259,7 @@ export function SmartDashboard({workspace,ownerId,loaded,records,issue,refresh,n
     {issue&&<p role="alert">{issue} <button type="button" className="secondary" onClick={refresh}>Refresh</button></p>}
     {!loaded?<p role="status">Loading workspace...</p>:<>
       <div className="smart-stat-grid">{stats.map(({label,value,detail,Icon,tone,run})=><button type="button" className="smart-stat" data-tone={tone} onClick={run} key={label}><span className="smart-stat-icon"><Icon size={19}/></span><span className="smart-stat-label">{label}</span><strong>{value.toLocaleString("en-IN")}</strong><small>{detail}</small></button>)}</div>
-      <div className="smart-dashboard-mid">{actionsFirst ? [quickActions, readiness] : [readiness, quickActions]}</div>
+      <div className="smart-dashboard-mid" data-stack={stackPanels}>{actionsFirst ? [quickActions, readiness] : [readiness, quickActions]}</div>
       {dock==="top"&&<PrivateNotes key={ownerId} ownerId={ownerId} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
       <section ref={queueRef} className="smart-panel smart-queue"><header><div><p className="smart-eyebrow">WORK QUEUE</p><h2>{queue==="ready"?"Ready variants":"What needs attention?"}</h2><p>{queue==="ready"?"Verified variants with a photo.":"Open a product to complete its actual details."}</p></div><span className="smart-queue-count">{candidates.length} variants</span></header><div className="smart-queue-toolbar"><div className="smart-filter" role="group" aria-label="Work queue filters">{([["all","All pending"],["photos","Photos"],["rates","Rates"],["review","Review"],["ready","Ready"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={queue===id} onClick={()=>{Q(id);L(8)}}>{label}</button>)}</div><input aria-label="Search pending products" value={search} placeholder="Search pending products" onChange={e=>{S(e.target.value);L(8)}}/></div>
       {candidates.length?<div className="smart-queue-list">{candidates.slice(0,limit).map(v=><article className="smart-queue-item" key={v.id}>{v.photo?<img src={v.photo} alt="" loading="lazy"/>:<div className="smart-missing-photo"><ImagePlus size={22}/></div>}<div className="smart-item-info"><strong>{v.name}</strong><small>{[v.brand,v.variant,v.unit].filter(Boolean).join(" / ")}</small><CategoryLabel category={v.category} departments={workspace.departments}/><div className="smart-item-states">{queue==="ready"&&<span data-tone="success">Ready</span>}{status(v).map(label=><span key={label} data-tone={label==="Review size"?"pending":"missing"}>{label}</span>)}</div></div><button type="button" className="secondary edit-action" onClick={()=>{const family=familyById.get(v.familyId);if(family)edit(family,v.id)}}><Pencil size={14}/> Edit</button><ProductMenu {...productActions} family={familyById.get(v.familyId)!} rates={()=>rates([v.id])}/></article>)}</div>:<div className="smart-empty">{search?"No matching products.":queue==="ready"?"No ready variants yet.":variants.length?"No pending variants in this view.":"Add or import your first product to get started."}</div>}

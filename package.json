@@ -15,6 +15,7 @@
     "@dnd-kit/sortable": "10.0.0",
     "@tesseract.js-data/eng": "1.0.0",
     "lucide-react": "1.31.0",
+    "motion": "14.14.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.2.6",
     "react-dom": "19.2.6",
