@@ -391,5 +391,5 @@ test("AI provider status is owner-only, no-store and disabled without verified r
  assert.equal(body.automaticExtraction,false);assert.equal(body.profiles.length,4);
  assert.equal(JSON.stringify(body).includes("synthetic-secret"),false);
  assertPrivate(await app.request("/api/ai/providers",{method:"POST",headers:{Origin:origin,"X-Owner-Profile":profile.id}}),405);
- assertPrivate(await app.request("/api/ai/extract",{method:"POST",headers:{Origin:origin,"X-Owner-Profile":profile.id}}),404);
+ assertPrivate(await app.request("/api/ai/extract",{method:"POST",headers:{Origin:origin,"X-Owner-Profile":profile.id}}),503);
 });

@@ -81,8 +81,8 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
   </section>;
   return <section className="fields">
     <h3>Source evidence review</h3>
-    <details className="fold"><summary>AI provider settings</summary><AIProviderManager profileId={profileId} compact /></details>
-    <p>Choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. No AI API is called by this app. The source file is not uploaded by this app.</p>
+    <details className="fold"><summary>AI provider settings</summary><AIProviderManager key={profileId} profileId={profileId} compact pilot={{source,kind,busy,setBusy,onProposal:proposal=>setProposalText(JSON.stringify(proposal,null,2))}} /></details>
+    <p>Manual path: choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. The manual path does not upload the source. The optional synthetic-image pilot sends a source only after explicit consent.</p>
     <p className="muted">The checksum matches file bytes, not the accuracy of AI claims. Review every field against the original. This evidence format supports name, category, size, unit, purchase and selling prices; use guided TSV for brand and MRP.</p>
     <form className="fields" onSubmit={event => { event.preventDefault(); void importProposal(); }}>
       <label>Original source file<input type="file" disabled={busy} onChange={event => {setSource(event.target.files?.[0] ?? null);setPrompt("");setCopyNotice("");setIssue("")}} /></label>

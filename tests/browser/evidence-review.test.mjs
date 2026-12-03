@@ -18,6 +18,7 @@ test("source evidence workflow verifies original bytes and saves only reviewed d
   await page.click(el("dialog details.fold summary"));
   await waitFor(()=>page.visible(el('select[aria-label="Preferred AI provider"]')),"provider settings");
   assert.equal(await page.evaluate("document.querySelector('.ai-provider-manager').innerText.includes('Automatic extraction is disabled')"),true);
+  assert.equal(await page.visible(button("Extract with AWS AI")),false);
   const select=el('select[aria-label="Preferred AI provider"]');
   await page.evaluate(`(()=>{const s=${select};s.value="gemini-default";s.dispatchEvent(new Event("change",{bubbles:true}))})()`);
   assert.equal(await page.evaluate(select+".value"),"gemini-default");
