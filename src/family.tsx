@@ -1,6 +1,7 @@
 import { labels } from "./labels";
 import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
+import { PackingFields } from "./features/product-entry/PackingFields";
 import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
@@ -418,6 +419,7 @@ export function FamilyForm({
                 onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
             </label>}
           </div>
+          <PackingFields key={"packing-"+v.id} value={v} onChange={next=>patchVariant(v.id,next)} label="selected variant"/>
           <div className="entry-price-fields"><label>
               Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
               <input
@@ -454,7 +456,7 @@ export function FamilyForm({
               {suggestedRate ? `Use ${money(suggestedRate)} as selling price` : "Use calculated selling price"}
             </button>
           </details>
-          <details className="fold" key={v.id}>
+          <details className="fold" key={"photo-"+v.id}>
             <summary>
               Size photo{" "}
               <small>

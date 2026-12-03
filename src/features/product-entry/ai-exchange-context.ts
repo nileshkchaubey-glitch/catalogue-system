@@ -30,6 +30,7 @@ export function createAIContext(workspace:Workspace,revision:string,selectedIds:
    collections:f.collections.filter(name=>workspace.collections.includes(name)),
    variants:f.variants.map(v=>({
     variantId:v.id,brand:v.brand??null,size:v.variant,unit:v.unit,ready:v.ready===true,
+    ...(v.itemsPerPack!==undefined?{itemsPerPack:v.itemsPerPack}:{}),...(v.packsPerCarton!==undefined?{packsPerCarton:v.packsPerCarton}:{}),
     missingFields:[
      ...(!v.variant.trim()?["size"]:[]),
      ...(!validPrice(v.rate)?["selling rate"]:[]),

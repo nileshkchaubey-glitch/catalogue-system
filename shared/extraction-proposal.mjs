@@ -1,3 +1,4 @@
+import { packingQuantityError } from "./packing.mjs";
 import { validBrandImages } from "./brands.mjs";
 const id = /^[A-Za-z0-9-]{1,64}$/;
 const digest = /^[a-f0-9]{64}$/;
@@ -47,7 +48,7 @@ export function validPrivateProductivity(doc) {
       !draft.collections.every(value => text(value, 100)) || !ref(draft.photo) || !Array.isArray(draft.gallery) ||
       draft.gallery.length > 30 || !draft.gallery.every(ref) || !Array.isArray(draft.rows) ||
       draft.rows.length < 1 || draft.rows.length > 200 || !draft.rows.every(row =>
-        obj(row) && keys(row, ["id","variant","unit","purchase","rate",...(Object.hasOwn(row,"mrp")?["mrp"]:[]),...(Object.hasOwn(row,"brand")?["brand"]:[]),...(Object.hasOwn(row,"overridePhoto")?["overridePhoto"]:[])]) && (!Object.hasOwn(row,"overridePhoto")||ref(row.overridePhoto)) && (!Object.hasOwn(row,"mrp")||text(row.mrp,20)) && (!Object.hasOwn(row,"brand")||text(row.brand,100)) && typeof row.id === "string" && id.test(row.id) &&
+        obj(row) && keys(row, ["id","variant","unit","purchase","rate",...(Object.hasOwn(row,"mrp")?["mrp"]:[]),...(Object.hasOwn(row,"brand")?["brand"]:[]),...(Object.hasOwn(row,"overridePhoto")?["overridePhoto"]:[]),...(Object.hasOwn(row,"itemsPerPack")?["itemsPerPack"]:[]),...(Object.hasOwn(row,"packsPerCarton")?["packsPerCarton"]:[])]) && !packingQuantityError(row) && (!Object.hasOwn(row,"overridePhoto")||ref(row.overridePhoto)) && (!Object.hasOwn(row,"mrp")||text(row.mrp,20)) && (!Object.hasOwn(row,"brand")||text(row.brand,100)) && typeof row.id === "string" && id.test(row.id) &&
         text(row.variant, 100) && units.includes(row.unit) && text(row.purchase, 20) && text(row.rate, 20))) return false;
   }
   if (extractionJobs === undefined) return true;

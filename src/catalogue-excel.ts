@@ -1,10 +1,12 @@
 import { prepareFamily } from "./editor.ts";
 import { departmentNames, english } from "./model.ts";
 import type { Family, Variant, Workspace } from "./model.ts";
+import { parsePackingQuantity } from "../shared/packing.mjs";
 import { validPrice } from "./pricing.ts";
 
 export const productsSheet = "Products";
 export const excelColumns = ["Product ID", "Variant ID", "Product name", "Category", "Variant", "Unit", "Purchase price (INR)", "Selling price (INR)", "MRP (INR)", "Brand"];
+export const packingExcelColumns = [...excelColumns, "Items per Pack", "Packs per Carton"];
 export const legacyExcelColumns = excelColumns.slice(0,8);
 export const mrpExcelColumns = excelColumns.slice(0,9);
 const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
@@ -15,14 +17,15 @@ export type ExcelPreview = {
   workspace: Workspace;
   rows: number;
   products: { name: string; isNew: boolean }[];
-  reviewRows: { product: string; category: string; brand: string; size: string; unit: string; purchase: string; rate: string; mrp: string; isNew: boolean }[];
+  reviewRows: { product: string; category: string; brand: string; size: string; unit: string; purchase: string; rate: string; mrp: string; itemsPerPack?: number; packsPerCarton?: number; isNew: boolean }[];
 };
 
-export function productExcelRows(workspace: Workspace, template: boolean) {
-  return [excelColumns, ...(template ? [] : workspace.families.flatMap((product) =>
+export function productExcelRows(workspace: Workspace, template: boolean, includePacking = false) {
+  return [includePacking ? packingExcelColumns : excelColumns, ...(template ? [] : workspace.families.flatMap((product) =>
     product.variants.map((variant) => [
       product.id, variant.id, product.name, product.category, variant.variant, variant.unit,
       variant.purchase ? Number(variant.purchase) : null, variant.rate ? Number(variant.rate) : null, variant.mrp ? Number(variant.mrp) : null, variant.brand ?? null,
+      ...(includePacking?[variant.itemsPerPack??null,variant.packsPerCarton??null]:[]),
     ]),
   ))];
 }
@@ -58,7 +61,7 @@ type ProductDraft = {
 
 export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], now: string): ExcelPreview {
   const [header, ...rows] = sheet;
-  const columns = [excelColumns,mrpExcelColumns,legacyExcelColumns].find(candidate => header?.length===candidate.length && candidate.every((column,index)=>header[index]===column));
+  const columns = [packingExcelColumns,excelColumns,mrpExcelColumns,legacyExcelColumns].find(candidate => header?.length===candidate.length && candidate.every((column,index)=>header[index]===column));
   if (!columns) {
     throw Error("Use the Products sheet from the Catalogue Studio Excel template and keep the column headers.");
   }
@@ -87,7 +90,9 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
       const purchase = price(row[6], "Purchase price");
       const rate = price(row[7], "Selling price");
       const mrp = columns.length >= 9 ? price(row[8], "MRP") : "";
-      const brand = columns.length === 10 ? text(row[9],"Brand") : "";
+      const brand = columns.length >= 10 ? text(row[9],"Brand") : "";
+      const itemsPerPack=columns===packingExcelColumns?parsePackingQuantity(row[10],"Items per Pack"):undefined;
+      const packsPerCarton=columns===packingExcelColumns?parsePackingQuantity(row[11],"Packs per Carton"):undefined;
       if (!name || name.length > 100 || !english(name)) throw Error("Enter a product name in English, up to 100 characters.");
       if (!category) throw Error("Choose an existing category from the Reference sheet.");
       if (variant.length > 100 || !english(variant)) throw Error("Enter the variant in English, up to 100 characters.");
@@ -117,6 +122,8 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
         rate: rate || previous?.rate || "",
         ...(mrp ? {mrp} : {}),
         ...(brand ? {brand} : {}),
+        ...(itemsPerPack!==undefined?{itemsPerPack}:{}),
+        ...(packsPerCarton!==undefined?{packsPerCarton}:{}),
         ...(previous && brand && brand !== previous.brand ? {ready:false}:{}),
       };
       if (previous) {
@@ -159,7 +166,7 @@ export function previewCatalogueExcel(workspace: Workspace, sheet: ExcelRow[], n
       additions.push(next);
     }
     products.push({ name: next.name, isNew: !original });
-    for (const item of next.variants.filter(v => editedVariants.has(v.id))) reviewRows.push({ product:next.name, category:next.category, brand:item.brand??"", size:item.variant, unit:item.unit, purchase:item.purchase, rate:item.rate, mrp:item.mrp??"", isNew:!original });
+    for (const item of next.variants.filter(v => editedVariants.has(v.id))) reviewRows.push({ product:next.name, category:next.category, brand:item.brand??"", size:item.variant, unit:item.unit, purchase:item.purchase, rate:item.rate, mrp:item.mrp??"", ...(item.itemsPerPack!==undefined?{itemsPerPack:item.itemsPerPack}:{}), ...(item.packsPerCarton!==undefined?{packsPerCarton:item.packsPerCarton}:{}), isNew:!original });
   }
   if (issues.length) {
     const firstIssues = issues.slice(0, 8).join("\n");

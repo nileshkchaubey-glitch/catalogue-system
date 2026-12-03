@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {newEntry,prepareNewProduct,copyRowSetup,duplicateEntry} from "../src/features/product-entry/entry.ts";
+import {prepareFamily} from "../src/editor.ts";
+import {packingQuantityError,parsePackingQuantity} from "../shared/packing.mjs";
+import {valid,handleAPI} from "../server/worker.mjs";
+import {validPrivateProductivity} from "../shared/extraction-proposal.mjs";
+import {buildQuoteSnapshot} from "../shared/quote-pricing.mjs";
+import {recordChanges,applyRecordChanges} from "../shared/workspace-records.mjs";
+import {excelColumns,packingExcelColumns,previewCatalogueExcel,productExcelRows} from "../src/catalogue-excel.ts";
+import {previewCataloguePaste} from "../src/features/product-entry/catalogue-paste.ts";
+import {createAIContext} from "../src/features/product-entry/ai-exchange-context.ts";
+const at="2026-12-03T00:00:00.000Z",later="2026-12-03T01:00:00.000Z";
+const photo="/api/photos/"+"a".repeat(64);
+const v={id:"v",variant:"250 ml",unit:"Pack",purchase:"12.00",rate:"25.00",history:[{at,rate:"25.00"}],ready:true,overridePhoto:"",piecesPerUnit:50};
+const ws={schema:3,departments:{Samples:["Trays"]},collections:[],customers:[{id:"c",name:"Synthetic customer",phone:"12025550123",collection:"Full catalog",consent:true}],families:[{id:"f",name:"Synthetic tray",category:"Trays",photo,gallery:[],collections:[],variants:[v]}]};
+test("independent optional packing counts preserve selling basis and immutable quote totals",()=>{
+ const draft=newEntry("Trays");draft.name="New tray";draft.rows[0]={...draft.rows[0],variant:"500 ml",unit:"Piece",rate:"4.25",itemsPerPack:50,packsPerCarton:20};
+ const recovery={...ws,entryRecovery:{entry:draft,savedAt:at}};
+ assert.ok(validPrivateProductivity(recovery));assert.ok(valid(recovery));
+ const newWorkspace=prepareNewProduct(ws,draft,at);
+ const created=newWorkspace.families.at(-1).variants[0];
+ assert.deepEqual([created.unit,created.rate,created.itemsPerPack,created.packsPerCarton,created.piecesPerUnit,created.ready],["Piece","4.25",50,20,undefined,false]);
+ assert.equal(copyRowSetup(draft.rows[0]).itemsPerPack,undefined);
+ assert.equal(duplicateEntry(newWorkspace.families.at(-1),false).rows[0].packsPerCarton,undefined);
+ const quote={id:"q",customerId:"c",lines:[{variantId:"v",quantity:"3",rateOverride:""}]};
+ const snapshot=buildQuoteSnapshot(ws,quote,at);
+ const previous={...ws,quoteSnapshots:[snapshot]};
+ const family=prepareFamily({...ws.families[0],variants:[{...v,itemsPerPack:50,packsPerCarton:20}]},ws.families[0],later).family;
+ const next={...previous,families:[family]};
+ assert.ok(valid(next));assert.equal(family.variants[0].piecesPerUnit,50);assert.deepEqual(family.variants[0].history,v.history);
+ assert.deepEqual(buildQuoteSnapshot(next,quote,at),snapshot);assert.equal(snapshot.total,"75.00");
+ assert.deepEqual(applyRecordChanges(previous,recordChanges(previous,next)),next);
+ const context=createAIContext(next,"revision-1",["f"]);assert.equal(context.products[0].variants[0].itemsPerPack,50);assert.equal(context.products[0].variants[0].packsPerCarton,20);
+});
+test("counts reject decimals, zero, negative, overflow, strings and null; unknown remains absent",()=>{
+ assert.equal(packingQuantityError({}),"");
+ for(const value of [0,-1,1.5,1000000,"50",null,NaN,Infinity]){
+  assert.match(packingQuantityError({itemsPerPack:value}),/Items per Pack/);
+  assert.match(packingQuantityError({packsPerCarton:value}),/Packs per Carton/);
+  const invalid={...ws.families[0],variants:[{...v,itemsPerPack:value}]};
+  assert.equal(valid({...ws,families:[invalid]}),false);
+  assert.match(prepareFamily(invalid,ws.families[0],at).error,/Items per Pack/);
+ }
+ assert.equal(parsePackingQuantity("", "Items per Pack"),undefined);
+ assert.equal(parsePackingQuantity("50","Items per Pack"),50);
+ assert.throws(()=>parsePackingQuantity("2e2","Packs per Carton"),/Packs per Carton/);
+});
+test("packing Excel and explicit TSV roundtrip, legacy blanks preserve existing metadata",()=>{
+ const packed={...ws,families:[{...ws.families[0],variants:[{...v,itemsPerPack:50,packsPerCarton:20}]}]};
+ const exported=productExcelRows(packed,false,true);
+ assert.deepEqual(exported[0],packingExcelColumns);assert.deepEqual(exported[1].slice(10),[50,20]);
+ assert.deepEqual(previewCatalogueExcel(packed,exported,later).workspace,packed);
+ assert.deepEqual(previewCatalogueExcel(packed,productExcelRows(packed,false),later).workspace,packed);
+ const blank=[...exported[1]];blank[10]=null;blank[11]=null;
+ assert.deepEqual(previewCatalogueExcel(packed,[packingExcelColumns,blank],later).workspace,packed);
+ const edited=[...exported[1]];edited[10]=60;
+ const result=previewCatalogueExcel(packed,[packingExcelColumns,edited],later);
+ assert.equal(result.workspace.families[0].variants[0].itemsPerPack,60);
+ assert.equal(result.workspace.families[0].variants[0].rate,v.rate);
+ assert.equal(result.reviewRows[0].itemsPerPack,60);
+ edited[10]=0;assert.throws(()=>previewCatalogueExcel(packed,[packingExcelColumns,edited],later),/Items per Pack/);
+ const tsv=[packingExcelColumns.slice(2),["Fresh tray","Trays","Small","Piece","","","","","100","12"]].map(r=>r.join("\t")).join("\n");
+ const next=previewCataloguePaste(ws,tsv,at).workspace.families.at(-1).variants[0];
+ assert.deepEqual([next.itemsPerPack,next.packsPerCarton,next.rate,next.ready],[100,12,"",false]);
+ assert.equal(excelColumns.length,10);
+});

@@ -4,6 +4,7 @@ import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
+import { PackingFields } from "./PackingFields";
 import { EntryPreview, VariantImage } from "./EntryPreview";
 import { Copy, Trash2, Plus } from "lucide-react";
 import { BrandGallery } from "./BrandGallery";
@@ -115,7 +116,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   async function applyPaste() {
     try {
       const rows = parseVariantPaste(paste, unit);
-      if (draft.rows.some(r => r.variant || r.purchase || r.rate || r.mrp || r.brand || r.overridePhoto) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
+      if (draft.rows.some(r => r.variant || r.purchase || r.rate || r.mrp || r.brand || r.overridePhoto || r.itemsPerPack!==undefined || r.packsPerCarton!==undefined) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
       setPhotoStatus(null);retryFile.current=null;patch({ rows }); setPaste("");
     } catch (error) { setIssue(error instanceof Error ? error.message : "Invalid paste."); }
   }
@@ -158,7 +159,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </section><EntryPreview product={draft} variants={draft.rows.map(row=>({...row,overridePhoto:row.overridePhoto??""}))}/></div>
       <section className="sizebox entry-pricing">
         <header><h3>Brands, sizes and rates</h3><small>{draft.rows.length} of 200 variants</small></header>
-        <p className="muted">Add one row per brand and size. Prices in INR are optional for a draft.</p>
+        <p className="muted">Add one row per brand and size. Prices in INR are per selected selling unit and optional for a draft. Packing counts do not convert prices.</p>
         {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
           <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
         <div className="entry-grid-tools"><label>Default selling unit<select value={unit} onChange={e => {
@@ -192,6 +193,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" data-field-state={r.mrp?.trim()?(validPrice(r.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
             {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
             <div className="entry-row-actions"><button type="button" className="secondary iconbtn" title="Copy brand and unit into a new row" aria-label={"Copy setup for variant "+(i+1)} disabled={draft.rows.length>=200} onClick={()=>appendRow(r)}><Copy size={16} aria-hidden="true"/></button><button type="button" className="secondary iconbtn remove-entry" title="Remove draft variant" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}><Trash2 size={16} aria-hidden="true"/></button></div>
+            <PackingFields value={r} onChange={next=>rowPatch(r.id,next)} label={"variant "+(i+1)} compact/>
           </div>)}
         </div>
         <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>

@@ -3,6 +3,7 @@ import { validCustomerBusiness } from "../shared/customer-business.mjs";
 import { validCustomerArchive } from "../shared/customer-archive.mjs";
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
+import { packingQuantityError } from "../shared/packing.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
 import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
 import { orderedCollectionFamilies, validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
@@ -133,7 +134,7 @@ export function valid(doc) {
             (v.sku === undefined || typeof v.sku === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(v.sku)) &&
             (v.piecesPerUnit === undefined || v.unit !== "Piece" && Number.isInteger(v.piecesPerUnit) &&
               v.piecesPerUnit >= 1 && v.piecesPerUnit <= 999999) &&
-            photo(v.overridePhoto) &&
+            !packingQuantityError(v) && photo(v.overridePhoto) &&
             (!v.ready || effectiveMedia(f,v).photo) &&
             rate(v.rate) && rate(v.purchase) && validMrp(v) &&
             Array.isArray(v.history) &&

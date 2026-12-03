@@ -1,5 +1,6 @@
 import { english } from "./model.ts";
 import type { Family } from "./model.ts";
+import { packingQuantityError } from "../shared/packing.mjs";
 import { mrpFields } from "../shared/mrp.mjs";
 import { validBrand, variantKey, effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { normalizeRate, validPrice } from "./pricing.ts";
@@ -38,6 +39,8 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
     if (item.piecesPerUnit !== undefined && (item.unit === "Piece" || !Number.isInteger(item.piecesPerUnit) ||
         item.piecesPerUnit < 1 || item.piecesPerUnit > 999999))
       return { error: "Enter the verified number of pieces per selling unit, from 1 to 999999.", variantId: item.id };
+    const packingError=packingQuantityError(item);
+    if(packingError)return {error:packingError,variantId:item.id};
     sizes.add(key);
   }
 

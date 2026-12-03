@@ -1,4 +1,4 @@
-import { excelColumns, mrpExcelColumns, legacyExcelColumns, previewCatalogueExcel } from "../../catalogue-excel.ts";
+import { packingExcelColumns, excelColumns, mrpExcelColumns, legacyExcelColumns, previewCatalogueExcel } from "../../catalogue-excel.ts";
 import type { Workspace } from "../../model.ts";
 export function readCataloguePasteCells(source:string) {
   if(source.length>1_000_000)throw Error("Paste a smaller batch (up to 2,000 rows).");
@@ -13,7 +13,8 @@ export function previewCataloguePaste(workspace:Workspace,source:string,at:strin
   const rows=readCataloguePasteCells(source);
   const fullFormats=[excelColumns,mrpExcelColumns,legacyExcelColumns];
   const formats=[...fullFormats,...fullFormats.map(columns=>columns.slice(2))];
-  const explicit=formats.find(columns=>rows[0].length===columns.length&&columns.every((c,i)=>c===rows[0][i]));
+  const explicitFormats=[packingExcelColumns,packingExcelColumns.slice(2),...formats];
+  const explicit=explicitFormats.find(columns=>rows[0].length===columns.length&&columns.every((c,i)=>c===rows[0][i]));
   // Eight headerless columns retain their original meaning: two IDs plus
   // the six legacy fields. New eight-column quick paste requires a header.
   const columns=explicit??formats.find(columns=>columns.length===rows[0].length);

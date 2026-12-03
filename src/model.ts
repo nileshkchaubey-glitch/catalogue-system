@@ -28,6 +28,8 @@ export type Variant = {
   mrpHistory?: { at: string; mrp: string }[];
   sku?: string;
   piecesPerUnit?: number;
+  itemsPerPack?: number;
+  packsPerCarton?: number;
 };
 export type BrandImages = { brand: string; pictures: string[] };
 export type Family = {

@@ -163,7 +163,7 @@ export function isCanceledLocalRead({allowed, method, canceled, message}) {
     message === "Fetch.continueRequest: Invalid InterceptionId.";
 }
 
-const keys = { Tab: 9, Enter: 13, Escape: 27, Space: 32, KeyS: 83, ArrowUp: 38, ArrowDown: 40, End: 35, Home: 36 };
+const keys = { Tab: 9, Enter: 13, Escape: 27, Space: 32, KeyS: 83, KeyA: 65, Backspace: 8, ArrowUp: 38, ArrowDown: 40, End: 35, Home: 36 };
 
 async function newPage(debug, origin, { width, height, mobile = false }) {
   const { browserContextId } = await debug.send("Target.createBrowserContext");
@@ -269,7 +269,7 @@ async function newPage(debug, origin, { width, height, mobile = false }) {
     },
     type: (text) => send("Input.insertText", { text }),
     async key(code, modifiers = 0) {
-      const event = { code, key: code === "Space" ? " " : code === "KeyS" ? "s" : code,
+      const event = { code, key: code === "Space" ? " " : code === "KeyS" ? "s" : code === "KeyA" ? "a" : code,
         windowsVirtualKeyCode: keys[code], modifiers };
       // Enter and Space need a character event for native form and control activation.
       const text = code === "Enter" ? "\r" : code === "Space" ? " " : "";

@@ -95,8 +95,8 @@ export function CatalogueExcelDialog({ workspace, revision, save, close, assiste
       await writeExcelFile([
         {
           sheet: productsSheet, stickyRowsCount: 1,
-          columns: [39, 39, 33, 29, 22, 15, 25, 25, 20, 25].map((width) => ({ width })),
-          data: spreadsheetRows(productExcelRows(workspace, template)),
+          columns: [39, 39, 33, 29, 22, 15, 25, 25, 20, 25, 20, 20].map((width) => ({ width })),
+          data: spreadsheetRows(productExcelRows(workspace, template, true)),
         },
         {
           sheet: "Reference", stickyRowsCount: 1,
@@ -177,7 +177,7 @@ export function CatalogueExcelDialog({ workspace, revision, save, close, assiste
       </label>
       <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 2,000 rows per file.</p></>}
       <details className="fold" open={assisted || undefined}><summary>Paste multiple products from Excel or AI</summary>
-        <p className="muted">{assisted ? "Paste the complete AI result, including its header and all tab-separated columns. Check every proposed value before confirming." : "Use the exported header when including Brand. For updates, retain both IDs. Blank rates and Brand preserve existing values. Include blank cells and use tab-separated rows."}</p>
+        <p className="muted">{assisted ? "Paste the complete AI result, including its header and all tab-separated columns. Check every proposed value before confirming." : "Use the exported header when including Brand. For updates, retain both IDs. Blank rates, Brand and packing counts preserve existing values. Clear packing counts in Edit. Include blank cells and use tab-separated rows."}</p>
         <label>Product rows<textarea rows={7} data-field-state={paste.trim()?"filled":"optional"} placeholder="Paste product rows here" value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setAIRows(null);setPreview(null);setIssue("");}}/></label>
         <button type="button" className="secondary" disabled={!!busy||!paste.trim()} onClick={()=>{setAIRows(null);inspectPaste()}}>Review pasted products</button>
         {showAssistant&&<button type="button" className="secondary ai-entry-action" disabled={!!busy||!paste.trim()} onClick={organizeAI}>Organize AI rows</button>}
@@ -192,8 +192,8 @@ export function CatalogueExcelDialog({ workspace, revision, save, close, assiste
           {!preview.products.length ? <p>This workbook matches the current catalogue.</p> : (
             <><p className="muted">Review all proposed values. A dash means no value is recorded. New products are saved as Draft.</p>
             <div className="import-review-scroll" tabIndex={0} aria-label="Proposed import rows">
-              <table className="import-review-table"><thead><tr>{["Product","Category","Brand","Size","Unit","Purchase","Selling","MRP","Action"].map(col=><th key={col} scope="col">{col}</th>)}</tr></thead>
-              <tbody>{preview.reviewRows.slice(previewPage*previewLimit,(previewPage+1)*previewLimit).map((row,index)=><tr key={index}>{[row.product,row.category,row.brand,row.size,row.unit,row.purchase,row.rate,row.mrp,row.isNew?"New":"Update"].map((cell,i)=><td key={i} data-tone={!cell&&i===6?"missing":i===8?"action":"neutral"}>{cell||"—"}</td>)}</tr>)}</tbody></table>
+              <table className="import-review-table"><thead><tr>{["Product","Category","Brand","Size","Unit","Purchase","Selling","MRP","Items per Pack","Packs per Carton","Action"].map(col=><th key={col} scope="col">{col}</th>)}</tr></thead>
+              <tbody>{preview.reviewRows.slice(previewPage*previewLimit,(previewPage+1)*previewLimit).map((row,index)=><tr key={index}>{[row.product,row.category,row.brand,row.size,row.unit,row.purchase,row.rate,row.mrp,row.itemsPerPack??"",row.packsPerCarton??"",row.isNew?"New":"Update"].map((cell,i)=><td key={i} data-tone={!cell&&i===6?"missing":i===10?"action":"neutral"}>{cell||"—"}</td>)}</tr>)}</tbody></table>
             </div>
             <div className="top-actions import-pagination"><small>Rows {previewPage*previewLimit+1}–{Math.min((previewPage+1)*previewLimit,preview.reviewRows.length)} of {preview.reviewRows.length}</small>
             <button type="button" className="secondary" disabled={!previewPage} onClick={()=>setPreviewPage(v=>v-1)}>Previous</button>
