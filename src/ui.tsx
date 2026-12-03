@@ -134,12 +134,13 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
     const below = Math.min(viewportBottom, dialog?.bottom ?? Infinity, railTop) - bounds.bottom - 8;
     const above = bounds.top - Math.max(viewportTop, dialog?.top ?? 0) - 8;
     const upwards = below < panel.offsetHeight && above > below;
+    const viewportLeft = window.visualViewport?.offsetLeft ?? 0;
+    const left = Math.max(viewportLeft, dialog?.left ?? 0) + 8;
+    const right = Math.min(viewportLeft + (window.visualViewport?.width ?? innerWidth), dialog?.right ?? Infinity) - 8;
+    panel.style.maxWidth = `${Math.max(44, right - left)}px`;
     const menuBounds = panel.getBoundingClientRect();
-    const left = Math.max(window.visualViewport?.offsetLeft ?? 0, dialog?.left ?? 0);
-    if (menuBounds.left < left + 8) {
-      const right = Math.min(left + (window.visualViewport?.width ?? innerWidth), dialog?.right ?? Infinity);
-      panel.style.translate = `${Math.max(0, Math.min(left + 8 - menuBounds.left, right - menuBounds.right - 8))}px`;
-    }
+    const offset = menuBounds.left < left ? left - menuBounds.left : Math.min(0, right - menuBounds.right);
+    panel.style.translate = `${offset}px`;
     panel.dataset.placement = upwards ? "above" : "below";
     panel.style.maxHeight = `${Math.max(44, upwards ? above : below)}px`;
     items().at(initialItem.current)?.focus({ preventScroll: true });
@@ -174,7 +175,7 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
           else setOpen(true);
         } else if (event.key === "Escape" && open) close(true);
       }}>
-      <Ellipsis size={17} aria-hidden="true" /> {!compact && labels.more}
+      <Ellipsis size={17} aria-hidden="true" /> {!compact && (name ?? labels.more)}
     </button>
     {open && <div className="more-options" ref={menu} id={menuId} role="menu" aria-label={name ?? labels.moreActions}
       onKeyDown={event => {
