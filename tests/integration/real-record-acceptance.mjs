@@ -195,6 +195,13 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     const shares = await (await read(alice, "/api/shares")).json();
     assert.ok(shares.find(share => share.id === quoteLink.id)?.revokedAt);
     expectStatus(await mutate(alice, profileA, "/api/shares", { action: "prepare", quoteId: snapshot.id, days: 1 }), 422);
+    const downgraded = { ...archived, customers: archived.customers.map(customer => {
+      if (customer.id !== customerId) return customer;
+      const { archive, ...legacyCustomer } = customer;
+      return legacyCustomer;
+    }) };
+    expectStatus(await patch(alice, profileA, revision, recordChanges(archived, downgraded)), 422);
+    assert.deepEqual(await (await read(alice)).json(), archived);
     const restored = changeCustomerArchive(archived, customerId, "restore", new Date().toISOString());
     let response = await patch(alice, profileA, revision, recordChanges(archived, restored));
     expectStatus(response, 200);

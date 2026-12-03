@@ -31,7 +31,7 @@ shows the latest 100 prepared links.
 
 ## Advanced workspace (smart-workspace candidate)
 
-- **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Notes and their preferences are browser-local, not synchronized.
+- **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Use Device notes for notes stored in this browser. Open Synced notes and choose Save to access notes on another signed-in device. Copy existing device notes manually. Dashboard layout preferences stay on the browser where you set them.
 - **Visual product board:** derived readiness stages reflect actual product records. Use Quick Edit or the product editor to complete missing details; moving a card cannot make a size Ready.
 - **Catalogue builder:** choose a collection, add or remove products, reorder its products, save and preview. Collection order is independent of master product order.
 - **Buyer photos:** collection links can optionally include small saved-photo snapshots, subject to the displayed limits. Review the intended collection and expiry before preparing. Share on WhatsApp opens the messaging app; you choose the recipient and send. Mark sent only after sending. Revocation prevents new opens, not recall of copies. Collection links still exclude rates.
