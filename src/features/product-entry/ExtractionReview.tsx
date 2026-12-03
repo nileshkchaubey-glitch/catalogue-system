@@ -1,3 +1,4 @@
+import { confirmAction } from "../../confirm";
 import {NameSuggestion} from "./NameSuggestion";
 import { useState } from "react";
 import type { Workspace } from "../../model";
@@ -86,10 +87,9 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
   }
 
   if (job) return <section className="fields">
-    <button className="secondary" onClick={() => setJobId("")}>Back to extraction jobs</button>
-    <ReviewJob key={job.id} job={job} workspace={workspace} save={save} />
+    <ReviewJob key={job.id} job={job} workspace={workspace} save={save} back={() => setJobId("")} />
   </section>;
-  return <section className="fields">
+  return <section className="fields" data-dirty={!!source || !!proposalText.trim()} data-working={busy}>
     <h3>Source evidence review</h3>
     <details className="fold"><summary>AI provider settings</summary><AIProviderManager key={profileId} profileId={profileId} compact pilot={{source,kind,busy,setBusy,onProposal:proposal=>setProposalText(JSON.stringify(proposal,null,2))}} /></details>
     <p>Manual path: choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. The manual path does not upload the source. The optional synthetic-image pilot sends a source only after explicit consent.</p>
@@ -128,15 +128,17 @@ function Evidence({ field }: { field: ProposedField<string> }) {
     {field.evidence.map((source, index) => <span key={index}> · {source.locator}{source.excerpt && ` (${source.excerpt})`}</span>)}</small>;
 }
 
-function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Workspace; save: Save }) {
+function ReviewJob({ job, workspace, save, back }: { job: ExtractionJob; workspace: Workspace; save: Save; back: () => void }) {
   const categories = Object.values(workspace.departments).flat();
-  const [products, setProducts] = useState(() => job.proposal.products.map(product => ({
+  const [original] = useState(() => job.proposal.products.map(product => ({
     include: false, name: product.name.value ?? "", category: categories.find(value => value === product.category.value) ?? "",
     variants: product.variants.map(row => ({ size: row.size.value ?? "", unit: sellingUnits.find(unit => unit === row.unit.value) ?? "",
       purchase: row.purchase.value ?? "", selling: row.selling.value ?? "" })),
   })));
   const [issue, setIssue] = useState("");
   const [busy, setBusy] = useState(false);
+  const [products, setProducts] = useState(original);
+  const dirty = JSON.stringify(products) !== JSON.stringify(original);
   type ReviewProduct = typeof products[number];
 
   function patch(index: number, field: Partial<ReviewProduct>) {
@@ -167,8 +169,12 @@ function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Wo
     finally { setBusy(false); }
   }
 
-  if (job.state === "applied") return <p role="status" className="status-message" data-tone="success">Applied {new Date(job.appliedAt!).toLocaleString()} · {job.appliedFamilyIds?.length} private product drafts</p>;
-  return <form className="fields" onSubmit={event => { event.preventDefault(); void apply(); }}>
+  if (job.state === "applied") return <>
+    <button type="button" className="secondary" data-dialog-back onClick={back}>Back to extraction jobs</button>
+    <p role="status" className="status-message" data-tone="success">Applied {new Date(job.appliedAt!).toLocaleString()} · {job.appliedFamilyIds?.length} private product drafts</p>
+  </>;
+  return <form className="fields" data-dirty={dirty} data-working={busy} onSubmit={event => { event.preventDefault(); void apply(); }}>
+    <button type="button" className="secondary" data-dialog-back disabled={busy} onClick={async () => { if (!dirty || await confirmAction("Discard the edited evidence review rows? The original proposal stays saved.")) back(); }}>Back to extraction jobs</button>
     <p>Check each product you approve. Unknown prices may stay blank. Added products start as private drafts. Source locators and confidence are proposal claims, not independent verification.</p>
     {products.map((product, index) => {
       const suggested = job.proposal.products[index];

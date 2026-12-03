@@ -7,7 +7,7 @@ import { EntryPreview, VariantImage } from "./features/product-entry/EntryPrevie
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
-import { prepareFamily } from "./editor";
+import { prepareFamily, validSku } from "./editor";
 import { duplicateVariant } from "./product-actions";
 import { MoreMenu } from "./ui";
 import { markedUp, normalizeRate, validPrice } from "./pricing";
@@ -414,7 +414,7 @@ export function FamilyForm({
             </label>
           </div>
           <div className="pair">
-            <label>SKU <small>Optional</small><input maxLength={64} value={v.sku ?? ""}
+            <label>SKU <small>Optional</small><input maxLength={64} aria-invalid={!!v.sku && !validSku(v.sku)} data-field-state={!v.sku?"optional":validSku(v.sku)?"filled":"invalid"} value={v.sku ?? ""}
               onChange={event => patchVariant(v.id, { sku: event.target.value || undefined })} /></label>
             {v.unit !== "Piece" && <label>Verified pieces per {v.unit.toLowerCase()} <small>Optional</small>
               <input type="number" min={1} max={999999} step={1} value={v.piecesPerUnit ?? ""}
@@ -435,7 +435,7 @@ export function FamilyForm({
               Selling price per {v.unit.toLowerCase()} (INR) <small>Optional</small>
               <input
                 inputMode="decimal"
-                data-field-state={v.rate.trim()?(validPrice(v.rate)?"filled":"invalid"):"missing"} placeholder="Rate pending"
+                data-field-state={v.rate.trim()?(validPrice(v.rate)?"filled":"invalid"):"optional"} placeholder="Rate pending"
                 value={v.rate}
                 onChange={(e) => patchVariant(v.id, { rate: e.target.value })}
               />

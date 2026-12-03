@@ -90,7 +90,7 @@ export const labels = {
     retry: "Retry",
     preparedAt: "Prepared",
     expiresAt: "Expires",
-    sentAt: "Sent",
+    sentAt: "Owner marked sent",
     openedAt: "Opened",
     revokedAt: "Revoked",
     awaitingSend: "Awaiting send",

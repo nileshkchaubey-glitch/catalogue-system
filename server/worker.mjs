@@ -6,10 +6,12 @@ import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspac
 import { packingQuantityError } from "../shared/packing.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
 import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
-import { orderedCollectionFamilies, validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
+import { validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
 import { validMrp, validMrpTransition, validWorkspaceMrpTransition } from "../shared/mrp.mjs";
 import { validBrand, variantKey, effectiveMedia, validBrandImages, validBrandTransition } from "../shared/brands.mjs";
 import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
+import { buyerProducts } from "../shared/buyer-projection.mjs";
+export { buyerProducts };
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
 const eligibleName = (s) =>
@@ -163,24 +165,6 @@ export function valid(doc) {
     unique(doc.customers.map((c) => c.phone)) &&
     validQuoteWorkspace(doc) && validPrivateProductivity(doc) && validCollectionOrder(doc) && validCollectionDrafts(doc)
   );
-}
-export function buyerProducts(doc, group) {
-  return orderedCollectionFamilies(doc, group)
-    .flatMap((f) =>
-      f.variants
-        .filter((v) => v.ready)
-        .map((v) => ({
-          id: v.id,
-          familyId: f.id,
-          name: f.name,
-          category: f.category,
-          variant: v.variant,
-          ...(v.brand?{brand:v.brand}:{}),
-          unit: v.unit,
-          photo: effectiveMedia(f,v).photo,
-          gallery: effectiveMedia(f,v).gallery,
-        })),
-    );
 }
 async function persistPhotos(doc, bucket) {
   const cached = new Map();

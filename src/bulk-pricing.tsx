@@ -5,12 +5,13 @@ import type { BulkPreview } from "../shared/quote-pricing.mjs";
 import { money, variantsOf } from "./model";
 import type { Workspace } from "./model";
 
-export function BulkPricingForm({ workspace, variantIds, search, save, close }: {
+export function BulkPricingForm({ workspace, variantIds, search, save, close, cancel }: {
   workspace: Workspace;
   variantIds: string[];
   search: string;
   save: (workspace: Workspace, message: string) => Promise<void | boolean>;
   close: () => void;
+  cancel: () => void;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [percent, setPercent] = useState("");
@@ -61,7 +62,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
   }
 
   if (preview) return (
-    <form onSubmit={confirmMarkup}>
+    <form data-dirty="true" data-working={busy} onSubmit={confirmMarkup}>
       <h3 ref={previewHeading} tabIndex={-1}>Preview {preview.percent}% markup</h3>
       <p className="scope-note">{scopeMessage}. {changeCount} of {preview.rows.length} selected {preview.rows.length === 1 ? "rate" : "rates"} will change.</p>
       <div className="checks">
@@ -79,7 +80,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
       </div>
       {issue && <p role="alert">{issue}</p>}
       <footer>
-        <button type="button" className="secondary" disabled={busy} onClick={() => {
+        <button type="button" className="secondary" data-dialog-back disabled={busy} onClick={() => {
           returningToSelection.current = true;
           setPreview(null);
           setIssue("");
@@ -92,7 +93,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
   );
 
   return (
-    <form onSubmit={reviewMarkup} noValidate>
+    <form data-dirty={!!percent.trim()||!!selected.length} data-working={busy} onSubmit={reviewMarkup} noValidate>
       <p className="scope-note">{scopeMessage}. {candidates.length} {candidates.length === 1 ? "variant" : "variants"} available.</p>
       <label>
         Markup on purchase cost (%)
@@ -124,7 +125,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close }: 
       <p className="muted" role="status">{selected.length} selected</p>
       {issue && <p role="alert">{issue}</p>}
       <footer>
-        <button type="button" className="secondary" onClick={close}>Cancel</button>
+        <button type="button" className="secondary" onClick={cancel}>Cancel</button>
         <button className="primary" disabled={!selected.length}>Preview markup</button>
       </footer>
     </form>

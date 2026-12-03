@@ -57,13 +57,13 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
     } catch (error) { setIssue(message(error)); }
     finally { setBusy(false); }
   }
-  return <form className="fields" onSubmit={event => { event.preventDefault(); void submit(); }}>
+  return <form className="fields" data-dirty={!!text.trim()||!!review} data-working={busy} onSubmit={event => { event.preventDefault(); void submit(); }}>
     <p>Paste Name, international phone number, Collection, City, Area, Business Type, and Customer Status from a spreadsheet (last five columns optional). Confirm consent individually before preparing a quotation.</p>
     {review ? <section className="checks" aria-label="Customers to import">
       {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}{[customer.businessType,customer.area,customer.city,customer.customerStatus].filter(Boolean).map(value=>" · "+value).join("")}</p>)}
     </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":"missing"} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
     {issue && <p role="alert">{issue}</p>}
-    <footer>{review && <button className="secondary" type="button" disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}
+    <footer>{review && <button className="secondary" type="button" data-dialog-back disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}
       <button className="primary" disabled={busy || !text.trim()}>{review ? `Import ${review.length} customers` : "Review import"}</button></footer>
   </form>;
 }
@@ -132,7 +132,7 @@ function BulkCollections({ workspace, save, formRef }: { workspace: Workspace; s
     {tooLarge&&<p role="alert">Select a smaller batch. At most 1,000 product records can change at once.</p>}
     {products.length!==selected.size&&<p role="alert">The selection contains unavailable products. Clear selection and select again.</p>}
     {state&&<p role="alert">{state}</p>}
-    <footer>{review&&<button type="button" className="secondary" disabled={busy} onClick={()=>{setReview(null);setState("");}}>Back to selection</button>}
+    <footer>{review&&<button type="button" className="secondary" data-dialog-back disabled={busy} onClick={()=>{setReview(null);setState("");}}>Back to selection</button>}
     <button className="primary" disabled={busy||!workspace.collections.includes(group)||!changed.length||products.length!==selected.size||stale||tooLarge}>{busy?"Saving...":review?"Confirm collection changes":"Review collection changes"}</button></footer>
   </form>;
 }
@@ -288,8 +288,8 @@ function Archive({ workspace, profileId, save, formRef }: { workspace: Workspace
     }, "Product restored. Recheck any branded variants before marking Ready.");
   }
 
-  if(review)return <ArchiveProducts workspace={workspace} ids={review} formRef={formRef} save={save} close={archived=>{setReview(null);if(archived){choose([]);setReload(n=>n+1)}}}/>;
-  return <section className="fields">
+  if(review)return <ArchiveProducts workspace={workspace} ids={review} formRef={formRef} save={save} isNested close={archived=>{setReview(null);if(archived){choose([]);setReload(n=>n+1)}}}/>;
+  return <section className="fields" data-working={busy}>
     <ProductSelection workspace={workspace} chosen={chosen} pick={choose} disabled={busy} position={position} setPosition={setPosition}/>
     <button type="button" className="secondary" disabled={busy || !chosen.length} onClick={()=>setReview([...chosen])}>Review selected archive</button>
     <h3>Archived products</h3>
@@ -317,7 +317,7 @@ export function WorkspaceTools({ workspace, profileId, save, edit, records, init
   const [tool, setTool] = useState<string>(() => records && initialTool ? initialTool : "Catalogue health");
   const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review", "AI providers"] : [])];
   return <div className="fields workspace-tools-body">
-    <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;if(formRef?.current?.dataset.working==="true")return;if(formRef?.current?.dataset.dirty==="true"&&!await confirmAction("Discard pending workspace changes?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+    <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;const body=event.target.closest(".workspace-tools-body");if(body?.querySelector('[data-working="true"]'))return;if(body?.querySelector('[data-dirty="true"]')&&!await confirmAction("Discard pending workspace changes?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} formRef={formRef} />}
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}

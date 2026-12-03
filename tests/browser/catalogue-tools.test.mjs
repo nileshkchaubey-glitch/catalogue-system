@@ -49,11 +49,16 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   const file = await writeExcelFile(data, { sheet: productsSheet }).toBuffer();
   await page.evaluate("(() => {" +
     "const bytes=Uint8Array.from(atob(" + JSON.stringify(file.toString("base64")) + "),c=>c.charCodeAt(0));" +
-    "const input=document.querySelector('dialog input[type=file]'); const files=new DataTransfer();" +
+    "const input=document.querySelector('dialog input[accept*=xlsx]'); const files=new DataTransfer();" +
     "files.items.add(new File([bytes],'catalogue-input.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));" +
     "input.files=files.files; input.dispatchEvent(new Event('change',{bubbles:true})); })()");
   await waitFor(() => page.visible(content("Review Excel import")), "Excel review from the packaged Worker");
   assert.equal(app.rows.has(owner.id), false);
+  await page.key("Escape");
+  await waitFor(() => page.visible(button("Resume import preview")), "Escape keeps the workbook preview");
+  assert.equal(app.rows.has(owner.id), false);
+  await page.click(button("Resume import preview"));
+  await waitFor(() => page.visible(content("Review Excel import")), "resume workbook import");
   await page.click(button("Confirm import"));
   await waitFor(async () => !(await page.visible(dialog)), "Excel import saved");
   const imported = app.rows.get(owner.id).document.families[0];

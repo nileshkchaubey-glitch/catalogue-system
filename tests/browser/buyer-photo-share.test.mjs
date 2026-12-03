@@ -20,6 +20,11 @@ test("opt-in photo snapshot opens anonymously, excludes private fields and is re
   assert.equal(await page.evaluate(photos+".checked"),false);
   await page.click(photos);
   assert.equal(await page.evaluate(photos+".checked"),true);
+  await page.click(button("Preview buyer view"));
+  const preview = el('section[aria-label="Buyer preview"]');
+  await waitFor(() => page.evaluate("Boolean((" + preview + ")?.querySelector('img')?.naturalWidth)"), "pre-send thumbnail decoded");
+  const previewImage = await page.evaluate("(" + preview + ").querySelector('img').src");
+  assert.doesNotMatch(await page.evaluate("(" + preview + ").innerText"), /₹|purchase/i);
   await page.click(button("Prepare link"));
   await waitFor(()=>page.visible(button("Copy link")),"photo link prepared");
   const link=await page.evaluate("document.querySelector('.prepared-link input').value");
@@ -28,6 +33,7 @@ test("opt-in photo snapshot opens anonymously, excludes private fields and is re
   assert.equal(new URL(wa).searchParams.get("text"),"View the catalogue: "+link);
   assert.equal(await page.evaluate("document.querySelector('.share-whatsapp').rel.includes('noreferrer')"),true);
   const share=app.shares.get(owner.id)[0];
+  assert.equal(share.payload.photos[0], previewImage);
   const json=JSON.stringify(share.payload);
   assert.match(json,/data:image\/jpeg;base64,/);
   assert.equal(json.includes(photoRoute),false);
@@ -53,6 +59,18 @@ test("opt-in photo snapshot opens anonymously, excludes private fields and is re
   await buyer.click(button("Open catalogue or quotation"));
   await waitFor(()=>buyer.evaluate("document.body.innerText.includes('expired')"),"revoked buyer link");
   assert.equal(await buyer.evaluate("Boolean(document.querySelector('.shared-items'))"),false);
+  assert.match(share.expiresAt, /^\d{4}-\d\d-\d\d/);
+  await page.click(photos);
+  await page.click(button("Prepare link"));
+  await waitFor(() => page.visible(button("Copy link")), "separate rate-free link prepared");
+  const expiringLink = await page.evaluate("document.querySelector('.prepared-link input').value");
+  app.shares.get(owner.id)[0].expiresAt = new Date(0).toISOString();
+  // A fresh guest document must load for a new fragment token.
+  await buyer.navigate();
+  await buyer.navigate(new URL(expiringLink).pathname + new URL(expiringLink).hash);
+  await buyer.click(button("Open catalogue or quotation"));
+  await waitFor(() => buyer.evaluate("document.body.innerText.includes('expired')"), "expired buyer link");
+  assert.equal(await buyer.evaluate("Boolean(document.querySelector('.shared-items'))"), false);
   assert.deepEqual(page.outside,[]);assert.deepEqual(buyer.outside,[]);
  }finally{await buyer.close();await page.close()}
 });

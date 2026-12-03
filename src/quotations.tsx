@@ -292,9 +292,12 @@ export function QuotationForm({ workspace, customerId, save, formRef }: {
       <p><strong>{customer.name}</strong> · +{customer.phone}</p>
       {archived ? <p className="notice" data-tone="pending">Drafts and confirmed quotations are available for review. Restore the customer to make changes.</p> :
         !customer.consent && <p className="notice" data-tone="pending">Record the customer’s consent in their contact before previewing.</p>}
-      {!archived && <><label>
+      {!archived && <>{products.length === 0 && <p className="notice" data-tone="pending" role="status">
+        No verified items are available for a priced quotation. Review a product photo and mark its size Ready in Products.
+        Add a selling rate or enter an override before confirming the quotation.
+      </p>}<label>
         Product or size
-        <select ref={itemPicker} value={variantId} onChange={(event) => setVariantId(event.target.value)} disabled={busy}>
+        <select ref={itemPicker} value={variantId} onChange={(event) => setVariantId(event.target.value)} disabled={busy || !products.length}>
           <option value="">Choose a verified item</option>
           {products.filter((product) => !chosen.has(product.id)).map((product) => (
             <option key={product.id} value={product.id}>

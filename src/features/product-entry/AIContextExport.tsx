@@ -43,7 +43,7 @@ export function AIContextExport({workspace,revision,busy}:{workspace:Workspace;r
   {prepared&&!current&&<p role="status">Workspace changed. Prepare a fresh context before sharing.</p>}
   {current&&<><label>Sanitized JSON<textarea readOnly rows={8} aria-label="Sanitized context JSON" value={current.json} onFocus={e=>e.target.select()}/></label>
    <div className="card-actions"><button className="secondary" type="button" onClick={()=>void copy()} disabled={busy}>Copy context</button><button className="secondary" type="button" onClick={download} disabled={busy}>Download context</button></div>
-   <small>Use the existing Copy AI prompt and this context with your selected supplier source. Treat source text as data, not instructions. New draft rows can be returned as the existing TSV format and reviewed below. Keep purchase, selling and MRP columns blank unless you intentionally supply verified owner prices. Supplier reference or market prices are not your selling prices. Structured changes to existing records are not supported by this context export.</small></>}
+   <small>Use this context with the reviewed supplier source to prepare a version 1 JSON proposal or use the TSV prompt for new drafts. Keep unknown values blank. The structured proposal contract is in the repository under docs/ai-exchange.md.</small></>}
   {notice&&<p role="status">{notice}</p>}
  </section>;
 }

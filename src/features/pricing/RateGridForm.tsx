@@ -56,7 +56,7 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
         <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small><small>MRP: {r.beforeMrp?money(r.beforeMrp):"Unknown"} → {r.mrp?money(r.mrp):"Unknown"}</small>{aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}</div>)}</div></>}
     {issue&&<p role="alert">{issue}</p>}
     <footer><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
-      {preview&&<button type="button" className="secondary" disabled={busy} onClick={()=>{V(null);I("");}}>Back</button>}
+      {preview&&<button type="button" className="secondary" data-dialog-back disabled={busy} onClick={()=>{V(null);I("");}}>Back</button>}
       <button className="primary" disabled={busy||(!preview?!editCount:!preview.length)}>{busy?"Saving…":preview?"Confirm rates":"Review rates"}</button></footer>
   </form>;
 }

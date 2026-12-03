@@ -36,7 +36,7 @@ test("catalogue workspace tools and AI import fit desktop and mobile; reviewed r
    await layout();
    const name="Synthetic AI "+(mobile?"mobile":"desktop");
    const source=["Product name","Category","Variant","Unit","Purchase price (INR)","Selling price (INR)","MRP (INR)","Brand"].join("\t")+"\n"+[name,"Plastic containers","500 ml","Pack","","","15","Sample Brand"].join("\t");
-   await page.focus(element("textarea:not([readonly])")); await page.type(source);
+   await page.focus(element('textarea[placeholder="Paste product rows here"]')); await page.type(source);
    await page.click(button("Review pasted products"));
    await waitFor(()=>page.visible(element(".import-review-table")),"import table");
    assert.equal(await page.evaluate("document.querySelector('.import-review-table tbody').innerText.includes('Sample Brand')"),true);

@@ -3,7 +3,8 @@ import type {RefObject,FormEvent} from "react";
 import type {Workspace} from "../../model";
 import {recordChanges,sameValue} from "../../../shared/workspace-records.mjs";
 
-export function ArchiveProducts({ workspace, ids, close, save, formRef }: {
+export function ArchiveProducts({ workspace, ids, close, save, formRef, isNested }: {
+  isNested?: boolean;
   formRef?: RefObject<HTMLFormElement|null>;
   workspace: Workspace;
   ids: string[];
@@ -48,7 +49,7 @@ export function ArchiveProducts({ workspace, ids, close, save, formRef }: {
     {tooLarge&&<p role="alert">This archive would exceed the safe record update limit. Select a smaller batch or contact support. Nothing has been changed.</p>}
     {error && <p role="alert">{error}</p>}
     <footer>
-      <button type="button" className="secondary" data-dialog-focus disabled={busy} onClick={() => close(false)}>Cancel</button>
+      <button type="button" className="secondary" data-dialog-focus data-dialog-back={isNested || undefined} disabled={busy} onClick={() => close(false)}>Cancel</button>
       <button type="submit" className="primary" data-tone="danger" disabled={busy || !products.length || stale || tooLarge}>
         {busy ? "Archiving…" : products.length === 1 ? "Archive product" : "Archive products"}
       </button>

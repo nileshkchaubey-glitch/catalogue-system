@@ -13,7 +13,7 @@ export function AIImportReview({workspace,rows,change,review,close,busy}:{worksp
  function patch(id:number,column:number,value:string){change(rows.map(r=>r.id===id?{...r,cells:r.cells.map((v,i)=>i===column?value:v)}:r))}
  function include(id:number,value:boolean){change(rows.map(r=>r.id===id?{...r,include:value}:r))}
  return <section className="ai-guided-review fields">
-  <header><div><h3>Organize proposed products</h3><p>Correct each source row, choose a category and unit, and skip duplicates. No product is saved in this step.</p></div><button type="button" className="secondary" onClick={close} disabled={busy}>Back to source</button></header>
+  <header><div><h3>Organize proposed products</h3><p>Correct each source row, choose a category and unit, and skip duplicates. No product is saved in this step.</p></div><button type="button" className="secondary" data-dialog-back onClick={close} disabled={busy}>Back to source</button></header>
   <div className="ai-review-counts"><b>{chosen.length} of {rows.length} rows selected</b><span data-tone="pending">{chosen.filter(r=>warnings.get(r.id)).length} possible duplicates</span><span data-tone="missing">{chosen.filter(r=>!r.cells[0]||!r.cells[1]||!r.cells[3]).length} required fields to review</span></div>
   {rows.slice(page*12,(page+1)*12).map(row=>{
    const suggestions=categorySuggestions(workspace,row.cells[0]);

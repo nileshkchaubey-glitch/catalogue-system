@@ -1,6 +1,5 @@
-import { variantsOf } from "./model";
 import type { Workspace } from "./model";
-import { orderedCollectionFamilies } from "../shared/collection-order.mjs";
+import { buyerProducts } from "../shared/buyer-projection.mjs";
 import { buyerPhotoLimit, buyerPhotoPrefix, buyerPhotoRefs, maxBuyerPhotoChars, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
 
 const thumbnailSizes = [[320, 0.72], [224, 0.62], [144, 0.52], [80, 0.42]] as const;
@@ -45,8 +44,7 @@ async function thumbnailCandidates(ref: string, profileId: string, targetChars: 
 }
 
 export async function prepareBuyerPhotos(workspace: Workspace, collection: string, profileId: string) {
-  const refs = buyerPhotoRefs(orderedCollectionFamilies(workspace, collection).flatMap(variantsOf)
-    .filter(variant => variant.ready).map(variant => variant.photo));
+  const refs = buyerPhotoRefs(buyerProducts(workspace, collection).map(variant => variant.photo));
   const targetChars = Math.floor(maxBuyerPhotoChars / refs.length);
   const photos: Awaited<ReturnType<typeof thumbnailCandidates>>[] = [];
   try {

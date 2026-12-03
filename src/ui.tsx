@@ -60,22 +60,32 @@ export function Dialog({
   title,
   children,
   close,
+  back,
+  dialogRef,
   restoreFocusTo,
   className,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  back?: () => void;
+  dialogRef?: React.RefObject<HTMLDialogElement | null>;
   restoreFocusTo?: string;
   className?: string;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const localRef = useRef<HTMLDialogElement>(null);
+  const ref = dialogRef ?? localRef;
+  const cancelRef = useRef(back ?? close);
+  useLayoutEffect(() => { cancelRef.current = back ?? close; });
   useLayoutEffect(() => {
     const dlg = ref.current;
+    const cancel = (event: Event) => { event.preventDefault(); event.stopPropagation(); cancelRef.current(); };
+    dlg?.addEventListener("cancel", cancel);
     dlg?.showModal();
     dlg?.querySelector<HTMLElement>("[data-dialog-focus]")?.focus();
     // Close before unmount removes the dialog so native focus returns to its opener.
     return () => {
+      dlg?.removeEventListener("cancel", cancel);
       dlg?.close();
       if (restoreFocusTo) requestAnimationFrame(() => {
         if (document.activeElement === document.body && !document.querySelector("dialog[open]")) {
@@ -83,15 +93,20 @@ export function Dialog({
         }
       });
     };
-  }, [restoreFocusTo]);
+  }, [ref, restoreFocusTo]);
   return (
     <dialog
       ref={ref}
       className={className}
-      onCancel={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        close();
+      onKeyDown={event => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+          (event.target as HTMLElement).closest("dialog") !== event.currentTarget ||
+          document.querySelector("dialog[data-confirm][open]")) return;
+        // Handle physical Escape before the browser's close watcher. Repeated native
+        // close requests may be non-cancelable after the first canceled request.
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) cancelRef.current();
       }}
       aria-label={title}
     >
@@ -174,7 +189,7 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
           initialItem.current = event.key === "ArrowUp" ? -1 : 0;
           if (open) items().at(initialItem.current)?.focus();
           else setOpen(true);
-        } else if (event.key === "Escape" && open) close(true);
+        } else if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); close(true); }
       }}>
       <Ellipsis size={17} aria-hidden="true" /> {!compact && (name ?? labels.more)}
     </button>

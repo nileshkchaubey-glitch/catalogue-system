@@ -1,0 +1,18 @@
+import type { Family, Variant, Workspace } from "../src/model";
+export type SharePayload = { businessName: string; title: string; date?: string; total?: string; photos?: string[];
+  items: { name: string; category?: string; brand?: string; variant: string; unit: string;
+    quantity?: string; rate?: string; subtotal?: string; photoIndex?: number }[] };
+export function buyerProducts(workspace: Workspace, collection: string): {
+  id: string; familyId: string; name: string; category: string; brand?: string;
+  variant: string; unit: string; photo: string; gallery: string[];
+}[];
+export function buyerProjection(workspace: Workspace, businessName: string,
+  selection: { collection?: string; quoteId?: string; photos?: Record<string, string> }):
+  { payload: SharePayload; customerId?: string; recipientPhone?: string };
+export function collectionEligibility(workspace: Workspace, collection: string): {
+  members: number; ready: number; draft: number; missingPhoto: number; photoReview: number;
+  review: { family: Family; variant: Variant; reason: string }[];
+};
+export const testCatalogueContact: Readonly<{ name: string; destination: string }>;
+export const testCatalogueMessage: string;
+export function testCataloguePayload(): SharePayload;

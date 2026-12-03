@@ -48,3 +48,62 @@ test("Fast Entry saves consecutive drafts, preserving category, units and price 
   assert.notEqual(a.variants[0].id,b.variants[0].id);
   assert.deepEqual(page.errors,[]);
 });
+
+test("Fast Entry protects unsaved values and recovery on desktop and 390px touch", { timeout: 60_000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const owner = owners.desktop;
+  for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844, mobile: true }]) {
+    const page = await browser.newPage(app.origin, viewport);
+    const recovery = "Synthetic recovery " + viewport.width;
+    const enter = async (selector, value) => { await page.focus(selector); await page.type(value); };
+    const alert = 'document.querySelector(".fast-entry-workspace [role=alert]")';
+    try {
+      await page.navigate();
+      await waitFor(() => page.visible(button("Sign in")), "sign in");
+      await enter('document.querySelector("input[name=email]")', owner.email);
+      await enter('document.querySelector("input[name=password]")', owner.password);
+      await page.click(button("Sign in"));
+      await waitFor(() => page.visible(button("New product")), "workspace");
+      await page.click(button("New product"));
+      await waitFor(() => page.visible(button("Save Draft")), "entry form");
+      await page.click(button("Save Draft"));
+      assert.match(await page.evaluate(alert + "?.innerText"), /Product name is required/);
+      await enter(name, recovery);
+      const pasted = 'document.querySelector(".fast-entry-workspace textarea")';
+      const pasteSection = "[" + "...document.querySelectorAll('.fast-entry-workspace summary')].find(e=>e.textContent.startsWith('Paste variant rows'))";
+      await page.click(pasteSection);
+      await enter(pasted, "500 ml\tBox");
+      await page.click(button("Save Draft"));
+      await waitFor(() => page.evaluate(alert + "?.innerText.includes('Apply or clear')"), "unapplied paste protected");
+      assert.equal(await page.evaluate(pasted + ".value"), "500 ml\tBox");
+      await page.click(button("Apply pasted rows"));
+      await page.click(button("Cancel"));
+      await waitFor(() => page.visible(button("Keep editing")), "exit choices");
+      await page.key("Escape");
+      assert.equal(await page.evaluate("(" + name + ").value"), recovery);
+      assert.equal(await page.evaluate("!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))"), true);
+      await page.click("document.querySelector("+JSON.stringify('dialog button[aria-label="Close dialog"]')+")");
+      await waitFor(() => page.visible(button("Keep editing")), "X uses same exit choices");
+      await page.click(button("Keep editing"));
+      await page.key("Escape");
+      await waitFor(() => page.visible(button("Keep editing")), "Escape offers recovery");
+      await page.click('document.querySelector("dialog[data-confirm] button.primary")');
+      if (viewport.mobile) {
+        await waitFor(() => page.visible(button("Confirm")), "existing recovery overwrite");
+        await page.click('document.querySelector("dialog[data-confirm] button.secondary")');
+        assert.equal(app.rows.get(owner.id).document.entryRecovery.entry.name, "Synthetic recovery 1366");
+        await page.click(button("Keep for later"));
+        await waitFor(() => page.visible(button("Confirm")), "explicit overwrite");
+        await page.click(button("Confirm"));
+      }
+      await waitFor(async () => !await page.visible(dialog), "recovery saved");
+      assert.equal(app.rows.get(owner.id).document.entryRecovery.entry.name, recovery);
+      assert.equal(app.rows.get(owner.id).document.families.some(row => row.name === recovery), false);
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.close();
+    }
+  }
+});

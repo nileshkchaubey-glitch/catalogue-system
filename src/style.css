@@ -2056,3 +2056,5 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .name-suggestion{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;grid-column:1/-1}.name-suggestion .secondary{justify-self:start;min-height:44px;max-width:100%;white-space:normal}
 
 .catalogue-bulk{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}.catalogue-bulk .board-bulk button{min-height:44px;max-width:100%;white-space:normal}.catalogue-bulk>small{line-height:1.4;color:#475569}.catalogue-selection{grid-column:1;display:flex;align-items:center;gap:6px;min-height:44px;justify-self:start;font-size:12px}.catalogue-selection input{width:20px;height:20px;flex:none;accent-color:var(--primary)}.catalogue-card[data-selected=true]{border-color:#818cf8;box-shadow:0 0 0 1px #a5b4fc}.archive-scope{display:grid;gap:6px;min-width:0}.archive-scope ul{max-height:230px;overflow:auto;overflow-wrap:anywhere;padding-inline-start:24px;margin:0}.archive-scope li{padding-block:4px}
+
+.fast-entry-row .fast-entry-sku { grid-column: 1 / -1; max-width: 20rem; }

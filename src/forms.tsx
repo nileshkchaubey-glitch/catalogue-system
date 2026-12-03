@@ -151,10 +151,12 @@ export function RateForm({
   p,
   onSave,
   close,
+  cancel,
 }: {
   p: Product;
   onSave: Submit<{rate:string;mrp:string}>;
   close: () => void;
+  cancel:()=>void;
 }) {
   const [value, V] = useState(p.rate),
     [mrp, M] = useState(p.mrp ?? ""),
@@ -176,7 +178,7 @@ export function RateForm({
     }
   }
   return (
-    <form noValidate onSubmit={submit}>
+    <form data-dirty={value!==p.rate||mrp!==(p.mrp??"")} data-working={busy} noValidate onSubmit={submit}>
       <strong>{p.name}</strong>
       <p>
         {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · Current rate: {money(p.rate)} per{" "}
@@ -209,7 +211,7 @@ export function RateForm({
         </details>
       )}
       {error && <p role="alert">{error}</p>}
-      <Footer busy={busy} label="Save rate" close={close} />
+      <Footer busy={busy} label="Save rate" close={cancel} />
     </form>
   );
 }

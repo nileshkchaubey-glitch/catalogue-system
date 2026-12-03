@@ -1,0 +1,105 @@
+import { orderedCollectionFamilies } from "./collection-order.mjs";
+import { effectiveMedia } from "./brands.mjs";
+import { quoteRecipientAllowed } from "./quote-pricing.mjs";
+import { buyerPhotoLimit, buyerPhotoPrefix, buyerPhotoRefs, maxBuyerPhotoChars, sanitizeBuyerJpeg } from "./buyer-photos.mjs";
+
+export function buyerProducts(doc, group) {
+  return orderedCollectionFamilies(doc, group)
+    .flatMap((f) =>
+      f.variants
+        .filter((v) => v.ready)
+        .map((v) => ({
+          id: v.id,
+          familyId: f.id,
+          name: f.name,
+          category: f.category,
+          variant: v.variant,
+          ...(v.brand?{brand:v.brand}:{}),
+          unit: v.unit,
+          photo: effectiveMedia(f,v).photo,
+          gallery: effectiveMedia(f,v).gallery,
+        })),
+    );
+}
+function projectPhotos(products, photos) {
+  const refs = buyerPhotoRefs(products.map(product => product.photo));
+  if (!photos || typeof photos !== "object" || Array.isArray(photos) ||
+      Object.keys(photos).length !== refs.length || !refs.every(ref => Object.hasOwn(photos, ref)))
+    throw Error("Photos must match the verified sizes in this collection. Refresh the workspace and try again.");
+  const thumbnails = [];
+  const indices = new Map();
+  const byJpeg = new Map();
+  let total = 0;
+  // The owner supplies the image content. These checks verify its format and
+  // the authorized source-ref set, without attesting to pixel derivation.
+  for (const ref of refs) {
+    const jpeg = sanitizeBuyerJpeg(photos[ref]);
+    if (!jpeg) throw Error("A product thumbnail is invalid. Prepare the link again.");
+    total += buyerPhotoPrefix.length + photos[ref].length;
+    if (total > maxBuyerPhotoChars) throw Error(buyerPhotoLimit);
+    const uri = buyerPhotoPrefix + jpeg;
+    if (!byJpeg.has(uri)) {
+      byJpeg.set(uri, thumbnails.length);
+      thumbnails.push(uri);
+    }
+    indices.set(ref, byJpeg.get(uri));
+  }
+  return { thumbnails, indices };
+}
+
+export function buyerProjection(doc, businessName, { collection, quoteId, photos }) {
+  if (quoteId !== undefined && photos !== undefined)
+    throw Error("Product photos are available for collection links only.");
+  if (quoteId) {
+    const quote = doc.quoteSnapshots?.find(item => item.id === quoteId);
+    const ready = new Set(buyerProducts(doc, "Full catalog").map(item => item.id));
+    if (!quote || !quoteRecipientAllowed(doc, quote) || !quote.lines.every(line => ready.has(line.variantId)))
+      throw Error("Select a confirmed quotation with current consent and verified products.");
+    return { payload: { businessName, title: "Quotation", date: quote.confirmedAt, total: quote.total,
+      items: quote.lines.map(({ name, variant, unit, quantity, rate, subtotal,brand }) =>
+        ({ name, variant, unit, quantity, rate, subtotal,...(brand?{brand}:{}) })) }, customerId: quote.customerId,
+      recipientPhone: quote.customerPhone };
+  }
+  if (collection !== "Full catalog" && !doc.collections.includes(collection)) throw Error("Choose a collection.");
+  const products = buyerProducts(doc, collection);
+  if (!products.length) throw Error("Verify at least one product in this collection before sharing.");
+  const photoProjection = photos === undefined ? null : projectPhotos(products, photos);
+  const items = products.map(({ name, category, variant, unit, brand, photo }) =>
+    ({ name, category, variant, unit, ...(brand ? { brand } : {}),
+      ...(photoProjection ? { photoIndex: photoProjection.indices.get(photo) } : {}) }));
+  return { payload: { businessName, title: collection, items,
+    ...(photoProjection ? { photos: photoProjection.thumbnails } : {}) } };
+}
+
+export function collectionEligibility(workspace, collection) {
+  const families = orderedCollectionFamilies(workspace, collection);
+  let ready = 0, draft = 0, missingPhoto = 0, photoReview = 0;
+  const review = [];
+  for (const family of families) {
+    for (const variant of family.variants) {
+      if (variant.ready) { ready++; continue; }
+      draft++;
+      const photo = effectiveMedia(family, variant).photo;
+      if (!photo) missingPhoto++;
+      else photoReview++;
+      review.push({ family, variant, reason: photo ? "Awaiting Ready review" : "Missing a product photo" });
+    }
+  }
+  return { members: families.length, ready, draft, missingPhoto, photoReview, review };
+}
+
+export const testCatalogueContact = Object.freeze({
+  name: "TEST · Synthetic catalogue contact",
+  destination: "+1 ••• ••• 0100",
+});
+export const testCatalogueMessage = "TEST ONLY — XL Traders Catalogue Studio sample. This rate-free test contains synthetic products. No order or quotation is being sent.";
+export function testCataloguePayload() {
+  return {
+    businessName: "XL Traders · TEST",
+    title: "TEST · Synthetic sample catalogue",
+    items: [
+      { name: "TEST sample paper bowl", category: "Synthetic catering", variant: "250 ml", unit: "Pack" },
+      { name: "TEST sample tray", category: "Synthetic catering", variant: "Small", unit: "Box" },
+    ],
+  };
+}

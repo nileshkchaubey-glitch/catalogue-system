@@ -18,7 +18,7 @@ test("guided AI organizer corrects unknown fields and excludes duplicate source 
    await page.click(button("AI-assisted import"));await waitFor(()=>page.visible(button("Copy AI prompt")),"assistant");
    const name=base.category+" AI review "+(mobile?"mobile":"desktop");
    const source=[["Product name","Category","Variant","Unit","Purchase price (INR)","Selling price (INR)","MRP (INR)","Brand"],[name,"","500 ml","","","","",""],[base.name,base.category,base.variants[0].variant,base.variants[0].unit,"","","",""]].map(r=>r.join("\t")).join("\n");
-   await page.focus(el("textarea:not([readonly])"));await page.type(source);
+   await page.focus(el("textarea[placeholder=\"Paste product rows here\"]"));await page.type(source);
    await page.click(button("Organize AI rows"));await waitFor(()=>page.visible(el(".ai-review-row")),"organizer");
    assert.equal(await page.evaluate("document.querySelector('.ai-review-counts').innerText.includes('1 possible duplicates')"),true);
    await page.click(button(base.category));
@@ -27,6 +27,15 @@ test("guided AI organizer corrects unknown fields and excludes duplicate source 
    await page.click(button("Validate selected rows"));await waitFor(()=>page.visible(el(".import-review-table")),"validated");
    assert.equal(await page.evaluate("document.querySelectorAll('.import-review-table tbody tr').length"),1);
    assert.equal(await page.evaluate("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth+2"),true);
+   await page.key("Escape");
+   await waitFor(() => page.visible(button("Validate selected rows")), "Escape returns to edited AI rows");
+   assert.equal(await page.evaluate("document.querySelector('.ai-review-row:nth-of-type(2) input[type=checkbox]').checked"), false);
+   await waitFor(()=>page.evaluate("document.querySelector('dialog[open]').contains(document.activeElement)"),"focus restored within editor");
+   await page.key("Escape");
+   await waitFor(() => page.visible(button("Resume organized rows")), "Escape returns to retained source");
+   await page.click(button("Resume organized rows"));
+   await page.click(button("Resume import preview"));
+   await waitFor(() => page.visible(el(".import-review-table")), "retained reviewed rows");
    await page.click(button("Confirm import"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"saved");
    const family=app.rows.get(owner.id).document.families.find(f=>f.name===name);
    assert.equal(family.category,base.category);assert.equal(family.variants[0].unit,"Pack");assert.equal(family.variants[0].rate,"");assert.equal(family.variants[0].ready,false);

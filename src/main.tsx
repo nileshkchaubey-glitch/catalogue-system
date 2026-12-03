@@ -43,7 +43,7 @@ import { FamilyForm } from "./family";
 import { CollectionBuilder } from "./collection-builder";
 import { saveCollectionOrder, deleteCollectionDraft, publishCollectionDraft, saveCollectionDraft } from "../shared/collection-order.mjs";
 import { Snapshot } from "./snapshot";
-import { confirmAction } from "./confirm";
+import { confirmAction, chooseEntryExit } from "./confirm";
 import { SessionBoundary } from "./session";
 import type { OwnerProfile } from "./session";
 import { QuotationForm } from "./quotations";
@@ -280,15 +280,48 @@ function App({ profile, signOut, checkSession }: {
     duplicate: (family: Family) => open({ kind: "product", family: duplicateProduct(family, data.families), copy: true, drawer: true }),
     archive: recordTransport.current ? (ids: string[]) => open({ kind: "archive-products", ids }) : undefined,
   };
-  async function closeDialog() {
-    const form = productForm.current;
-    if (writes.current || form?.dataset.working === "true") return;
-    if (
-      form?.dataset.dirty === "true" &&
-      !(await confirmAction(modal?.kind === "draft" ? "Discard the unsaved quotation changes?" :
-      modal?.kind === "customer" ? "Discard the unsaved customer changes?" : "Discard unsaved product changes?"))
-    ) return;
-    D(null);
+  const closePending=useRef(false);
+  const editorDialog = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    if (!modal) return;
+    const protect = (event: BeforeUnloadEvent) => {
+      if (writes.current || editorDialog.current?.querySelector('[data-dirty="true"], [data-working="true"]')) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  },[modal]);
+  async function closeDialog(reason:"close"|"escape"="close") {
+    const dlg = editorDialog.current;
+    if (!dlg?.open || writes.current || closePending.current || dlg.querySelector('[data-working="true"], dialog[open]') || document.querySelector("dialog[data-confirm][open]")) return;
+    if (reason === "escape") {
+      const back = Array.from(dlg.querySelectorAll<HTMLButtonElement>("button[data-dialog-back]:enabled"))
+        .reverse().find(button => button.closest("dialog") === dlg && button.getClientRects().length > 0 &&
+          getComputedStyle(button).visibility === "visible");
+      if (back) {
+        back.click();
+        requestAnimationFrame(() => {
+          if (!dlg.open || document.querySelector("dialog[data-confirm][open]") ||
+            (dlg.contains(document.activeElement) && document.activeElement !== dlg)) return;
+          const next = Array.from(dlg.querySelectorAll<HTMLButtonElement>("button[data-dialog-back]:enabled")).reverse()
+            .find(button => button.getClientRects().length > 0 && getComputedStyle(button).visibility === "visible");
+          (next ?? dlg.querySelector<HTMLButtonElement>('button[aria-label="Close dialog"]'))?.focus({preventScroll:true});
+        });
+        return;
+      }
+    }
+    const dirty = !!dlg.querySelector('[data-dirty="true"]');
+    closePending.current=true;
+    try {
+      if(dirty&&modal?.kind==="fast-entry"){
+        const choice=await chooseEntryExit();
+        if(choice==="keep"){dlg?.querySelector<HTMLButtonElement>("button[data-keep-entry]:enabled")?.click();return;}
+        if(choice!=="discard")return;
+      }else if(dirty&&!await confirmAction(modal?.kind==="draft"?"Discard the unsaved quotation changes?":modal?.kind==="customer"?"Discard the unsaved customer changes?":"Discard unsaved changes?"))return;
+      D(null);
+    }finally{closePending.current=false;}
   }
   async function save(next: Workspace, msg: string, intent?: "rates") {
     if (writes.current) throw Error("A save is already in progress.");
@@ -502,7 +535,7 @@ function App({ profile, signOut, checkSession }: {
             </div>
             <div className="send-panel">
               {revision && recordTransport.current
-                ? <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} inline />
+                ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} edit={quickEdit} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
@@ -948,7 +981,7 @@ function App({ profile, signOut, checkSession }: {
                           : modal.kind === "customer-import" ? labels.importCustomers
                           : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
           }
-          close={() => void closeDialog()}
+          dialogRef={editorDialog} close={() => void closeDialog()} back={() => void closeDialog("escape")}
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
             ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":"workspace-editor wide-entry-editor"
@@ -1066,7 +1099,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "rate" && (
             <RateForm
               p={modal.p}
-              close={() => D(null)}
+              close={() => D(null)} cancel={()=>void closeDialog()}
               onSave={({rate,mrp}) =>
                 saveRates(
                   {
@@ -1098,7 +1131,7 @@ function App({ profile, signOut, checkSession }: {
             <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} formRef={productForm} save={save} />
           )}
           {modal.kind === "bulk" && (
-            <BulkPricingForm workspace={data} variantIds={modal.variantIds} search={modal.search} save={saveRates} close={() => D(null)} />
+            <BulkPricingForm workspace={data} variantIds={modal.variantIds} search={modal.search} save={saveRates} close={() => D(null)} cancel={() => void closeDialog()} />
           )}
           {modal.kind === "rate-grid" && <RateGridForm workspace={data} variantIds={modal.variantIds} formRef={productForm}
             save={saveRates} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
@@ -1106,10 +1139,11 @@ function App({ profile, signOut, checkSession }: {
             <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
               initialCategory={entryCategory}
               initialCollection={entryCollection}
-              onSave={save} close={() => D(null)} />
+              onSave={save} close={() => D(null)} cancel={()=>void closeDialog()} />
           )}
           {modal.kind === "excel" && (
-            <CatalogueExcelDialog workspace={data} revision={revision} assisted={modal.assisted} save={save} close={() => D(null)} />
+            <CatalogueExcelDialog workspace={data} revision={revision} profileId={profile.id} records={recordTransport.current}
+              refresh={refresh} assisted={modal.assisted} save={save} close={() => D(null)} cancel={()=>void closeDialog()} />
           )}
           {modal.kind === "help" && (
             <>
@@ -1134,7 +1168,7 @@ function App({ profile, signOut, checkSession }: {
             </section>
             </>
           )}
-          {modal.kind === "shares" && <BuyerShares workspace={data} profileId={profile.id} activity={shareActivity} />}
+          {modal.kind === "shares" && <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} />}
           {modal.kind === "customer-import" && <CustomerImport workspace={data} save={save} close={() => D(null)} />}
           {modal.kind === "taxonomy" && <TaxonomyManager workspace={data} profileId={profile.id} records={recordTransport.current} formRef={productForm}
             save={save} close={()=>{D(null);F("");Q("");setBrowseFilters({});setBrowseMode("products");}} />}

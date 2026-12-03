@@ -1,4 +1,5 @@
 import { labels } from "../../labels";
+import { validSku } from "../../editor";
 import { validPrice } from "../../pricing";
 import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -15,15 +16,16 @@ import type { Workspace } from "../../model";
 import { copyRowSetup, duplicateEntry, newEntry, newRow, parseVariantPaste, prepareNewProduct, sellingUnits } from "./entry";
 import type { EntryRow, ProductEntry, SellingUnit } from "./entry";
 
-export function FastEntryForm({ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close }: {
+export function FastEntryForm({ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel }: {
   formRef: Ref<HTMLFormElement>; workspace: Workspace; profileId: string; initialCategory: string;
-  initialCollection?: string; onSave: (workspace: Workspace, message: string) => Promise<void>; close: () => void;
+  initialCollection?: string; onSave: (workspace: Workspace, message: string) => Promise<void>; close: () => void; cancel:()=>void;
 }) {
   const [draft, setDraft] = useState(() => newEntry(initialCategory, initialCollection ? [initialCollection] : []));
   const [unit, setUnit] = useState<SellingUnit>("Piece");
   const [busy, setBusy] = useState(false), [issue, setIssue] = useState(""), [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false), [paste, setPaste] = useState("");
   const [source, setSource] = useState(""), [reuse, setReuse] = useState(false);
+  const [recoveryStamp, setRecoveryStamp] = useState<string>();
   const [remember, setRemember] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -81,6 +83,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     saving.current = true; setBusy(true); setIssue("");
     try {
       if (paste.trim()) throw Error("Apply or clear the pasted rows before keeping this entry.");
+      const previous = workspace.entryRecovery;
+      if(previous && previous.savedAt !== recoveryStamp&&!await confirmAction("Replace the previously saved private entry? Only one recovery entry can be kept at a time."))return;
       await onSave({ ...workspace, entryRecovery: { entry: draft, savedAt: new Date().toISOString() } }, "Private entry saved for later.");
       close();
     } catch (error) { setIssue((error as Error).message); }
@@ -93,14 +97,14 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     saving.current = true; setBusy(true);
     try {
       const result = prepareNewProduct(workspace, draft, new Date().toISOString());
-      if (workspace.entryRecovery?.entry.rows.some(r => draft.rows.some(row => row.id === r.id))) delete result.entryRecovery;
+      if (recoveryStamp && workspace.entryRecovery?.savedAt === recoveryStamp) delete result.entryRecovery;
       if (remember) result.entryPresets = [...(workspace.entryPresets ?? []).filter(p => p.category !== draft.category), {
         category: draft.category, unit, sizes: [...new Set(draft.rows.map(r => r.variant.trim()).filter(Boolean))].slice(0, 40),
       }];
       await onSave(result, "Product saved as draft.");
       if (!next) { close(); return; }
       setDraft(newEntry(draft.category, draft.collections, unit));
-      setPaste(""); setSource(""); setReuse(false); setDirty(false);setPhotoStatus(null);retryFile.current=null;
+      setPaste(""); setSource(""); setReuse(false); setRecoveryStamp(undefined); setDirty(false);setPhotoStatus(null);retryFile.current=null;
       setNotice("Saved. Enter the next product.");
       requestAnimationFrame(() => nameRef.current?.focus());
     } catch (error) { setIssue(error instanceof Error ? error.message : "Could not save product."); }
@@ -111,13 +115,13 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     if (!family || busy) return;
     if ((dirty || paste.trim()) && !await confirmAction("Replace the current entry with a product template?")) return;
     const copy = duplicateEntry(family, reuse);
-    setPhotoStatus(null);retryFile.current=null;setDraft(copy); setUnit(copy.rows[0]?.unit ?? "Piece"); setPaste(""); setDirty(true); setIssue("");
+    setPhotoStatus(null);retryFile.current=null;setDraft(copy); setRecoveryStamp(undefined); setUnit(copy.rows[0]?.unit ?? "Piece"); setPaste(""); setDirty(true); setIssue("");
     nameRef.current?.focus();
   }
   async function applyPaste() {
     try {
       const rows = parseVariantPaste(paste, unit);
-      if (draft.rows.some(r => r.variant || r.purchase || r.rate || r.mrp || r.brand || r.overridePhoto || r.itemsPerPack!==undefined || r.packsPerCarton!==undefined) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
+      if (draft.rows.some(r => r.variant || r.unit !== unit || r.sku || r.purchase || r.rate || r.mrp || r.brand || r.overridePhoto || r.itemsPerPack!==undefined || r.packsPerCarton!==undefined) && !await confirmAction("Replace the current variant rows with the pasted rows?")) return;
       setPhotoStatus(null);retryFile.current=null;patch({ rows }); setPaste("");
     } catch (error) { setIssue(error instanceof Error ? error.message : "Invalid paste."); }
   }
@@ -135,10 +139,11 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     <input ref={photoPicker} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Choose size photo" disabled={busy} onChange={e=>{const file=e.target.files?.[0],id=photoTarget.current;e.target.value="";photoTarget.current=null;if(file&&id)void uploadSizePhoto(id,file)}}/>
     <fieldset disabled={busy} className="fields">
       {workspace.entryRecovery && <button type="button" className="secondary" onClick={async () => {
-        const recovered = workspace.entryRecovery?.entry;
-        if (!recovered || (dirty && !await confirmAction("Replace the current entry with the saved private entry?"))) return;
+        const recovery = workspace.entryRecovery;
+        const recovered = recovery?.entry;
+        if (!recovered || ((dirty || !!paste.trim()) && !await confirmAction("Replace the current entry with the saved private entry?"))) return;
         if (!departmentOf(workspace.departments, recovered.category)) { setIssue("The saved category is unavailable."); return; }
-        setPhotoStatus(null);retryFile.current=null;setDraft(recovered); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
+        setPhotoStatus(null);retryFile.current=null;setDraft(recovered); setRecoveryStamp(recovery.savedAt); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
       <div className="entry-top"><section className="sizebox product-details">
         <h3>Product details</h3>
@@ -166,7 +171,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
         <div className="entry-grid-tools"><label>Default selling unit<select value={unit} onChange={e => {
           const selected = e.target.value as SellingUnit;
-          setUnit(selected);
+          setUnit(selected);setDirty(true);
           if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate && !draft.rows[0].mrp)
             rowPatch(draft.rows[0].id, {unit:selected});
         }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
@@ -191,17 +196,19 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" data-field-state={!english(r.variant)?"invalid":r.variant.trim()?"filled":draft.rows.length>1?"missing":"optional"} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
             <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"missing"} placeholder="Rate pending" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Rate pending" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
             <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" data-field-state={r.mrp?.trim()?(validPrice(r.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
             {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
             <div className="entry-row-actions"><button type="button" className="secondary iconbtn" title="Copy brand and unit into a new row" aria-label={"Copy setup for variant "+(i+1)} disabled={draft.rows.length>=200} onClick={()=>appendRow(r)}><Copy size={16} aria-hidden="true"/></button><button type="button" className="secondary iconbtn remove-entry" title="Remove draft variant" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}><Trash2 size={16} aria-hidden="true"/></button></div>
+            <label className="fast-entry-sku">SKU <small>Optional</small><input aria-label={"SKU for variant "+(i+1)} data-field="sku" maxLength={64} aria-invalid={!!r.sku && !validSku(r.sku)} data-field-state={!r.sku?"optional":validSku(r.sku)?"filled":"invalid"} value={r.sku??""} onChange={event=>rowPatch(r.id,{sku:event.target.value})}/></label>
             <PackingFields value={r} onChange={next=>rowPatch(r.id,next)} label={"variant "+(i+1)} compact/>
           </div>)}
         </div>
         <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>
-        <label className="check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Save these size suggestions and default unit for this category</label>
+        <label className="check"><input type="checkbox" checked={remember} onChange={event => {setRemember(event.target.checked);setDirty(true)}} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
           <label>Size, Unit, Purchase, Selling, optional MRP, optional Brand (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
+          <button type="button" className="secondary" disabled={!paste.trim()} onClick={async () => { if (await confirmAction("Clear the unapplied pasted variant rows?")) setPaste(""); }}>Clear pasted rows</button>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
         </details>
       </section>
@@ -216,8 +223,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </details>
     </fieldset>
     {issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
-    <footer className="entry-savebar"><small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Save as private draft</small><button type="button" className="secondary" disabled={busy} onClick={() => { if (!dirty && !paste.trim()) close(); else void confirmAction("Discard unsaved product entry?").then(ok=>{if(ok)close();}); }}>Cancel</button>
-      <button type="button" className="secondary" disabled={busy || !dirty} onClick={() => void keepForLater()}>Keep for later</button>
+    <footer className="entry-savebar"><small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Save as private draft</small><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
+      <button type="button" className="secondary" data-keep-entry disabled={busy || (!dirty&&!paste.trim())} onClick={() => void keepForLater()}>Keep for later</button>
       <button type="submit" className="secondary" disabled={busy}>Save Draft</button>
       <button type="button" className="primary" disabled={busy} onClick={() => void save(true)}>{busy?"Working…":"Save & Next"}</button></footer>
   </form>;

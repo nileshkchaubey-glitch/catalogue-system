@@ -20,7 +20,9 @@ export function categorySuggestions(workspace:Workspace,name:string){
  if(!term)return [];
  const exact=workspace.families.filter(f=>normalized(f.name)===term).map(f=>f.category);
  // Suggestions only: a category name appearing as a complete phrase in the product name.
- const matches=Object.values(workspace.departments).flat().filter(c=>(" "+term+" ").includes(" "+normalized(c)+" "));
+ const categories = Object.values(workspace.departments).flat();
+ const matches = categories.filter(c => (" " + term + " ").includes(" " + normalized(c) + " "));
+ if (/\bpaper bowls?\b/.test(term) && categories.includes("Paper plates and bowls")) matches.unshift("Paper plates and bowls");
  return [...new Set([...exact,...matches])].slice(0,5);
 }
 export function duplicateRows(workspace:Workspace,rows:AIReviewRow[]){

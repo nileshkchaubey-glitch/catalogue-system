@@ -1,7 +1,9 @@
 import { labels } from "./labels";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fullCatalog, money } from "./model";
-import type { Workspace } from "./model";
+import type { Family, Workspace } from "./model";
+import { buyerProjection, collectionEligibility, testCatalogueContact, testCatalogueMessage, testCataloguePayload } from "../shared/buyer-projection.mjs";
+import type { SharePayload } from "../shared/buyer-projection.mjs";
 import { quoteRecipientAllowed } from "../shared/quote-pricing.mjs";
 import { confirmAction } from "./confirm";
 import { prepareBuyerPhotos } from "./buyer-share-photos";
@@ -9,11 +11,6 @@ import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg
 
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
-type SharePayload = { businessName: string; title: string; date?: string; total?: string;
-  photos?: string[];
-  items: { name: string; category?: string; brand?: string; variant: string; unit: string;
-    quantity?: string; rate?: string; subtotal?: string; photoIndex?: number }[] };
-
 type ShareListing = { state: "pending" | "loaded" | "unavailable"; shares: ShareEvent[] };
 type ActivityFilter = "all" | "active" | "expired" | "revoked";
 const activityFilters: { value: ActivityFilter; label: string }[] = [
@@ -36,6 +33,10 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
   const [listing, setListing] = useState<ShareListing>({ state: "pending", shares: [] });
   const [hasPrepared, rememberPreparation] = useState(false);
   const [prepared, setPrepared] = useState<PreparedLink | null>(null);
+  const [whatsappHandoffs, setWhatsAppHandoffs] = useState<Record<string, string>>({});
+  function recordWhatsAppHandoff(id: string) {
+    setWhatsAppHandoffs(previous => ({ ...previous, [id]: new Date().toISOString() }));
+  }
   const request = useRef<{
     controller: AbortController;
     result: Promise<ShareEvent[] | null>;
@@ -106,23 +107,29 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
 
   return {
     ...listing, state: enabled ? listing.state : "unsupported" as const, refresh,
-    hasPrepared, rememberPreparation, prepared, setPrepared,
+    hasPrepared, rememberPreparation, prepared, setPrepared, whatsappHandoffs, recordWhatsAppHandoff,
   };
 }
 
-export function BuyerShares({ workspace, profileId, activity, inline = false, initialCollection }: {
+export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, edit }: {
+  revision: string;
+  businessName: string;
+  edit?: (family: Family, variantId: string) => void;
   workspace: Workspace;
   profileId: string;
   activity: ReturnType<typeof useBuyerShareActivity>;
   inline?: boolean;
   initialCollection?: string;
 }) {
-  const { shares, refresh, prepared, setPrepared, rememberPreparation } = activity;
+  const { shares, refresh, prepared, setPrepared, rememberPreparation, whatsappHandoffs, recordWhatsAppHandoff } = activity;
   const [selection, select] = useState(() => initialCollection ? "collection:"+initialCollection : prepared?.content ?? "collection:" + fullCatalog);
   const [days, setDays] = useState(() => prepared?.days ?? 7);
   const [includePhotos, setIncludePhotos] = useState(false);
   const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ revision: string; selection: string; withPhotos: boolean;
+    payload: SharePayload; photos?: Record<string, string> }>();
+  const [reviewPage, setReviewPage] = useState(0);
   const [issue, setIssue] = useState("");
   const [notice, setNotice] = useState("");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
@@ -152,6 +159,11 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
   const content = options.find(option => option.value === selection) ?? options[0];
   const isQuote = content.value.startsWith("quote:");
   const withPhotos = includePhotos && !isQuote;
+  const selectionId = content.value.slice(content.value.indexOf(":") + 1);
+  const eligibility = useMemo(() => isQuote ? null : collectionEligibility(workspace, selectionId), [workspace, isQuote, selectionId]);
+  const viewed = preview?.revision === revision && preview.selection === content.value && preview.withPhotos === withPhotos ? preview : undefined;
+  const reviewPageSize = 15;
+  const reviewPageIndex = Math.min(reviewPage, Math.max(0, Math.ceil((eligibility?.review.length ?? 0) / reviewPageSize) - 1));
   const filteredShares = shares.filter(share => {
     if (!share.title.toLowerCase().includes(activitySearch.trim().toLowerCase())) return false;
     switch (activityFilter) {
@@ -179,6 +191,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
 
   function changePhotoMode(enabled: boolean) {
     setIncludePhotos(enabled);
+    setPreview(undefined);
     setPrepared(previous => previous?.content === content.value ? null : previous);
     setNotice(""); setIssue("");
   }
@@ -191,7 +204,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
       let body = args;
       if (photoCollection !== undefined) {
         setPreparingPhotos(true);
-        const photos = await prepareBuyerPhotos(workspace, photoCollection, profileId);
+        const photos = viewed?.photos ?? await prepareBuyerPhotos(workspace, photoCollection, profileId);
         body = { ...args, photos };
       }
       const headers = { "X-Owner-Profile": profileId, "Content-Type": "application/json" };
@@ -212,6 +225,21 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
         if (fromActivity) nextFocus.current = "activity";
       }
       await refresh(true);
+    } catch (error) { setIssue((error as Error).message); }
+    finally { setPreparingPhotos(false); setBusy(false); }
+  }
+
+  async function previewBuyer() {
+    if (busy || content.issue) return;
+    setBusy(true); setIssue(""); setPreview(undefined);
+    try {
+      if (withPhotos) setPreparingPhotos(true);
+      const photos = withPhotos ? await prepareBuyerPhotos(workspace, selectionId, profileId) : undefined;
+      const { payload } = buyerProjection(workspace, businessName,
+        isQuote ? { quoteId: selectionId } : { collection: selectionId, photos });
+      if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 270_000)
+        throw Error("Choose a smaller collection to preview this link.");
+      setPreview({ revision, selection: content.value, withPhotos, payload, photos });
     } catch (error) { setIssue((error as Error).message); }
     finally { setPreparingPhotos(false); setBusy(false); }
   }
@@ -240,20 +268,18 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
     } finally { setBusy(false); }
   }
 
-  return <section className="fields buyer-shares">
+  return <section className="fields buyer-shares" data-working={busy}>
     <div className="share-workflow">
       <form className="fields" aria-label={labels.shares.prepare} onSubmit={event => {
         event.preventDefault();
         if (content.issue) return;
-        const separator = content.value.indexOf(":");
-        const value = content.value.slice(separator + 1);
-        void action({ action: "prepare", days, ...(isQuote ? { quoteId: value } : { collection: value }) },
-          withPhotos ? value : undefined);
+        void action({ action: "prepare", days, expectedRevision: revision,
+          ...(isQuote ? { quoteId: selectionId } : { collection: selectionId }) }, withPhotos ? selectionId : undefined);
       }}>
         <div className="pair">
           <label>{labels.shares.content}<select disabled={busy} value={content.value} onChange={event => {
             if (withPhotos) changePhotoMode(false);
-            select(event.target.value); setNotice(""); setIssue("");
+            select(event.target.value); setPreview(undefined); setReviewPage(0); setNotice(""); setIssue("");
           }}>
             <optgroup label={labels.shares.collections}>{groups.map(group =>
               <option key={group} value={`collection:${group}`}>{group}</option>)}</optgroup>
@@ -279,19 +305,45 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
             thumbnails and {maxBuyerPhotoChars.toLocaleString("en-IN")} encoded characters fit in a link.
             Copies buyers receive or save cannot be recalled.</p>}
         </>}
+        {eligibility && <div className="fields sizebox" aria-label="Selected collection eligibility">
+          <p role="status"><strong>{eligibility.ready} eligible sizes</strong> · {eligibility.members} member {eligibility.members === 1 ? "product" : "products"}</p>
+          {!eligibility.members ? <p>{selectionId === fullCatalog ? "The catalogue is empty." : "This collection has no member products. Add products in the collection builder."}</p> :
+            eligibility.draft > 0 && <p>{eligibility.draft} Draft · {eligibility.missingPhoto} missing a photo · {eligibility.photoReview} awaiting Ready review</p>}
+          {eligibility.draft > 0 && <details className="fold">
+            <summary>Review matching Draft sizes</summary>
+            <ul>{eligibility.review.slice(reviewPageIndex * reviewPageSize, (reviewPageIndex + 1) * reviewPageSize)
+              .map(({ family, variant, reason }) => <li key={variant.id}>
+                {[family.name, variant.brand, variant.variant || variant.unit].filter(Boolean).join(" · ")} · {reason}
+                {edit && <button type="button" className="secondary" onClick={() => edit(family, variant.id)}>Review size</button>}
+              </li>)}</ul>
+            {eligibility.review.length > reviewPageSize && <div className="top-actions">
+              <button type="button" className="secondary" disabled={reviewPageIndex === 0} onClick={() => setReviewPage(reviewPageIndex - 1)}>Previous sizes</button>
+              <button type="button" className="secondary" disabled={(reviewPageIndex + 1) * reviewPageSize >= eligibility.review.length}
+                onClick={() => setReviewPage(reviewPageIndex + 1)}>Next sizes</button>
+            </div>}
+          </details>}
+        </div>}
         {content.issue && <p role="status" className="status-message" data-tone="missing">{content.issue}</p>}
-        <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue}>
-          {currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
-        </button>
+        <div className="top-actions">
+          <button type="button" className="secondary" disabled={busy || !!content.issue} onClick={() => void previewBuyer()}>Preview buyer view</button>
+          <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue}>
+            {currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
+          </button>
+        </div>
       </form>
+      {viewed && <section className="fields" aria-label="Buyer preview">
+        <p>{isQuote ? "Priced quotation preview" : withPhotos ? "Rate-free catalogue preview with thumbnails" : "Rate-free catalogue preview"}</p>
+        <ShareView snapshot={viewed.payload} />
+      </section>}
       {currentLink && <div className="fields prepared-link">
         <label>{labels.shares.buyerLink}<input ref={linkField} value={currentLink.url} readOnly onFocus={event => event.target.select()} /></label>
         <div className="prepared-link-actions">
           <button ref={copyButton} type="button" className="primary" disabled={busy} onClick={() => void copyLink(currentLink)}>{labels.shares.copy}</button>
           {!busy && <a className="secondary" href={currentLink.url} target="_blank" rel="noopener noreferrer">Preview buyer link</a>}
-          {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>}
+          {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer" onClick={() => recordWhatsAppHandoff(currentLink.id)}>Share on WhatsApp</a>}
         </div>
         {!isQuote && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
+        {whatsappHandoffs[currentLink.id] && <p role="status">WhatsApp launch requested. Sending and delivery are unverified.</p>}
       </div>}
       {matchingLink && !currentLink && !content.issue && !busy && !issue &&
         <p className="muted">{activity.state === "loaded" ? labels.shares.linkInactive : labels.shares.copyUnavailable}</p>}
@@ -300,6 +352,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
       {notice && (currentLink || notice === labels.shares.revoked || notice === labels.shares.markedSent) &&
         <p role="status">{notice}</p>}
     </div>
+    <TestCatalogueHandoff />
     <section aria-label={labels.shares.activity} className="fields link-activity">
       <header className="activity-header">
         <h2 ref={activityHeading} id={inline ? "send-link-activity" : undefined} tabIndex={-1}>{labels.shares.activity}</h2>
@@ -330,6 +383,7 @@ export function BuyerShares({ workspace, profileId, activity, inline = false, in
           </div>
           <p>{labels.shares.preparedAt} {when(share.preparedAt)} · {labels.shares.expiresAt} {when(share.expiresAt)}</p>
           <p>{share.sentAt ? `${labels.shares.sentAt} ${when(share.sentAt)}` : labels.shares.awaitingSend} · {share.openedAt ? `${labels.shares.openedAt} ${when(share.openedAt)}` : labels.shares.awaitingOpen}</p>
+          {whatsappHandoffs[share.id] && <p>WhatsApp launch requested {when(whatsappHandoffs[share.id])} · Delivery unverified</p>}
           {share.revokedAt ? <p>{labels.shares.revokedAt} {when(share.revokedAt)}</p> : hasActiveShare(share) && <div className="top-actions">
             {!share.sentAt &&
               <button className="secondary" disabled={busy || activity.state !== "loaded"} onClick={() => void action({ action: "sent", id: share.id })}>{labels.shares.markSent}</button>}
@@ -358,6 +412,29 @@ function validSharedPhotos(photos: unknown) {
   });
 }
 
+function TestCatalogueHandoff() {
+  const [contact, setContact] = useState("");
+  const [prepared, setPrepared] = useState(false);
+  const [simulated, setSimulated] = useState(false);
+  return <details className="fold">
+    <summary>TEST sample catalogue and handoff</summary>
+    <section className="fields" aria-label="TEST sample handoff">
+      <p>Authenticated preview with synthetic products. Handoff is simulated on this screen.</p>
+      <label>TEST contact<select value={contact} onChange={event => { setContact(event.target.value); setPrepared(false); setSimulated(false); }}>
+        <option value="">Choose the synthetic contact</option>
+        <option value="sample">{testCatalogueContact.name} · {testCatalogueContact.destination}</option>
+      </select></label>
+      <button type="button" className="secondary" disabled={!contact || prepared} onClick={() => setPrepared(true)}>Prepare TEST preview</button>
+      {prepared && <>
+        <label>Exact TEST message<textarea rows={3} value={testCatalogueMessage} readOnly /></label>
+        <ShareView snapshot={testCataloguePayload()} sample />
+        <button type="button" className="secondary" disabled={simulated} onClick={() => setSimulated(true)}>Simulate WhatsApp handoff</button>
+        <p role="status">TEST preview prepared. {simulated && "WhatsApp handoff simulated. "}Sending and delivery are unverified.</p>
+      </>}
+    </section>
+  </details>;
+}
+
 export function SharedCatalogue() {
   const [snapshot, setSnapshot] = useState<SharePayload | null>(null);
   const [state, setState] = useState("");
@@ -374,15 +451,24 @@ export function SharedCatalogue() {
     } catch (error) { setState((error as Error).message || "This link is unavailable."); }
   }
   return <main className="shared-catalogue">
-    {snapshot ? <>
+    {snapshot ? <ShareView snapshot={snapshot} print /> : <><h1>Buyer catalogue</h1>
+      {/^[a-f0-9]{64}$/.test(token) ? <button className="primary" disabled={state === "Opening…"} onClick={() => void open()}>Open catalogue or quotation</button>
+        : <p>This link is unavailable.</p>}
+      {state && <p role="status">{state}</p>}
+    </>}
+  </main>;
+}
+
+function ShareView({ snapshot, print = false, sample = false }: { snapshot: SharePayload; print?: boolean; sample?: boolean }) {
+  return <>
       <header className="shared-hero">
         <div className="shared-identity">
           <p className="shared-business">{snapshot.businessName}</p>
-          <h1>{snapshot.title}</h1>
+          {print ? <h1>{snapshot.title}</h1> : <h3>{snapshot.title}</h3>}
           {snapshot.date ? <p>{new Date(snapshot.date).toLocaleDateString()}</p> :
-            <p className="shared-count">{snapshot.items.length} verified product {snapshot.items.length===1?"size":"sizes"}</p>}
+            <p className="shared-count">{snapshot.items.length} {sample ? "synthetic" : "verified"} product {snapshot.items.length === 1 ? "size" : "sizes"}</p>}
         </div>
-        <button className="secondary shared-print" onClick={() => window.print()}>Print or save PDF</button>
+        {print && <button className="secondary shared-print" onClick={() => window.print()}>Print or save PDF</button>}
       </header>
       <ul className="shared-items" data-photos={!!snapshot.photos?.length}>{snapshot.items.map((item, index) => {
         const photo = typeof item.photoIndex === "number" && Number.isInteger(item.photoIndex) &&
@@ -395,10 +481,5 @@ export function SharedCatalogue() {
         </li>;
       })}</ul>
       {snapshot.total && <p><strong>Total {money(snapshot.total)}</strong></p>}
-    </> : <><h1>Buyer catalogue</h1>
-      {/^[a-f0-9]{64}$/.test(token) ? <button className="primary" disabled={state === "Opening…"} onClick={() => void open()}>Open catalogue or quotation</button>
-        : <p>This link is unavailable.</p>}
-      {state && <p role="status">{state}</p>}
-    </>}
-  </main>;
+  </>;
 }

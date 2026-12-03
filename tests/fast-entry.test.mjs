@@ -36,3 +36,23 @@ test("reviewed extraction maps unknown values to empty private draft fields",()=
  assert.equal(next.families[0].variants[0].rate,"9.50");
  assert.equal(next.families[0].variants[0].ready,false);
 });
+
+test("private entry distinguishes required names and optional SKU, rates and MRP", () => {
+  const original = newEntry("Trays");
+  assert.throws(() => prepareNewProduct(workspace, original, at), /Product name is required/);
+  const draft = { ...original, name: "Synthetic sample" };
+  const withRow = row => ({ ...draft, rows: [{ ...draft.rows[0], ...row }] });
+  assert.throws(() => prepareNewProduct(workspace, withRow({ mrp: "1.001" }), at), /Optional MRP must be/);
+  assert.throws(() => prepareNewProduct(workspace, withRow({ sku: "bad code" }), at), /SKU/);
+  const saved = prepareNewProduct(workspace, withRow({ sku: "QA-001" }), at);
+  const [variant] = saved.families[0].variants;
+  assert.equal(variant.sku, "QA-001");
+  assert.equal(variant.ready, false);
+  assert.equal(variant.rate, "");
+  assert.equal(variant.mrp, undefined);
+  assert.equal(variant.overridePhoto, "");
+  assert.throws(() => prepareNewProduct(saved, {
+    ...newEntry("Trays"), name: "Synthetic duplicate SKU",
+    rows: [{ ...newRow(), sku: "qa-001" }],
+  }, at), /SKU is already used/);
+});

@@ -4,6 +4,7 @@ import { manageBuyerShare, openBuyerShare } from "./buyer-shares.mjs";
 import { managePrivateNotes } from "./private-notes.mjs";
 import { getProviderStatus, configuredRegistry } from "./ai-provider-status.mjs";
 import { extractPilot } from "./ai-extract-route.mjs";
+import { manageAIExchange } from "./ai-exchange.mjs";
 
 const access = "catalogue_access";
 const refresh = "catalogue_refresh";
@@ -139,11 +140,12 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   const shareManager = relational && url.pathname === "/api/shares";
   const notesManager = relational && url.pathname === "/api/notes";
   const aiProviders = relational && url.pathname === "/api/ai/providers";
+  const aiExchange = relational && url.pathname === "/api/ai/exchange";
   const aiExtract = relational && url.pathname === "/api/ai/extract";
   if (
     url.pathname !== "/api/session" && url.pathname !== "/api/workspace" &&
     url.pathname !== "/api/buyer" && url.pathname !== "/api/photos" &&
-    !recordPage && !mediaList && !publicShare && !shareManager && !notesManager && !aiProviders && !aiExtract && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
+    !recordPage && !mediaList && !publicShare && !shareManager && !notesManager && !aiProviders && !aiExtract && !aiExchange && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
   ) return reply("Page unavailable.", 404);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     return reply("HTTPS required.", 403);
@@ -163,10 +165,11 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
     const shareWrite = shareManager && request.method === "POST";
     const notesWrite = notesManager && request.method === "PUT";
     const expectedProfile = request.headers.get("X-Owner-Profile");
-    if ((workspaceSave || photoUpload || shareWrite || notesManager || expectedProfile !== null) && expectedProfile !== result.profile.id)
+    if ((workspaceSave || photoUpload || shareWrite || notesManager || aiExchange || expectedProfile !== null) && expectedProfile !== result.profile.id)
       return reply("The signed-in owner changed. Reload the workspace.", 403);
-    const workspaceWriteKey = workspaceSave || shareWrite || notesWrite ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
-    if ((workspaceSave || shareWrite || notesWrite) && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
+    const workspaceWriteKey = workspaceSave || shareWrite || notesWrite || aiExchange ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
+    if ((workspaceSave || shareWrite || notesWrite || aiExchange) && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
+    if (aiExchange) return await manageAIExchange(request, supabase, result, token, workspaceWriteKey);
     if (aiExtract) {
       if (expectedProfile !== result.profile.id) return reply("Reload the workspace.", 403);
       return await extractPilot(request,env,result.ownerId,configuredRegistry(env),fetchUpstream);

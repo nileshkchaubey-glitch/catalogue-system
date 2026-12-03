@@ -44,10 +44,10 @@ test("Preparing an item reports which size has an invalid price, name or photo",
   }
 
   for (const [patch, cover, error] of [
-    [{ purchase: "1.001" }, photo, /purchase price/],
-    [{ rate: "0.00" }, photo, /positive rate/],
+    [{ purchase: "1.001" }, photo, /Purchase price must be a positive amount/],
+    [{ rate: "0.00" }, photo, /Selling rate must be a positive amount/],
     [{ variant: " small " }, photo, /distinct name/],
-    [{ variant: "" }, photo, /each size a name/],
+    [{ variant: "" }, photo, /Size is required/],
     [{}, "", /photo for the verified size/],
   ]) {
     const result = prepare(patch, cover);
