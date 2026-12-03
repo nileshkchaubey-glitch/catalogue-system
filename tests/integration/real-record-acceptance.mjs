@@ -312,10 +312,13 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
       ],
     };
     const request = { action: "apply", proposal, selectedIds: ["draft", "large"] };
+    const lookup = { ...request, action: "replay" };
     const apply = (value, who = alice, profile = profileA) => mutate(who, profile, path, value);
     const history = (who, profile, suffix = "") => app(path + suffix, { headers: { ...active(who), "X-Owner-Profile": profile.id } });
     expectStatus(await app(path), 401);
     expectStatus(await apply(request, bob, profileA), 403);
+    expectStatus(await apply(lookup), 404);
+    expectStatus(await apply({ action: "reverse", proposalId, revision: beforeRevision }), 409);
     expectStatus(await apply({ ...request, selectedIds: ["draft", "invalid"] }), 422);
     assert.deepEqual(await (await read(alice)).json(), before);
     const buyerBefore = await (await read(alice, "/api/buyer")).json();
@@ -326,6 +329,7 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     assert.equal(receipts[0].revision, receipts[1].revision);
     assert.deepEqual(receipts.map(item => item.replayed).sort(), [false, true]);
     revision = receipts[0].revision;
+    const appliedRevision = revision;
     document = await (await read(alice)).json();
     const added = document.families.at(-1);
     assert.equal(added.id, proposalId + "-draft");
@@ -335,11 +339,16 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     assert.deepEqual(await (await read(alice, "/api/buyer")).json(), buyerBefore);
     assert.deepEqual(await (await history(bob, profileB)).json(), []);
     expectStatus(await history(bob, profileB, "?batch=" + proposalId), 404);
+    expectStatus(await apply(lookup, bob, profileB), 404);
+    expectStatus(await apply({ action: "reverse", proposalId, revision: appliedRevision }, bob, profileB), 409);
+    assert.deepEqual(await (await apply(lookup)).json(), { id: proposalId, revision, replayed: true, reversed: false });
     const evidence = await (await history(alice, profileA, "?batch=" + proposalId)).json();
     assert.equal(evidence.length, 2);
+    assert.deepEqual(evidence.map(({ familyId, variantId, category }) => ({ familyId, variantId, category })),
+      added.variants.map(({ id }) => ({ familyId: added.id, variantId: id, category: added.category })));
     assert.doesNotMatch(JSON.stringify(evidence), /purchase|overridePhoto/);
     await step("AI Exchange changed-selection replay returns conflict without mutation", async () => {
-      expectStatus(await apply({ ...request, selectedIds: ["draft"] }), 409);
+      expectStatus(await apply({ ...lookup, selectedIds: ["draft"] }), 409);
       assert.deepEqual(await (await read(alice)).json(), document);
     });
     await step("AI Exchange stale reversal returns conflict without mutation", async () => {
@@ -350,6 +359,10 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
       const rpcPath = "/rest/v1/rpc/manage_catalogue_ai_exchange";
       const payload = { command: "reverse", args: { id: proposalId, revision: beforeRevision } };
       expectStatus(await api(rpcPath, { ...jsonRequest("POST", payload), token: alice.token }), 403);
+      const replayPayload = { command: "replay", args: { id: proposalId, revision: beforeRevision, digest: "0".repeat(64) } };
+      expectStatus(await api(rpcPath, { ...jsonRequest("POST", replayPayload), token: alice.token }), 403);
+      expectStatus(await api(rpcPath, { ...jsonRequest("POST", { ...replayPayload, args: { ...replayPayload.args, changes: [] } },
+        { "X-Catalogue-Workspace-Write-Key": writeKey }), token: alice.token }), 400);
       const rejected = await api(rpcPath, {
         ...jsonRequest("POST", payload, { "X-Catalogue-Workspace-Write-Key": writeKey }), token: alice.token,
       });
@@ -360,14 +373,38 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
       assert.equal(code, "PT409");
       assert.deepEqual(await (await read(alice)).json(), document);
     });
-    const undone = await apply({ action: "reverse", proposalId, revision });
+    const reverse = { action: "reverse", proposalId, revision: appliedRevision };
+    const undone = await apply(reverse);
     expectStatus(undone, 200);
-    revision = (await undone.json()).revision;
+    const reversedReceipt = await undone.json();
+    revision = reversedReceipt.revision;
     document = await (await read(alice)).json();
     assert.deepEqual(document, before);
     const archive = await page(alice, "kind=variant&archived=true&parent=" + added.id + "&limit=100");
     assert.equal(archive.items.length, 2);
-    assert.ok((await (await history(alice, profileA)).json())[0].reversedAt);
+    const batches = await (await history(alice, profileA)).json();
+    assert.equal(batches.filter(row => row.id === proposalId).length, 1);
+    assert.ok(batches[0].reversedAt);
+    assert.deepEqual(await (await apply(reverse)).json(), reversedReceipt);
+
+    await step("AI Exchange reversal retry after a later write keeps the original receipt, archive and head", async () => {
+      const later = { ...document, collections: [...document.collections, "QA after AI reversal"] };
+      expectStatus(await patch(alice, profileA, revision, recordChanges(document, later)), 200);
+      const laterRead = await read(alice);
+      revision = laterRead.headers.get("X-Revision");
+      document = await laterRead.json();
+      assert.notEqual(revision, reversedReceipt.revision);
+      assert.deepEqual(document, later);
+      assert.deepEqual(await (await apply(reverse)).json(), reversedReceipt);
+      assert.deepEqual(await (await apply(lookup)).json(), { ...reversedReceipt, replayed: true });
+      for (const otherRevision of [beforeRevision, reversedReceipt.revision, revision])
+        expectStatus(await apply({ ...reverse, revision: otherRevision }), 409);
+      const unchanged = await read(alice);
+      assert.equal(unchanged.headers.get("X-Revision"), revision);
+      assert.deepEqual(await unchanged.json(), later);
+      assert.deepEqual(await page(alice, "kind=variant&archived=true&parent=" + added.id + "&limit=100"), archive);
+      assert.deepEqual(await (await history(alice, profileA)).json(), batches);
+    });
   });
 
   await step("new owner's first record save without a legacy document", async () => {

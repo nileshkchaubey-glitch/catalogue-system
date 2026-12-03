@@ -37,6 +37,7 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
   let command = "list";
   let args = {};
   let buyerToken;
+  let preparation;
   if (request.method === "POST") {
     const data = await requestJson(request, true);
     command = data?.action;
@@ -58,6 +59,8 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
         const [digest, recipientDigest] = await Promise.all([sha256Hex(encoder.encode(buyerToken)),
           recipientPhone && sha256Hex(encoder.encode(recipientPhone))]);
         args = { payload, customerId, recipientDigest, digest, days: data.days, revision: current.etag };
+        preparation = { revision: args.revision, content: data.quoteId ? "quote:" + data.quoteId : "collection:" + data.collection,
+          days: args.days, photos: Object.hasOwn(data, "photos") };
       } catch (issue) {
         return failure(issue.message, 422);
       }
@@ -75,5 +78,5 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
   }
   const payload = await response.json();
   if (!payload) return failure("This link is unavailable.", 404);
-  return reply(buyerToken ? { ...payload, token: buyerToken } : payload);
+  return reply(buyerToken ? { ...payload, token: buyerToken, preparation } : payload);
 }

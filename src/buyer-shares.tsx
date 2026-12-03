@@ -18,7 +18,7 @@ const activityFilters: { value: ActivityFilter; label: string }[] = [
   { value: "expired", label: "Expired" }, { value: "revoked", label: "Revoked" },
 ];
 
-type PreparedLink = { id: string; url: string; content: string; days: number; expiresAt: string; photos: boolean };
+type PreparedLink = { id: string; url: string; revision: string; content: string; days: number; expiresAt: string; photos: boolean };
 
 function wasPrepared(share: ShareEvent) {
   return !!share.id && Date.parse(share.preparedAt) <= Date.now();
@@ -177,9 +177,14 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const canCopy = (link: PreparedLink, history: ShareEvent[]) =>
     Date.parse(link.expiresAt) > Date.now() && history.some(share => share.id === link.id && hasActiveShare(share));
   const matchingLink = prepared && prepared.content === content.value && prepared.days === days &&
-    prepared.photos === withPhotos ? prepared : null;
+    prepared.photos === withPhotos && prepared.revision === revision ? prepared : null;
   const currentLink = matchingLink && !content.issue && activity.state === "loaded" &&
     canCopy(matchingLink, shares) ? matchingLink : null;
+  const eligibleLink = useRef<PreparedLink | null>(null);
+  useLayoutEffect(() => {
+    eligibleLink.current = !content.issue ? matchingLink : null;
+    return () => { eligibleLink.current = null; };
+  }, [matchingLink, content.issue]);
 
   useLayoutEffect(() => {
     if (busy || !nextFocus.current) return;
@@ -192,7 +197,6 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   function changePhotoMode(enabled: boolean) {
     setIncludePhotos(enabled);
     setPreview(undefined);
-    setPrepared(previous => previous?.content === content.value ? null : previous);
     setNotice(""); setIssue("");
   }
 
@@ -212,8 +216,12 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
       const value = await response.json();
       if (!response.ok) throw Error(value.error || labels.shares.updateFailed);
       if (value.token) {
-        setPrepared({ id: value.id, content: content.value, days, expiresAt: value.expiresAt,
-          url: `${location.origin}/share#${value.token}`, photos: photoCollection !== undefined });
+        const scope = value.preparation;
+        if (!scope || typeof scope.revision !== "string" || !scope.revision ||
+            typeof scope.content !== "string" || ![1, 3, 7, 30].includes(scope.days) || typeof scope.photos !== "boolean")
+          throw Error("The prepared snapshot could not be verified. Check link activity and prepare a new link for the current view.");
+        setPrepared({ id: value.id, content: scope.content, revision: scope.revision, days: scope.days,
+          expiresAt: value.expiresAt, url: `${location.origin}/share#${value.token}`, photos: scope.photos });
         rememberPreparation(true);
         setNotice(labels.shares.prepared);
         nextFocus.current = "copy";
@@ -251,6 +259,11 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
     setNotice("");
     try {
       const history = await refresh(true);
+      if (eligibleLink.current !== link) {
+        setIssue("The buyer view changed. Prepare a link for the current view.");
+        nextFocus.current = "prepare";
+        return;
+      }
       if (!history || !canCopy(link, history)) {
         setIssue(history ? labels.shares.linkInactive : labels.shares.copyUnavailable);
         nextFocus.current = "prepare";
@@ -340,11 +353,17 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         <div className="prepared-link-actions">
           <button ref={copyButton} type="button" className="primary" disabled={busy} onClick={() => void copyLink(currentLink)}>{labels.shares.copy}</button>
           {!busy && <a className="secondary" href={currentLink.url} target="_blank" rel="noopener noreferrer">Preview buyer link</a>}
-          {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer" onClick={() => recordWhatsAppHandoff(currentLink.id)}>Share on WhatsApp</a>}
+          {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer" onClick={event => {
+            if (eligibleLink.current !== currentLink || !canCopy(currentLink, shares)) {
+              event.preventDefault(); setIssue(labels.shares.linkInactive); return;
+            }
+            recordWhatsAppHandoff(currentLink.id);
+          }}>Share on WhatsApp</a>}
         </div>
         {!isQuote && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
         {whatsappHandoffs[currentLink.id] && <p role="status">WhatsApp launch requested. Sending and delivery are unverified.</p>}
       </div>}
+      {prepared && !matchingLink && <p className="muted">The earlier prepared snapshot is in Link activity. Prepare a link for this view.</p>}
       {matchingLink && !currentLink && !content.issue && !busy && !issue &&
         <p className="muted">{activity.state === "loaded" ? labels.shares.linkInactive : labels.shares.copyUnavailable}</p>}
       {issue && <p role="alert">{issue}</p>}
@@ -381,6 +400,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             <h3>{share.title}</h3>
             <span className="readiness" data-ready={active} data-tone={active?"success":share.revokedAt||Date.parse(share.expiresAt)<=Date.now()?"missing":"pending"}>{status}</span>
           </div>
+          <p>{share.id === matchingLink?.id ? "Snapshot prepared for this view" : "Earlier prepared snapshot"}</p>
           <p>{labels.shares.preparedAt} {when(share.preparedAt)} · {labels.shares.expiresAt} {when(share.expiresAt)}</p>
           <p>{share.sentAt ? `${labels.shares.sentAt} ${when(share.sentAt)}` : labels.shares.awaitingSend} · {share.openedAt ? `${labels.shares.openedAt} ${when(share.openedAt)}` : labels.shares.awaitingOpen}</p>
           {whatsappHandoffs[share.id] && <p>WhatsApp launch requested {when(whatsappHandoffs[share.id])} · Delivery unverified</p>}

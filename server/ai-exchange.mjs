@@ -1,4 +1,4 @@
-import { maxProposalBytes, planProposal, validProposal } from "../shared/ai-exchange.mjs";
+import { evidenceUrlGuidance, maxProposalBytes, planProposal, validProposal } from "../shared/ai-exchange.mjs";
 import { recordChanges } from "../shared/workspace-records.mjs";
 import { valid } from "./worker.mjs";
 import { catalogueRpc, readBody, sha256Hex, supabaseWorkspace, uuid } from "./supabase.mjs";
@@ -17,14 +17,19 @@ function canonical(value) {
 }
 
 export async function manageAIExchange(request, supabase, owner, token, writeKey) {
-  async function transaction(command, args) {
+  async function transaction(command, args, absentStatus = 404) {
     const response = await catalogueRpc(supabase, token, "manage_catalogue_ai_exchange", { command, args }, writeKey);
     if (response.ok) {
       const value = await response.json();
-      return value === null ? fail("Proposal is unavailable.", 404) : reply(value);
+      if (value !== null) return reply(value);
+      if (command === "replay") return absentStatus === 404 ? fail("No matching application receipt was found.", 404) :
+        fail("The workspace changed. Export fresh context before applying new operations.", 409);
+      return fail("Proposal is unavailable.", 404);
     }
     const { code } = await response.json().catch(() => ({}));
-    if (code === "PT409" || code === "40001") return fail("The workspace or proposal changed. Review the current workspace before retrying.", 409);
+    if (code === "PT409" || code === "40001") return fail(command === "replay" ?
+      "A receipt exists for this proposal ID with different proposal content or selected operations." :
+      "The workspace or proposal changed. Review the current workspace before retrying.", 409);
     if (code === "23514") return fail("The proposal could not be reconciled with private catalogue records.", 422);
     if (code === "42501") return fail("An active catalogue owner is required.", 403);
     throw Error("AI Exchange transaction unavailable");
@@ -47,8 +52,10 @@ export async function manageAIExchange(request, supabase, owner, token, writeKey
       uuid(data.proposalId) && uuid(data.revision))
     return transaction("reverse", { id: data.proposalId, revision: data.revision });
 
-  if (!exact(data, ["action", "proposal", "selectedIds"]) || data.action !== "apply" || !validProposal(data.proposal) ||
-      !Array.isArray(data.selectedIds) || !data.selectedIds.length || data.selectedIds.length > data.proposal.operations.length ||
+  if (!exact(data, ["action", "proposal", "selectedIds"]) || !["apply", "replay"].includes(data.action))
+    return fail("Choose a supported proposal action.", 422);
+  if (!validProposal(data.proposal)) return fail("Use a version 1 catalogue AI proposal with supported fields and source evidence. " + evidenceUrlGuidance, 422);
+  if (!Array.isArray(data.selectedIds) || !data.selectedIds.length || data.selectedIds.length > data.proposal.operations.length ||
       new Set(data.selectedIds).size !== data.selectedIds.length ||
       data.selectedIds.some(id => !data.proposal.operations.some(op => op.id === id)))
     return fail("Choose valid operations from a version 1 proposal.", 422);
@@ -58,9 +65,10 @@ export async function manageAIExchange(request, supabase, owner, token, writeKey
   if (encoder.encode(JSON.stringify(proposal)).length > maxProposalBytes) return fail("The proposal is too large.", 413);
   const digest = await sha256Hex(encoder.encode(JSON.stringify(canonical({ proposal, selectedIds: [...selectedIds].sort() }))));
   const claim = { id: proposal.proposalId, digest, revision: proposal.workspaceRevision };
+  if (data.action === "replay") return transaction("replay", claim);
   const current = await supabaseWorkspace(supabase, owner, token, valid, undefined, true).get("");
   if (!current?.active) return fail("Save a catalogue record before applying a proposal.", 409);
-  if (current.etag !== proposal.workspaceRevision) return transaction("replay", claim);
+  if (current.etag !== proposal.workspaceRevision) return transaction("replay", claim, 409);
 
   const before = await current.json();
   const plan = planProposal(before, proposal, selectedIds);

@@ -117,6 +117,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   ]);
   const media = new Map([[owners.desktop.id + "/" + digest + ".jpg", photo]]);
   const shares = new Map();
+  const proposals = new Map();
   const archivedFamilies = new Map();
   const privateNotes = new Map();
   const archivedVariants = new Map();
@@ -125,6 +126,26 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   const refreshTokens = new Map();
   const unauthenticated = () => Response.json({ message: "Invalid fixture session" }, { status: 401 });
   const denied = () => Response.json({ code: "42501" }, { status: 403 });
+
+  function writeRecords(ownerId, base, changes) {
+    const document = applyRecordChanges(base, changes);
+    const revision = randomUUID();
+    const previous = new Map(workspaceRecords(base).map(row => [row.kind + ":" + row.id, row]));
+    for (const [kind, archive] of [["family", archivedFamilies], ["variant", archivedVariants]]) {
+      const archived = new Map((archive.get(ownerId) ?? []).map(row => [row.id, row]));
+      for (const change of changes.filter(row => row.kind === kind)) {
+        if (change.remove) archived.set(change.id, { ...previous.get(kind + ":" + change.id), archiveBatch: revision });
+        else archived.delete(change.id);
+      }
+      archive.set(ownerId, [...archived.values()]);
+    }
+    const archivedIds = new Set(document.customers.filter(isCustomerArchived).map(customer => customer.id));
+    for (const share of shares.get(ownerId) ?? []) {
+      if (archivedIds.has(share.customerId)) share.revokedAt ??= new Date().toISOString();
+    }
+    rows.set(ownerId, { owner_id: ownerId, revision, document });
+    return revision;
+  }
 
   function issue(session) {
     const { owner } = session;
@@ -149,9 +170,10 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     const actor = session?.owner;
     const { pathname, searchParams } = url;
     const { method } = request;
-    audit.push({ actor: actor?.id, method, pathname, ownerFilter: searchParams.get("owner_id") });
+    const event = { actor: actor?.id, method, pathname, ownerFilter: searchParams.get("owner_id") };
+    audit.push(event);
     const capability = request.headers.get("X-Catalogue-Workspace-Write-Key");
-    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares", "manage_catalogue_private_notes"]
+    if (!["save_catalogue_workspace", "write_catalogue_records", "manage_catalogue_buyer_shares", "manage_catalogue_private_notes", "manage_catalogue_ai_exchange"]
       .some(name => pathname === "/rest/v1/rpc/" + name)) assert.equal(capability, null);
     if (pathname === "/auth/v1/token" && method === "POST") {
       const body = await request.json();
@@ -235,24 +257,41 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       const { expected_revision, initial_document, changes } = await request.json();
       const current = rows.get(actor.id);
       if (expected_revision !== (current?.revision ?? null)) return Response.json(null);
-      const base = current?.document ?? initial_document;
-      const document = applyRecordChanges(base, changes);
-      const revision = randomUUID();
-      const previous = new Map(workspaceRecords(base).map(row => [row.kind + ":" + row.id, row]));
-      for (const [kind, archive] of [["family", archivedFamilies], ["variant", archivedVariants]]) {
-        const archived = new Map((archive.get(actor.id) ?? []).map(row => [row.id, row]));
-        for (const change of changes.filter(row => row.kind === kind)) {
-          if (change.remove) archived.set(change.id, { ...previous.get(kind + ":" + change.id), archiveBatch: revision });
-          else archived.delete(change.id);
+      return Response.json(writeRecords(actor.id, current?.document ?? initial_document, changes));
+    }
+    if (pathname === "/rest/v1/rpc/manage_catalogue_ai_exchange" && method === "POST") {
+      if (capability !== writeKey) return denied();
+      const { command, args } = await request.json();
+      event.command = command;
+      const ownerBatches = proposals.get(actor.id) ?? new Map();
+      const batch = ownerBatches.get(args.id);
+      const current = rows.get(actor.id);
+      const conflict = () => Response.json({ code: "PT409" }, { status: 409 });
+      if (command === "history") return Response.json([...ownerBatches.values()].reverse().slice(0, 30)
+        .map(({ id, revision, appliedAt, reversedAt, review }) => ({ id, revision, appliedAt, reversedAt, count: review.length })));
+      if (command === "inspect") return Response.json(batch?.review ?? null);
+      if (command === "replay" || (command === "apply" && batch)) {
+        if (!batch) return Response.json(null);
+        if (batch.digest !== args.digest || batch.baseRevision !== args.revision) return conflict();
+        return Response.json({ id: batch.id, revision: batch.reversedRevision ?? batch.revision, replayed: true, reversed: !!batch.reversedAt });
+      }
+      if (command === "reverse") {
+        if (!batch || batch.revision !== args.revision) return conflict();
+        if (!batch.reversedAt) {
+          if (current?.revision !== args.revision) return conflict();
+          batch.reversedRevision = batch.inverse.length ? writeRecords(actor.id, current.document, batch.inverse) : current.revision;
+          batch.reversedAt = new Date().toISOString();
         }
-        archive.set(actor.id, [...archived.values()]);
+        return Response.json({ id: batch.id, revision: batch.reversedRevision, reversed: true });
       }
-      const archivedIds = new Set(document.customers.filter(isCustomerArchived).map(customer => customer.id));
-      for (const share of shares.get(actor.id) ?? []) {
-        if (archivedIds.has(share.customerId)) share.revokedAt ??= new Date().toISOString();
-      }
-      rows.set(actor.id, { owner_id: actor.id, revision, document });
-      return Response.json(revision);
+      assert.equal(command, "apply");
+      if (current?.revision !== args.revision) return conflict();
+      assert.match(args.digest, /^[0-9a-f]{64}$/);
+      const revision = writeRecords(actor.id, current.document, args.changes);
+      ownerBatches.set(args.id, { id: args.id, revision, baseRevision: args.revision, digest: args.digest,
+        review: args.review, inverse: args.inverse, appliedAt: new Date().toISOString(), reversedAt: null });
+      proposals.set(actor.id, ownerBatches);
+      return Response.json({ id: args.id, revision, replayed: false, reversed: false });
     }
     if (pathname === "/rest/v1/rpc/manage_catalogue_private_notes" && method === "POST") {
       const {expected_revision, new_revision, notes_document} = await request.json();
@@ -330,7 +369,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
     }
     return new Response("Unexpected fixture route", { status: 404 });
   }
-  return { handle, audit, rows, shares, shareControl, archivedFamilies };
+  return { handle, audit, rows, shares, shareControl, archivedFamilies, proposals };
 }
 
 export async function createLocalFixture(t, { logoutDelayMs = 0, relational = false } = {}) {
@@ -375,6 +414,7 @@ export async function createLocalFixture(t, { logoutDelayMs = 0, relational = fa
     rows: supabase.rows,
     audit: supabase.audit,
     shares: supabase.shares,
+    proposals: supabase.proposals,
     shareControl: supabase.shareControl,
     archivedFamilies: supabase.archivedFamilies,
     async request(path, options = {}) {

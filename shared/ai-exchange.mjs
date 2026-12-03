@@ -35,16 +35,20 @@ const validName = value => bounded(value, 100) &&
   [...value].every(c => !/\p{L}/u.test(c) || /\p{Script=Latin}/u.test(c));
 const reference = value => typeof value === "string" && (identifier.test(value) || /^@[A-Za-z0-9]{1,24}$/.test(value));
 
+export const evidenceUrlGuidance = "Use a durable HTTPS evidence URL without credentials, a query string or a fragment, or cite a page with the URL set to null.";
+
+export function durableEvidenceUrl(url) {
+  if (!bounded(url, 700) || /[?#\\]/.test(url) || !/^https:\/\/[^/@]+(?:\/|$)/i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && !!parsed.hostname && !parsed.username && !parsed.password;
+  } catch { return false; }
+}
+
 function validSource(source) {
   if (!exact(source, ["url", "page", "date"])) return false;
   const { url, page, date } = source;
-  if (url !== null) {
-    if (!bounded(url, 700)) return false;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== "https:" || parsed.username || parsed.password) return false;
-    } catch { return false; }
-  }
+  if (url !== null && !durableEvidenceUrl(url)) return false;
   if (page !== null && !bounded(page, 80)) return false;
   if (date !== null) {
     if (typeof date !== "string" || !/^\d{4}-\d\d-\d\d$/.test(date)) return false;
@@ -92,7 +96,7 @@ export function parseProposal(source) {
     throw Error("Choose a JSON proposal under 480 KB.");
   let proposal;
   try { proposal = JSON.parse(source); } catch { throw Error("Enter valid JSON."); }
-  if (!validProposal(proposal)) throw Error("Use a version 1 catalogue AI proposal with supported fields and source evidence.");
+  if (!validProposal(proposal)) throw Error("Use a version 1 catalogue AI proposal with supported fields and source evidence. " + evidenceUrlGuidance);
   return proposal;
 }
 
@@ -182,7 +186,8 @@ export function planProposal(workspace, proposal, selectedIds) {
         current = { ...current, families: [...current.families, family] };
         reserved.add(createdId); reserved.add(variantId);
         familyRefs.set("@" + op.id, createdId); variantRefs.set("@" + op.id, variantId);
-        return { category: target, after: { ...describeFamily(family), ...describeVariant(variant), familyId: createdId, variantId } };
+        return { category: target, product: title, familyId: createdId, variantId,
+          after: { ...describeFamily(family), ...describeVariant(variant) } };
       }
     }
 
@@ -190,7 +195,7 @@ export function planProposal(workspace, proposal, selectedIds) {
     if (!family) throw Error("The product is unavailable. Select its create operation first or refresh the context.");
     if (op.type === "flag") {
       if (!flags.includes(values.reason)) throw Error("Choose a supported review flag.");
-      return { category: family.category, after: { familyId: family.id, flag: values.reason } };
+      return { category: family.category, product: family.name, familyId: family.id, after: { flag: values.reason } };
     }
     if (family.variants.some(variant => variant.ready)) throw Error("Review mixed or Ready products manually to preserve buyer visibility.");
 
@@ -214,7 +219,7 @@ export function planProposal(workspace, proposal, selectedIds) {
         family.variants.map(item => item.id === prior.id ? next : item) });
       editKeys.forEach(key => edits.add(key));
       if (adding) { reserved.add(createdId); variantRefs.set("@" + op.id, createdId); }
-      return { category: family.category, before: prior ? describeVariant(prior) : null,
+      return { category: family.category, familyId: family.id, variantId: next.id, before: prior ? describeVariant(prior) : null,
         after: describeVariant(next), product: family.name };
     }
 
@@ -231,7 +236,7 @@ export function planProposal(workspace, proposal, selectedIds) {
     if (edits.has(editKey)) throw Error("Two selected operations modify the same product field or membership.");
     replaceFamily(family, next);
     edits.add(editKey);
-    return { category: next.category, product: family.name, before: describeFamily(family), after: describeFamily(next) };
+    return { category: next.category, product: family.name, familyId: family.id, before: describeFamily(family), after: describeFamily(next) };
   }
 
   const review = proposal.operations.map(op => {

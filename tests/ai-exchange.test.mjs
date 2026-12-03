@@ -92,28 +92,84 @@ test("30 synthetic families and 120 variants use stable IDs and blank prices", (
   assert.deepEqual(planProposal(workspace, input, operations.map(op => op.id)).workspace, planned.workspace);
 });
 
+test("audit evidence keeps resolved targets across categories and renames", () => {
+  const original = workspace.families[1];
+  const sibling = { ...original, id: "other-draft", category: "Bowls", variants: [{ ...original.variants[0], id: "other-size" }] };
+  const before = { ...workspace, families: [...workspace.families, sibling] };
+  const input = proposal([
+    operation("rename", "normalize-name", { name: "Renamed synthetic bowl" }, { familyId: original.id }),
+    operation("direct", "update-variant", { size: "Medium", brand: null, unit: null }, { familyId: sibling.id, variantId: "other-size" }),
+    operation("new", "create-family", { name: "Another synthetic bowl", category: "Bowls", brand: null, size: "Small", unit: "Box" }),
+    operation("extra", "add-variant", { size: "Large", unit: "Box", brand: null }, { familyId: "@new" }),
+    operation("initial", "update-variant", { size: "Mini", brand: null, unit: null }, { familyId: "@new", variantId: "@new" }),
+    operation("alias", "update-variant", { size: "XL", brand: null, unit: null }, { familyId: "@new", variantId: "@extra" }),
+    operation("flag", "flag", { reason: "missing photo" }, { familyId: "@new" }),
+  ]);
+  const { review } = planProposal(before, input, input.operations.map(op => op.id));
+  assert.ok(review.every(row => !row.issue));
+  const newId = `${batchId}-new`;
+  assert.deepEqual(review.map(({ product, category, familyId, variantId }) => [product, category, familyId, variantId]), [
+    [original.name, "Trays", original.id, undefined], [original.name, "Bowls", sibling.id, "other-size"],
+    ["Another synthetic bowl", "Bowls", newId, `${newId}-v`], ["Another synthetic bowl", "Bowls", newId, `${batchId}-extra`],
+    ["Another synthetic bowl", "Bowls", newId, `${newId}-v`], ["Another synthetic bowl", "Bowls", newId, `${batchId}-extra`],
+    ["Another synthetic bowl", "Bowls", newId, undefined],
+  ]);
+  assert.equal(review[0].after.name, "Renamed synthetic bowl");
+  assert.doesNotMatch(JSON.stringify(review), /QA-private|purchase|overridePhoto|\/api\/photos/);
+});
+
+const sourceProposal = (url, page) => {
+  const rename = operation("rename", "normalize-name", { name: "Synthetic Draft Bowl" }, { familyId: "draft" });
+  rename.fields.name.evidence = [{ url, page, date: null }];
+  return proposal([rename]);
+};
+
+test("evidence accepts clean HTTPS and page citations and rejects sensitive URL components", () => {
+  for (const input of [sourceProposal("https://supplier.example.invalid/catalogue", null), sourceProposal(null, "Page 4")])
+    assert.deepEqual(parseProposal(JSON.stringify(input)), input);
+  for (const url of ["https://user:secret@supplier.example.invalid/catalogue", "https://@supplier.example.invalid/catalogue",
+    "https://supplier.example.invalid/catalogue?token=synthetic", "https://supplier.example.invalid/catalogue#synthetic",
+    "https://supplier.example.invalid/catalogue?", "https://supplier.example.invalid/catalogue#"])
+    assert.throws(() => parseProposal(JSON.stringify(sourceProposal(url, "Page 4"))), /durable HTTPS.*credentials.*query string.*fragment.*cite a page/);
+});
+
 // In-process fake Data API tests real gateway and planner wiring. PostgreSQL
 // RLS and atomicity still require the pinned integration runtime.
 test("gateway rejects stale and cross-owner requests and detects replay", async () => {
-  let document = workspace, head = revision, audit, changesWritten = 0;
+  let document = workspace, head = revision, audit, changesWritten = 0, reversal, workspaceReads = 0;
+  const conflict = () => Response.json({ code: "PT409" }, { status: 409 });
   const env = { SUPABASE_URL: "http://localhost:54321", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_synthetic",
     CATALOGUE_RELATIONAL_ENABLED: "true", CATALOGUE_WORKSPACE_WRITE_KEY: writeKey };
   async function upstream(address, options) {
     const url = new URL(address), signedIn = options.headers.get("Authorization") === "Bearer synthetic-other" ? otherId : ownerId;
     if (url.pathname === "/auth/v1/user") return Response.json({ id: signedIn, role: "authenticated", is_anonymous: false });
     if (url.pathname === "/rest/v1/business_profiles") return Response.json([{ owner_id: signedIn, id: signedIn, business_name: "Synthetic Shop", currency: "INR" }]);
-    if (url.pathname.endsWith("/read_catalogue_records_document"))
+    if (url.pathname.endsWith("/read_catalogue_records_document")) {
+      workspaceReads++;
       return Response.json({ revision: head, document: signedIn === ownerId ? document : { ...workspace, families: [] }, active: true });
+    }
     assert.equal(url.pathname, "/rest/v1/rpc/manage_catalogue_ai_exchange");
     assert.equal(options.headers.get("X-Catalogue-Workspace-Write-Key"), writeKey);
     const { command, args } = JSON.parse(options.body);
     if (command === "inspect") return Response.json(signedIn === ownerId && audit ? audit.review : null);
-    if (command === "replay" && audit?.digest === args.digest) return Response.json({ id: batchId, revision: head, replayed: true });
-    if (args.revision !== head || command === "replay") return Response.json({ code: "PT409" }, { status: 409 });
-    if (command === "reverse") {
-      document = applyRecordChanges(document, audit.inverse);
-      return Response.json({ id: args.id, revision, reversed: true });
+    const saved = signedIn === ownerId && args.id === batchId ? audit : undefined;
+    if (command === "replay") {
+      assert.deepEqual(Object.keys(args).sort(), ["digest", "id", "revision"]);
+      if (!saved) return Response.json(null);
+      if (saved.digest !== args.digest || saved.revision !== args.revision) return conflict();
+      return Response.json({ id: batchId, revision: reversal?.revision ?? nextRevision, replayed: true, reversed: !!reversal });
     }
+    if (command === "reverse") {
+      if (!saved || args.revision !== nextRevision) return conflict();
+      if (reversal) return Response.json(reversal);
+      if (args.revision !== head) return conflict();
+      document = applyRecordChanges(document, audit.inverse);
+      head = "10000000-0000-4000-8000-000000000003";
+      changesWritten++;
+      reversal = { id: args.id, revision: head, reversed: true };
+      return Response.json(reversal);
+    }
+    if (args.revision !== head) return conflict();
     assert.equal(command, "apply");
     assert.ok(args.changes.every(({ kind, remove }) => ["family", "variant", "settings"].includes(kind) && !remove));
     assert.doesNotMatch(JSON.stringify(args.review), /QA-private|purchase|overridePhoto|\/api\/photos/);
@@ -132,19 +188,44 @@ test("gateway rejects stale and cross-owner requests and detects replay", async 
   }
   const selectedIds = ["rename", "size", "flag"];
   const request = { action: "apply", proposal: small, selectedIds };
+  const lookup = { ...request, action: "replay" };
   assert.equal((await send(request, ownerId, "")).status, 401);
   assert.equal((await send(request, "", "synthetic-owner")).status, 403);
   assert.equal((await send(request, ownerId, "synthetic-other")).status, 403);
   assert.equal((await send(request, otherId, "synthetic-other")).status, 422);
   assert.equal((await send({ ...request, selectedIds: ["ready"] })).status, 422);
+  const initialReads = workspaceReads;
+  assert.equal((await send(lookup)).status, 404);
+  assert.equal((await send({ ...lookup, selectedIds: ["rename", "rename"] })).status, 422);
+  const unsafe = await send({ ...lookup, proposal: sourceProposal("https://supplier.example.invalid/catalogue?token=synthetic", "4"), selectedIds: ["rename"] });
+  assert.equal(unsafe.status, 422);
+  assert.match((await unsafe.json()).error, /durable HTTPS/);
+  assert.equal(workspaceReads, initialReads);
+  assert.equal(changesWritten, 0);
+  assert.equal((await send({ action: "reverse", proposalId: batchId, revision })).status, 409);
   assert.equal((await send(request)).status, 200);
   assert.equal(changesWritten, 1);
   assert.equal(document.families[1].name, "Synthetic Draft Bowl");
   assert.equal((await (await send({ ...request, selectedIds: [...selectedIds].reverse() })).json()).replayed, true);
   assert.equal((await send({ ...request, selectedIds: ["rename"] })).status, 409);
+  const readsAfterApply = workspaceReads;
+  assert.deepEqual(await (await send(lookup)).json(), { id: batchId, revision: nextRevision, replayed: true, reversed: false });
+  const changed = await send({ ...lookup, selectedIds: ["rename"] });
+  assert.equal(changed.status, 409);
+  assert.match((await changed.json()).error, /different proposal content or selected operations/);
+  assert.equal((await send(lookup, otherId, "synthetic-other")).status, 404);
+  assert.equal(workspaceReads, readsAfterApply);
   assert.equal(changesWritten, 1);
   assert.equal((await send(undefined, otherId, "synthetic-other", "?batch=" + batchId)).status, 404);
   assert.equal((await send({ action: "reverse", proposalId: batchId, revision })).status, 409);
-  assert.equal((await (await send({ action: "reverse", proposalId: batchId, revision: head })).json()).reversed, true);
+  const reverse = { action: "reverse", proposalId: batchId, revision: nextRevision };
+  assert.equal((await send(reverse, otherId, "synthetic-other")).status, 409);
+  assert.equal((await (await send(reverse)).json()).reversed, true);
   assert.deepEqual(document, workspace);
+  head = "10000000-0000-4000-8000-000000000004";
+  assert.deepEqual(await (await send(reverse)).json(), reversal);
+  assert.deepEqual(await (await send(lookup)).json(), { ...reversal, replayed: true });
+  assert.equal((await send({ ...reverse, revision: reversal.revision })).status, 409);
+  assert.equal(changesWritten, 2);
+  assert.equal(head, "10000000-0000-4000-8000-000000000004");
 });

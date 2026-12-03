@@ -51,7 +51,7 @@ begin
     return (select review from catalogue_private.ai_exchange_batches
       where owner_id = owner and id = (args ->> 'id')::uuid);
   end if;
-  if command not in ('apply', 'replay', 'reverse') then
+  if command is null or command not in ('apply', 'replay', 'reverse') then
     raise exception 'Invalid proposal command' using errcode = '23514';
   end if;
 
@@ -60,26 +60,44 @@ begin
   if batch_id is null or expected is null then
     raise exception 'Invalid proposal identity' using errcode = '23514';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended(owner::text, 0));
+  if command in ('apply', 'replay') and
+      not coalesce((args ->> 'digest') ~ '^[0-9a-f]{64}$' and jsonb_typeof(args -> 'digest') = 'string', false) then
+    raise exception 'Invalid proposal digest' using errcode = '23514';
+  end if;
+  if command = 'replay' then
+    -- Receipt lookups need only the committed audit row, independent of the current head.
+    if args is distinct from jsonb_build_object('id', batch_id, 'revision', expected, 'digest', args ->> 'digest') then
+      raise exception 'Invalid receipt lookup' using errcode = '23514';
+    end if;
+  else
+    perform pg_advisory_xact_lock(hashtextextended(owner::text, 0));
+  end if;
   select * into batch from catalogue_private.ai_exchange_batches where owner_id = owner and id = batch_id;
   if command <> 'reverse' and found then
-    if batch.digest is distinct from args ->> 'digest' then
+    if batch.digest is distinct from args ->> 'digest' or batch.base_revision is distinct from expected then
       raise exception 'Proposal identity already used' using errcode = 'PT409';
     end if;
     return jsonb_build_object('id', batch.id, 'revision', coalesce(batch.reversed_revision, batch.applied_revision),
       'replayed', true, 'reversed', batch.reversed_at is not null);
   end if;
+  if command = 'replay' then return null; end if;
+
+  if command = 'reverse' then
+    if batch.id is null or batch.applied_revision is distinct from expected then
+      raise exception 'Proposal can only be reversed at its applied revision' using errcode = 'PT409';
+    end if;
+    if batch.reversed_at is not null then
+      return jsonb_build_object('id', batch.id, 'revision', batch.reversed_revision, 'reversed', true);
+    end if;
+  end if;
 
   select revision into current_revision from catalogue_private.relational_heads
     where owner_id = owner and active;
-  if current_revision is null or expected is distinct from current_revision or command = 'replay' then
+  if current_revision is null or expected is distinct from current_revision then
     raise exception 'Workspace revision mismatch' using errcode = 'PT409';
   end if;
 
   if command = 'reverse' then
-    if batch.id is null or batch.reversed_at is not null or batch.applied_revision is distinct from current_revision then
-      raise exception 'Proposal can only be reversed at its applied revision' using errcode = 'PT409';
-    end if;
     next_revision := case when jsonb_array_length(batch.inverse) = 0 then current_revision
       else catalogue_private.write_record_workspace(current_revision, null, batch.inverse) end;
     if next_revision is null then raise exception 'Workspace revision mismatch' using errcode = 'PT409'; end if;

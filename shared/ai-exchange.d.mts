@@ -12,12 +12,14 @@ export type Proposal = {
 };
 export type ReviewRow = {
   id: string; type: string; category: string | null; selected: boolean;
-  product?: string; fields?: Record<string, ProposalField>;
+  product?: string; familyId?: string; variantId?: string; fields?: Record<string, ProposalField>;
   before?: Record<string, string | string[] | null> | null;
   after?: Record<string, string | string[] | null>;
   issue?: string; warning?: string;
 };
 export const maxProposalBytes: number;
+export const evidenceUrlGuidance: string;
+export function durableEvidenceUrl(url: unknown): boolean;
 export function validProposal(value: unknown): value is Proposal;
 export function parseProposal(source: string): Proposal;
 export function planProposal(workspace: Workspace, proposal: Proposal, selectedIds: string[]): {

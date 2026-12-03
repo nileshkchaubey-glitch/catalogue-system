@@ -122,3 +122,30 @@ test("only photo preparation accepts a larger body and still uses the current re
   assert.equal((await manage({ ...args, filler: "x".repeat(220_000) }, unexpected)).status, 400);
   assert.equal((await openBuyerShare(request({ token: "a".repeat(64), filler: "x".repeat(5000) }, "shared"), unexpected)).status, 404);
 });
+
+test("owner preparation returns the actual revision and content scope without changing buyer payload", async () => {
+  const revision = "c0000000-0000-4000-8000-000000000001";
+  const owner = { profile: { business_name: "Fixture" } };
+  let preparations = 0;
+  const rpc = async (url, { body }) => {
+    if (url.endsWith("read_catalogue_records_document")) return Response.json({ document: workspace, revision, active: true });
+    const { command, args } = JSON.parse(body);
+    assert.equal(command, "prepare");
+    assert.equal(args.revision, revision);
+    assert.deepEqual(args.payload, project(photos));
+    preparations++;
+    return Response.json({ id: revision, expiresAt: "2026-12-04T00:00:00Z" });
+  };
+  const prepare = expectedRevision => manageBuyerShare(new Request("https://example.invalid/api/shares", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "prepare", collection: "Selected", days: 7, photos, expectedRevision }),
+  }), rpc, owner);
+  assert.equal((await prepare("earlier-revision")).status, 409);
+  assert.equal(preparations, 0);
+  const response = await prepare(revision);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(preparations, 1);
+  assert.match(result.token, /^[a-f0-9]{64}$/);
+  assert.deepEqual(result.preparation, { revision, content: "collection:Selected", days: 7, photos: true });
+});
