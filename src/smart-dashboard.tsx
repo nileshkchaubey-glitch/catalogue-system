@@ -209,6 +209,15 @@ export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,
   const [actionsFirst, setActionsFirst] = useState(() => readDock(layoutKey) === "top");
   const columnsKey = "xl.catalogue.dashboard.columns.v1." + ownerId;
   const [stackPanels, setStackPanels] = useState(() => readDock(columnsKey) === "top");
+  const readinessKey = "xl.catalogue.dashboard.readiness.v1." + ownerId;
+  const quickKey = "xl.catalogue.dashboard.quick.v1." + ownerId;
+  const [minimizeReadiness, setMinimizeReadiness] = useState(() => readDock(readinessKey) === "top");
+  const [minimizeQuick, setMinimizeQuick] = useState(() => readDock(quickKey) === "top");
+  function updateMinimization(panel: "readiness" | "quick", minimized: boolean) {
+    if (panel === "readiness") setMinimizeReadiness(minimized);
+    else setMinimizeQuick(minimized);
+    storePosition(panel === "readiness" ? readinessKey : quickKey, minimized ? "top" : "bottom");
+  }
   function updatePanelColumns(stack: boolean) {
     setStackPanels(stack);
     storePosition(columnsKey, stack ? "top" : "bottom");
@@ -247,16 +256,21 @@ export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,
     {label:"Collections",value:workspace.collections.length,detail:"Catalogue groups",Icon:LibraryBig,tone:"action",run:collections},
     {label:"Customers",value:workspace.customers.length,detail:"Saved contacts",Icon:Users,tone:"action",run:customers}
   ];
-  const readiness = <section key="readiness" className="smart-panel smart-readiness"><div><p className="smart-eyebrow">BUYER READINESS</p><h2>{percent}% ready</h2><p>{ready.length} of {variants.length} variants verified with photos</p></div><ReadinessProgress percent={percent}/><div className="smart-progress-foot"><span>{unverified.length} awaiting review</span><button type="button" className="secondary" disabled={!variants.length} onClick={review}>Review catalogue</button></div><small>Rate completeness is tracked separately. Missing counts may overlap.</small></section>;
-  const quickActions = <section key="quick" className="smart-panel smart-quick"><header><div><p className="smart-eyebrow">CREATE & SHARE</p><h2>Quick actions</h2></div></header><div className="smart-action-grid"><button type="button" className="secondary" onClick={board}>Visual product board</button><button type="button" className="secondary" onClick={builder}>Catalogue builder</button><button type="button" className="secondary" onClick={importProducts}>Import products</button><button type="button" className="secondary ai-entry-action" onClick={aiImport}>AI-assisted import</button><button type="button" className="secondary ai-entry-action" disabled={!records} onClick={evidence}>Source evidence review</button><button type="button" className="secondary" disabled={!records} onClick={photos}>Add photos</button><button type="button" className="secondary" disabled={!rateMissing.length} onClick={()=>rates(rateMissing.map(v=>v.id))}>Fill missing rates</button><button type="button" className="primary" disabled={!records||!ready.length} onClick={share}><Send size={16}/> Share catalogue</button></div></section>;
+  const readiness = <section key="readiness" className="smart-panel smart-readiness"><div><p className="smart-eyebrow">BUYER READINESS</p><h2>{percent}% ready</h2><p>{ready.length} of {variants.length} variants verified with photos</p></div>{!minimizeReadiness && <><ReadinessProgress percent={percent}/><div className="smart-progress-foot"><span>{unverified.length} awaiting review</span><button type="button" className="secondary" disabled={!variants.length} onClick={review}>Review catalogue</button></div><small>Rate completeness is tracked separately. Missing counts may overlap.</small></>}</section>;
+  const quickActions = <section key="quick" className="smart-panel smart-quick"><header><div><p className="smart-eyebrow">CREATE & SHARE</p><h2>Quick actions</h2></div></header>{!minimizeQuick && <div className="smart-action-grid"><button type="button" className="secondary" onClick={board}>Visual product board</button><button type="button" className="secondary" onClick={builder}>Catalogue builder</button><button type="button" className="secondary" onClick={importProducts}>Import products</button><button type="button" className="secondary ai-entry-action" onClick={aiImport}>AI-assisted import</button><button type="button" className="secondary ai-entry-action" disabled={!records} onClick={evidence}>Source evidence review</button><button type="button" className="secondary" disabled={!records} onClick={photos}>Add photos</button><button type="button" className="secondary" disabled={!rateMissing.length} onClick={()=>rates(rateMissing.map(v=>v.id))}>Fill missing rates</button><button type="button" className="primary" disabled={!records||!ready.length} onClick={share}><Send size={16}/> Share catalogue</button></div>}</section>;
   return <main className="workspace-page smart-dashboard">
     <header className="smart-dashboard-heading"><div><p className="smart-eyebrow">CATALOGUE PRODUCTION</p><h1>Dashboard</h1><p>Everything you need to prepare, review and share your catalogue.</p></div><div className="smart-dashboard-actions">
       {loaded && <MoreMenu name="Dashboard layout" actions={[
         { label: actionsFirst ? "Show readiness first" : "Show quick actions first", run: () => updatePanelOrder(!actionsFirst) },
         { label: stackPanels ? "Show panels side by side" : "Stack panels", run: () => updatePanelColumns(!stackPanels) },
-        { label: "Reset dashboard layout", disabled: !actionsFirst && !stackPanels && dock === "bottom", run: () => {
+        { label: minimizeReadiness ? "Expand readiness" : "Minimize readiness", run: () => updateMinimization("readiness", !minimizeReadiness) },
+        { label: minimizeQuick ? "Expand quick actions" : "Minimize quick actions", run: () => updateMinimization("quick", !minimizeQuick) },
+        { label: "Reset dashboard layout",
+          disabled: !actionsFirst && !stackPanels && !minimizeReadiness && !minimizeQuick && dock === "bottom", run: () => {
           updatePanelOrder(false);
           updatePanelColumns(false);
+          updateMinimization("quick", false);
+          updateMinimization("readiness", false);
           updateDock("bottom");
         } },
       ]} />}

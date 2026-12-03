@@ -105,7 +105,11 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    await page.click(button("Stack panels"));
    assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').dataset.stack"),"true");
    await page.click(el('[aria-label="Dashboard layout"]'));
+   await page.click(button("Minimize quick actions"));
+   assert.equal(await page.visible(button("Visual product board")),false);
+   await page.click(el('[aria-label="Dashboard layout"]'));
    await page.click(button("Reset dashboard layout"));
+   assert.equal(await page.visible(button("Visual product board")),true);
    assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').dataset.stack"),"false");
    assert.equal(await page.evaluate("document.querySelector('.smart-dashboard-mid').firstElementChild.classList.contains('smart-readiness')"),true);
    await page.click(navButton("Send"));await waitFor(()=>page.visible(el(".send-page")),"send");

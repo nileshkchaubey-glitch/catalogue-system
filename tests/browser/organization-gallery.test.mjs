@@ -42,6 +42,7 @@ test("gallery actions preview, reorder, confirm removal and restore the previous
   await page.key("Escape");
   await waitFor(async()=>!await page.visible(selector("dialog.gallery-preview[open]")),"preview closed");
   assert.equal(await page.evaluate("document.querySelector('dialog.smart-edit-drawer')?.open"),true,"Escape closes only the preview");
+  assert.equal(await page.visible(selector("dialog[data-confirm][open]")),false,"Escape does not request discarding the editor draft");
   await page.click(actions(2));
   await page.click(button("Set cover","[role=menu]"));
   await page.click(button("Confirm","dialog[data-confirm]"));

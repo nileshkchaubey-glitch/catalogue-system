@@ -90,6 +90,7 @@ export function Dialog({
       className={className}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         close();
       }}
       aria-label={title}
