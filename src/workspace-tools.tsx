@@ -55,9 +55,9 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
     finally { setBusy(false); }
   }
   return <form className="fields" onSubmit={event => { event.preventDefault(); void submit(); }}>
-    <p>Paste Name, international phone number, and an optional collection from a spreadsheet. Confirm consent individually before preparing a quotation.</p>
+    <p>Paste Name, international phone number, Collection, City, Area, Business Type, and Customer Status from a spreadsheet (last five columns optional). Confirm consent individually before preparing a quotation.</p>
     {review ? <section className="checks" aria-label="Customers to import">
-      {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}</p>)}
+      {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}{[customer.businessType,customer.area,customer.city,customer.customerStatus].filter(Boolean).map(value=>" · "+value).join("")}</p>)}
     </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":"missing"} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
     {issue && <p role="alert">{issue}</p>}
     <footer>{review && <button className="secondary" type="button" disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}

@@ -1,4 +1,5 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
+import { validCustomerBusiness } from "../shared/customer-business.mjs";
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
@@ -153,7 +154,7 @@ export function valid(doc) {
         name(c.name) &&
         /^\d{8,15}$/.test(c.phone) &&
         (c.collection === FULL || groups.includes(c.collection)) &&
-        typeof c.consent === "boolean",
+        typeof c.consent === "boolean" && validCustomerBusiness(c),
     ) &&
     unique(doc.customers.map((c) => c.id)) &&
     unique(doc.customers.map((c) => c.phone)) &&

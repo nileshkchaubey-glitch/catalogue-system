@@ -207,6 +207,19 @@ async function addCustomer(page, name) {
   assert.equal(await page.evaluate("document.activeElement.type"), "tel");
   await page.type("000000000");
   await page.key("Tab");
+  assert.equal(await page.evaluate("document.activeElement.name"), "businessType");
+  await page.evaluate('(()=>{const s=document.activeElement;s.value="Cafe";s.dispatchEvent(new Event("change",{bubbles:true}))})()');
+  await page.key("Tab");
+  assert.equal(await page.evaluate("document.activeElement.name"), "city");
+  await page.type("Surat");
+  await page.key("Tab");
+  assert.equal(await page.evaluate("document.activeElement.name"), "area");
+  await page.type("Vesu");
+  await page.key("Tab");
+  assert.equal(await page.evaluate("document.activeElement.name"), "customerStatus");
+  assert.equal(await page.evaluate("document.activeElement.value"), "New Customer");
+  await page.evaluate('(()=>{const s=document.activeElement;s.value="Running Customer";s.dispatchEvent(new Event("change",{bubbles:true}))})()');
+  await page.key("Tab");
   assert.equal(await page.evaluate("document.activeElement.tagName"), "SELECT");
   await page.key("Tab");
   assert.equal(await page.evaluate("document.activeElement.type"), "checkbox");
@@ -217,6 +230,8 @@ async function addCustomer(page, name) {
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Save customer");
   await page.key("Enter");
   await expectVisible(page, rendered(name), "saved customer row");
+  await expectVisible(page, rendered("Cafe · Vesu · Surat"), "business details visible");
+  await expectVisible(page, rendered("Running Customer"), "status visible");
   await waitFor(async () => !(await page.visible('document.querySelector("dialog[open]")')), "saved dialog closes");
   assert.equal(await page.visible('document.activeElement.textContent.trim() === "Add customer"'), true);
 }
@@ -251,6 +266,23 @@ test("Chromium desktop and mobile owner workflows with synthetic Supabase", { ti
       await expectVisible(page, button("Sign out"), "session restored on reload");
       await page.click(button("Customers"));
       await expectVisible(page, rendered(viewport.label), "saved customer restored on reload");
+      assert.equal(await page.evaluate('document.querySelector(".customer-row .customer-status-tag")?.textContent'), "Running Customer");
+      const filterStatus = value => page.evaluate('(()=>{const s=document.querySelector(".customer-status-filter select");s.value='+JSON.stringify(value)+';s.dispatchEvent(new Event("change",{bubbles:true}))})()');
+      await filterStatus("New Customer");
+      await waitFor(()=>page.evaluate('document.querySelectorAll(".customer-row").length===0'), "new filter excludes running");
+      await filterStatus("Running Customer");
+      await expectVisible(page, rendered(viewport.label), "running filter restores customer");
+      await page.click('document.querySelector(".customer-row .edit-action")');
+      await expectVisible(page, 'document.querySelector("dialog[open] select[name=customerStatus]")', "edit customer status");
+      assert.equal(await page.evaluate('document.querySelector("dialog input[name=area]").value'),"Vesu");
+      await page.evaluate('(()=>{const s=document.querySelector("dialog select[name=customerStatus]");s.value="New Customer";s.dispatchEvent(new Event("change",{bubbles:true}))})()');
+      await page.click(button("Save customer"));
+      await waitFor(()=>page.evaluate('!document.querySelector("dialog[open]")'), "status update saved");
+      assert.equal(app.rows.get(viewport.owner.id).document.customers.find(c=>c.name===viewport.label).customerStatus,"New Customer");
+      await filterStatus("New Customer");
+      await expectVisible(page, rendered(viewport.label), "updated status filter");
+      assert.equal(await page.evaluate('document.querySelector(".customer-row .customer-status-tag")?.textContent'), "New Customer");
+      assert.equal(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
       if (viewport.mobile) {
         assert.equal(await page.visible(rendered("Desktop fixture customer")), false);
         assert.equal(await page.evaluate(`fetch(${JSON.stringify(photoRoute)}).then(r => r.status)`), 404);

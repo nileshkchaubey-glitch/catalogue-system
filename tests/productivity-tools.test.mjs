@@ -36,3 +36,20 @@ test("private extraction jobs retain explicit unknowns and reject unsupported ev
   assert.equal(validPrivateProductivity({ extractionJobs: [job] }), true);
   assert.equal(validPrivateProductivity({ extractionJobs: [job, { ...job, id: "job-b" }] }), false);
 });
+
+test("customer business fields are optional, validated, and survive import and record persistence", async()=>{
+  const {valid}=await import("../server/worker.mjs");
+  const {recordChanges,applyRecordChanges}=await import("../shared/workspace-records.mjs");
+  const ws={schema:3,departments:{Samples:["Sample category"]},collections:[],families:[],customers:[]};
+  const [customer]=parseCustomers("Name\tPhone\tCollection\tCity\tArea\tBusiness Type\tCustomer Status\nSynthetic Cafe\t000000001\t\tSurat\tVesu\tcafe\trunning customer",ws);
+  assert.deepEqual([customer.city,customer.area,customer.businessType,customer.customerStatus,customer.consent],["Surat","Vesu","Cafe","Running Customer",false]);
+  const next={...ws,customers:[customer]};
+  assert.equal(valid(next),true);
+  assert.deepEqual(applyRecordChanges(ws,recordChanges(ws,next)),next);
+  assert.equal(valid({...ws,customers:[{...customer,businessType:"Unknown"}]}),false);
+  assert.equal(valid({...ws,customers:[{...customer,city:123}]}),false);
+  assert.equal(valid({...ws,customers:[{...customer,customerStatus:"fake"}]}),false);
+  assert.throws(()=>parseCustomers("Another\t000000002\t\tSurat\tVesu\tUnknown",ws),/invalid city, area or business type/);
+  const [legacy]=parseCustomers("Legacy\t000000003",ws);
+  assert.equal(valid({...ws,customers:[legacy]}),true);
+});

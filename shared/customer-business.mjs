@@ -1,0 +1,4 @@
+export const BUSINESS_TYPES=Object.freeze(["Kirana / Grocery","Supermarket","Retail Shop","Wholesale / Distributor","Hotel","Restaurant","Cafe","Bakery","Cloud Kitchen","Caterer","Canteen","Tiffin Service","Street Food / Tea Stall","Industrial / Corporate","Other"]);
+export const validCustomerLocation=value=>value===undefined||(typeof value==="string"&&value.length<=80&&value===value.trim()&&!/[\x00-\x1f\x7f]/.test(value)&&[...value].every(c=>!/\p{L}/u.test(c)||/\p{Script=Latin}/u.test(c)));
+export const CUSTOMER_STATUSES=Object.freeze(["New Customer","Running Customer"]);
+export const validCustomerBusiness=c=>validCustomerLocation(c.city)&&validCustomerLocation(c.area)&&(c.businessType===undefined||c.businessType===""||BUSINESS_TYPES.includes(c.businessType))&&(c.customerStatus===undefined||c.customerStatus===""||CUSTOMER_STATUSES.includes(c.customerStatus));

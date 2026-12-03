@@ -4,6 +4,7 @@ import { english, digits, money, featuredCollection, fullCatalog } from "./model
 import type { Product, Customer, Collection } from "./model";
 import { normalizeRate, validPrice } from "./pricing";
 import { aboveMrp } from "../shared/mrp.mjs";
+import { BUSINESS_TYPES, CUSTOMER_STATUSES, validCustomerBusiness, validCustomerLocation } from "../shared/customer-business.mjs";
 type Submit<T> = (value: T) => Promise<void>;
 function Footer({
   busy,
@@ -46,6 +47,7 @@ export function CustomerForm({
       id: crypto.randomUUID(),
       name: "",
       phone: "",
+      customerStatus: "New Customer",
       collection: collections.includes(featuredCollection) ? featuredCollection : fullCatalog,
       consent: false,
     },
@@ -61,9 +63,11 @@ export function CustomerForm({
       );
     if (!c.name.trim() || !english(c.name))
       return E("Enter the customer or business name in English.");
+    const next = { ...c, name: c.name.trim(), phone, city: (c.city ?? "").trim(), area: (c.area ?? "").trim(), businessType: c.businessType ?? "", customerStatus: c.customerStatus ?? "" };
+    if (!validCustomerBusiness(next)) return E("Enter a valid city, area, business type and customer status in English.");
     B(true);
     try {
-      await onSave({ ...c, name: c.name.trim(), phone });
+      await onSave(next);
       close();
     } catch (e) {
       E((e as Error).message);
@@ -93,6 +97,23 @@ export function CustomerForm({
           placeholder="+91"
           onChange={(e) => set({ ...c, phone: e.target.value })}
         />
+      </label>
+      <label>
+        Business type <small>Optional</small>
+        <select name="businessType" value={c.businessType ?? ""} data-field-state={c.businessType?"filled":"optional"} onChange={e=>set({...c,businessType:e.target.value})}>
+          <option value="">Select business type</option>
+          {BUSINESS_TYPES.map(type=><option key={type}>{type}</option>)}
+        </select>
+      </label>
+      <div className="customer-location-fields">
+        <label>City <small>Optional</small><input name="city" maxLength={80} autoComplete="address-level2" placeholder="e.g. Surat" value={c.city ?? ""} data-field-state={c.city?.trim()?(validCustomerLocation(c.city.trim())?"filled":"invalid"):"optional"} onChange={e=>set({...c,city:e.target.value})}/></label>
+        <label>Area <small>Optional</small><input name="area" maxLength={80} placeholder="e.g. Vesu" value={c.area ?? ""} data-field-state={c.area?.trim()?(validCustomerLocation(c.area.trim())?"filled":"invalid"):"optional"} onChange={e=>set({...c,area:e.target.value})}/></label>
+      </div>
+      <label>Customer status
+        <select name="customerStatus" value={c.customerStatus ?? ""} data-field-state={c.customerStatus?"filled":"optional"} onChange={e=>set({...c,customerStatus:e.target.value})}>
+          <option value="">Not classified</option>
+          {CUSTOMER_STATUSES.map(status=><option key={status}>{status}</option>)}
+        </select>
       </label>
       <label>
         Preferred collection

@@ -1,4 +1,5 @@
 import { labels } from "./labels";
+import { CUSTOMER_STATUSES } from "../shared/customer-business.mjs";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -166,6 +167,7 @@ function App({ profile, signOut, checkSession }: {
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
   const [boardOnOpen,setBoardOnOpen]=useState(false);
   const [shareGroup,setShareGroup]=useState("");
+  const [customerStatusFilter,setCustomerStatusFilter]=useState("");
   const [data, S] = useState<Workspace>(empty),
     [revision, R] = useState(""),
     [issue, E] = useState(""),
@@ -181,6 +183,7 @@ function App({ profile, signOut, checkSession }: {
   const directorySearch = useRef<HTMLInputElement>(null);
   function clearSearch() {
     Q("");
+    setCustomerStatusFilter("");
     directorySearch.current?.focus();
   }
   const products = data.families.flatMap(variantsOf);
@@ -372,7 +375,7 @@ function App({ profile, signOut, checkSession }: {
       matches(key) ||
       (isLibrary && departments[key].some((cat) => matches(cat))),
   );
-  const visibleCustomers = data.customers.filter(c => matches(c.name + " " + c.phone));
+  const visibleCustomers = data.customers.filter(c => (!customerStatusFilter||(c.customerStatus||"Not classified")===customerStatusFilter)&&matches([c.name,c.phone,c.city,c.area,c.businessType,c.customerStatus].filter(Boolean).join(" ")));
   const hasProduct = data.families.some(family => family.id && family.name.trim() && family.variants.some(variant => variant.id));
   const steps = [
     { title: labels.guide.product, action: labels.guide.addFirstProduct, done: hasProduct,
@@ -613,7 +616,7 @@ function App({ profile, signOut, checkSession }: {
                   </h2>
                   <small>
                     {tab === labels.customers
-                      ? search ? `${visibleCustomers.length} of ${data.customers.length} contacts` : quantity(data.customers.length, "contact")
+                      ? (search || customerStatusFilter) ? `${visibleCustomers.length} of ${data.customers.length} contacts` : quantity(data.customers.length, "contact")
                       : tab === labels.rates
                         ? search ? `${filtered.length} of ${products.length} variants` : quantity(filtered.length, "variant")
                         : search
@@ -655,7 +658,7 @@ function App({ profile, signOut, checkSession }: {
                   set={Q}
                   placeholder={
                     tab === labels.customers
-                      ? "Search by name or number"
+                      ? "Search name, phone, city, area or type"
                       : isLibrary
                         ? "Find a category or product"
                         : "Search products"
@@ -759,6 +762,7 @@ function App({ profile, signOut, checkSession }: {
                 )}
               {tab === labels.customers && (
                 <div className="rows">
+                  <div className="customer-status-filter"><label>Customer status <select aria-label="Filter customer status" value={customerStatusFilter} onChange={e=>setCustomerStatusFilter(e.target.value)}><option value="">All customers ({data.customers.length})</option>{[...CUSTOMER_STATUSES,"Not classified"].map(status=><option key={status} value={status}>{status} ({data.customers.filter(c=>(c.customerStatus||"Not classified")===status).length})</option>)}</select></label></div>
                   {visibleCustomers.map(c => (
                     <div className="row customer-row" key={c.id}>
                       <div className="row-identity">
@@ -766,6 +770,8 @@ function App({ profile, signOut, checkSession }: {
                         <div className="grow">
                           <b>{c.name}</b>
                           <small>+{c.phone} · {c.collection}</small>
+                          {(c.businessType || c.city || c.area) && <small className="customer-business-details">{[c.businessType,c.area,c.city].filter(Boolean).join(" · ")}</small>}
+                          <span className="customer-status-tag" data-status={c.customerStatus || "unclassified"}>{c.customerStatus || "Not classified"}</span>
                           <span className="readiness" data-ready={c.consent}>
                             {c.consent ? "WhatsApp consent recorded" : "WhatsApp consent pending"}
                           </span>

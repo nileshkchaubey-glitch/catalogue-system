@@ -60,6 +60,10 @@ export type Customer = {
   id: string;
   name: string;
   phone: string;
+  city?: string;
+  area?: string;
+  businessType?: string;
+  customerStatus?: string;
   collection: Collection;
   consent: boolean;
 };
