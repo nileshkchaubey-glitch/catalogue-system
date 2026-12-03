@@ -1,5 +1,5 @@
 import { effectiveMedia, restoreArchivedVariant } from "../shared/brands.mjs";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import type {RefObject} from "react";
 import {applyPhotoAssignments,targetId} from "./photo-assignments";
 import type {PhotoAssignment,PhotoTarget} from "./photo-assignments";
@@ -10,29 +10,32 @@ import { uploadImage } from "./model";
 import { parseCustomers } from "./features/customer-import";
 import { ExtractionReview } from "./features/product-entry/ExtractionReview";
 import { AIProviderManager } from "./features/product-entry/AIProviderManager";
+import { ArchiveProducts } from "./features/catalogue-browser/ArchiveProducts";
+import { sameValue } from "../shared/workspace-records.mjs";
 
 type Save = (workspace: Workspace, message: string) => Promise<void>;
 const toggle = (ids: string[], id: string, on: boolean) => on ? [...ids, id] : ids.filter(value => value !== id);
 const message = (error: unknown) => error instanceof Error ? error.message : "Could not complete this operation.";
 
-function ProductSelection({ workspace, chosen, pick }: { workspace: Workspace; chosen: string[]; pick: (ids: string[]) => void }) {
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+type SelectionPosition={search:string;page:number};
+function ProductSelection({ workspace, chosen, pick, disabled=false, position, setPosition }: { workspace: Workspace; chosen: string[]; pick: (ids: string[]) => void; disabled?:boolean; position:SelectionPosition;setPosition:(value:SelectionPosition)=>void }) {
+  const {search}=position;
   const matches = workspace.families.filter(item => `${item.name} ${item.category}`.toLowerCase().includes(search.toLowerCase().trim()));
   const pageSize = 30;
-  return <fieldset className="sizebox">
+  const page=Math.min(position.page,Math.max(0,Math.ceil(matches.length/pageSize)-1));
+  return <fieldset className="sizebox" disabled={disabled}>
     <legend>Choose products</legend>
-    <label>Find products<input value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
+    <label>Find products<input value={search} onChange={event => { setPosition({search:event.target.value,page:0}); pick([]); }} /></label>
     <div className="top-actions"><button type="button" className="link" disabled={!matches.length}
-      onClick={() => pick([...new Set([...chosen, ...matches.map(item => item.id)])])}>Select all matches</button>
+      onClick={() => pick(matches.map(item => item.id))}>Select all matches</button>
       <button type="button" className="link" disabled={!chosen.length} onClick={() => pick([])}>Clear selection</button></div>
-    <p>{chosen.length} selected</p>
+    <p>{chosen.length} selected · {matches.length} matching products</p><small>Changing search clears selection. Select all matches includes products on every page.</small>
     <div className="checks">{matches.slice(page * pageSize, (page + 1) * pageSize).map(item =>
       <label className="check" key={item.id}><input type="checkbox" checked={chosen.includes(item.id)}
         onChange={event => pick(toggle(chosen, item.id, event.target.checked))} />{item.name} · {item.category}</label>)}</div>
     {matches.length > pageSize && <div className="top-actions">
-      <button type="button" className="secondary" disabled={!page} onClick={() => setPage(page - 1)}>Previous products</button>
-      <button type="button" className="secondary" disabled={(page + 1) * pageSize >= matches.length} onClick={() => setPage(page + 1)}>More products</button>
+      <button type="button" className="secondary" disabled={!page} onClick={() => setPosition({...position,page:page-1})}>Previous products</button>
+      <button type="button" className="secondary" disabled={(page + 1) * pageSize >= matches.length} onClick={() => setPosition({...position,page:page+1})}>More products</button>
     </div>}
   </fieldset>;
 }
@@ -82,34 +85,55 @@ function Health({ workspace, edit, images }: { workspace: Workspace; edit: (fami
   </div>;
 }
 
-function BulkCollections({ workspace, save }: { workspace: Workspace; save: Save }) {
+function BulkCollections({ workspace, save, formRef }: { workspace: Workspace; save: Save; formRef?:RefObject<HTMLFormElement|null> }) {
   const [group, setGroup] = useState(workspace.collections[0] ?? "");
   const [mode, setMode] = useState("add");
   const [chosen, pick] = useState<string[]>([]);
+  const [position,setPosition]=useState<SelectionPosition>({search:"",page:0});
+  const [review, setReview]=useState<{ids:string[];group:string;mode:string;products:Family[]}|null>(null);
+  const [reviewPage,setReviewPage]=useState(0);
   const [state, setState] = useState("");
   const [busy, setBusy] = useState(false);
+  const saving=useRef(false);
+  const selected=new Set(chosen);
+  const products=workspace.families.filter(f=>selected.has(f.id));
+  const changed=products.filter(f=>f.collections.includes(group)!==(mode==="add"));
+  const stale=!!review&&(!workspace.collections.includes(review.group)||!sameValue(products,review.products)||!sameValue(chosen,review.ids)||group!==review.group||mode!==review.mode);
+  const next={...workspace,families:workspace.families.map(f=>!selected.has(f.id)||f.collections.includes(group)===(mode==="add")?f:{...f,collections:mode==="add"?[...f.collections,group]:f.collections.filter(c=>c!==group)})};
+  const tooLarge=changed.length>1000;
+  const pages=Math.max(1,Math.ceil(changed.length/30)), currentPage=Math.min(reviewPage,pages-1);
   async function apply() {
-    if (busy || !group || !chosen.length) return;
-    if (!await confirmAction(`${mode === "add" ? "Add" : "Remove"} ${chosen.length} selected products ${mode === "add" ? "to" : "from"} ${group}?`)) return;
-    setBusy(true); setState("");
-    try {
-      const selected = new Set(chosen);
-      const families = workspace.families.map(family => !selected.has(family.id) ? family : { ...family,
-        collections: mode === "add" ? [...new Set([...family.collections, group])] : family.collections.filter(item => item !== group) });
-      await save({ ...workspace, families }, "Collection membership updated.");
-      pick([]);
-    } catch (error) { setState(message(error)); }
-    finally { setBusy(false); }
+    if(busy||saving.current||!workspace.collections.includes(group)||!changed.length||products.length!==selected.size||stale||tooLarge)return;
+    setState("");
+    if(!review){setReview({ids:[...chosen],group,mode,products:structuredClone(products)});setReviewPage(0);return;}
+    saving.current=true;setBusy(true);
+    try{
+      await save(next,"Collection membership updated.");
+      pick([]);setReview(null);
+    }catch(error){setState(message(error));}
+    finally{saving.current=false;setBusy(false);}
   }
-  return <form className="fields" onSubmit={event => { event.preventDefault(); void apply(); }}>
-    <div className="pair"><label>Collection<select value={group} onChange={event => setGroup(event.target.value)}>
-      {workspace.collections.map(item => <option key={item}>{item}</option>)}
-    </select></label><label>Operation<select value={mode} onChange={event => setMode(event.target.value)}>
+  return <form ref={formRef} data-dirty={!!chosen.length||!!review} data-working={busy} className="fields" onSubmit={event=>{event.preventDefault();void apply();}}>
+    {!review?<><div className="pair"><label>Collection<select value={group} disabled={busy} onChange={event=>{setGroup(event.target.value);setState("");}}>
+      <option value="" disabled>Choose collection</option>{workspace.collections.map(item=><option key={item}>{item}</option>)}
+    </select></label><label>Operation<select value={mode} disabled={busy} onChange={event=>{setMode(event.target.value);setState("");}}>
       <option value="add">Add selected</option><option value="remove">Remove selected</option>
     </select></label></div>
-    <ProductSelection workspace={workspace} chosen={chosen} pick={pick} />
-    {state && <p role="alert">{state}</p>}
-    <button className="primary" disabled={busy || !group || !chosen.length}>Update collection</button>
+    <ProductSelection workspace={workspace} chosen={chosen} pick={pick} disabled={busy} position={position} setPosition={setPosition}/>
+    <small>{changed.length} products will change; {products.length-changed.length} already match this operation.</small>
+    </>:<section className="archive-scope" aria-label="Collection membership review">
+      <h3>{mode==="add"?"Add to":"Remove from"} {group}</h3>
+      <strong>{changed.length} products will change; {products.length-changed.length} unchanged</strong>
+      <p>Only collection membership changes. Products, prices, photos and quotation history are preserved.</p>
+      <ul>{changed.slice(currentPage*30,(currentPage+1)*30).map(f=><li key={f.id}>{f.name} — {f.category}</li>)}</ul>
+      {pages>1&&<div className="top-actions"><button type="button" className="secondary" disabled={busy||!currentPage} onClick={()=>setReviewPage(currentPage-1)}>Previous products</button><small>Page {currentPage+1} of {pages}</small><button type="button" className="secondary" disabled={busy||currentPage+1>=pages} onClick={()=>setReviewPage(currentPage+1)}>Next products</button></div>}
+    </section>}
+    {stale&&<p role="alert">The selected products changed. Go back and review again.</p>}
+    {tooLarge&&<p role="alert">Select a smaller batch. At most 1,000 product records can change at once.</p>}
+    {products.length!==selected.size&&<p role="alert">The selection contains unavailable products. Clear selection and select again.</p>}
+    {state&&<p role="alert">{state}</p>}
+    <footer>{review&&<button type="button" className="secondary" disabled={busy} onClick={()=>{setReview(null);setState("");}}>Back to selection</button>}
+    <button className="primary" disabled={busy||!workspace.collections.includes(group)||!changed.length||products.length!==selected.size||stale||tooLarge}>{busy?"Saving...":review?"Confirm collection changes":"Review collection changes"}</button></footer>
   </form>;
 }
 
@@ -204,8 +228,10 @@ async function archivedPage<T>(kind: string, profileId: string, cursor?: string,
   return response.json();
 }
 
-function Archive({ workspace, profileId, save }: { workspace: Workspace; profileId: string; save: Save }) {
+function Archive({ workspace, profileId, save, formRef }: { workspace: Workspace; profileId: string; save: Save; formRef?:RefObject<HTMLFormElement|null> }) {
   const [chosen, choose] = useState<string[]>([]);
+  const [review,setReview]=useState<string[]|null>(null);
+  const [position,setPosition]=useState<SelectionPosition>({search:"",page:0});
   const [families, setFamilies] = useState<ArchivedPage<Omit<Family, "variants">>>({ items: [], nextCursor: null });
   const [variants, setVariants] = useState<ArchivedPage<Variant>>({ items: [], nextCursor: null });
   const [page, setPage] = useState<{ family?: string; variant?: string }>({});
@@ -262,13 +288,10 @@ function Archive({ workspace, profileId, save }: { workspace: Workspace; profile
     }, "Product restored. Recheck any branded variants before marking Ready.");
   }
 
+  if(review)return <ArchiveProducts workspace={workspace} ids={review} formRef={formRef} save={save} close={archived=>{setReview(null);if(archived){choose([]);setReload(n=>n+1)}}}/>;
   return <section className="fields">
-    <ProductSelection workspace={workspace} chosen={chosen} pick={choose} />
-    <button className="secondary" disabled={busy || !chosen.length} onClick={async () => {
-      if (!await confirmAction(`Archive ${chosen.length} selected products?`)) return;
-      const ids = new Set(chosen);
-      await change(async () => ({ ...workspace, families: workspace.families.filter(family => !ids.has(family.id)) }), "Products archived.");
-    }}>Archive selected products</button>
+    <ProductSelection workspace={workspace} chosen={chosen} pick={choose} disabled={busy} position={position} setPosition={setPosition}/>
+    <button type="button" className="secondary" disabled={busy || !chosen.length} onClick={()=>setReview([...chosen])}>Review selected archive</button>
     <h3>Archived products</h3>
     <p className="muted">Branded variants are restored as Draft. Review their current photos and availability before marking Ready again.</p>
     {families.items.map(row => <button className="secondary" key={row.id} disabled={busy} onClick={() => void restoreFamily(row)}>Restore {row.value.name}</button>)}
@@ -294,11 +317,11 @@ export function WorkspaceTools({ workspace, profileId, save, edit, records, init
   const [tool, setTool] = useState<string>(() => records && initialTool ? initialTool : "Catalogue health");
   const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review", "AI providers"] : [])];
   return <div className="fields workspace-tools-body">
-    <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;if(formRef?.current?.dataset.working==="true")return;if(formRef?.current?.dataset.dirty==="true"&&!await confirmAction("Discard pending photo assignments?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+    <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;if(formRef?.current?.dataset.working==="true")return;if(formRef?.current?.dataset.dirty==="true"&&!await confirmAction("Discard pending workspace changes?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
-    {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} />}
+    {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} formRef={formRef} />}
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
-    {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} />}
+    {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Extraction review" && <ExtractionReview workspace={workspace} profileId={profileId} save={save} />}
     {tool === "AI providers" && <AIProviderManager profileId={profileId} />}
   </div>;
