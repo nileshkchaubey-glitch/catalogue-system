@@ -7,6 +7,7 @@ import type { SellingUnit } from "./entry";
 import { reviewedProductToEntry, extractionPrompt } from "./extraction-contract";
 import { categorySuggestions } from "./ai-import-review";
 import { AIProviderManager } from "./AIProviderManager";
+import { LocalPdfInspection } from "./LocalPdfInspection";
 import type { ExtractionJob, ExtractionProposalV1, ProposedField } from "./extraction-contract";
 
 const MAX_SOURCE = 10 * 1024 * 1024;
@@ -21,9 +22,10 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
   const [proposalText, setProposalText] = useState("");
   const [source, setSource] = useState<Blob | null>(null);
   const [sourceName,setSourceName]=useState("");
+  const [sourceRevision,setSourceRevision]=useState(0);
   const isPdf=!!source&&(source.type==="application/pdf"||/\.pdf$/i.test(sourceName));
   function chooseSource(file:File|null){
-    setSource(file);setSourceName(file?.name??"");setPrompt("");setCopyNotice("");setIssue("");
+    setSource(file);setSourceRevision(n=>n+1);setSourceName(file?.name??"");setPrompt("");setCopyNotice("");setIssue("");
   }
   const [kind,setKind]=useState<ExtractionProposalV1["source"]["kind"]>("supplier-sheet");
   const [prompt,setPrompt]=useState("");
@@ -98,6 +100,7 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
         <small>{Math.max(1,Math.ceil(source.size/1024))} KiB · {isPdf?"PDF document":source.type==="image/png"||source.type==="image/jpeg"?"Image":"Original file"}</small>
         {(!source.size||source.size>MAX_SOURCE)&&<p role="alert">Choose a non-empty file up to 10 MiB.</p>}
         {isPdf&&<p>PDFs use manual evidence review. Attach the original PDF in ChatGPT and check every page reference. Automatic PDF extraction is not enabled.</p>}
+        {isPdf&&source.size>0&&source.size<=MAX_SOURCE&&<LocalPdfInspection key={sourceRevision} source={source}/>}
         {proposalText.trim()&&<small>Existing proposal text is retained. Its checksum and source type must match before import.</small>}
       </section>}
       <label>Source type<select value={kind} disabled={busy} onChange={event=>{setKind(event.target.value as ExtractionProposalV1["source"]["kind"]);setPrompt("");setCopyNotice("")}}><option value="supplier-sheet">Supplier catalogue or spreadsheet</option><option value="invoice">Invoice</option><option value="product-photo">Product photograph</option></select></label>

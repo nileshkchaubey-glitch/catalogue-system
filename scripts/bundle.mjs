@@ -12,6 +12,7 @@ function visit(dir) {
         ".html": "text/html; charset=utf-8",
         ".css": "text/css",
         ".js": "text/javascript",
+        ".mjs": "text/javascript",
         ".png": "image/png",
       }[path.extname(f)];
       if (type)
