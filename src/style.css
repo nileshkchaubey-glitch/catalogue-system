@@ -2037,3 +2037,11 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 
 .private-note-editor { border: 0; padding: 0; margin: 0; min-width: 0; }
 .smart-confirm li { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* Owner-only, exact saved brand/size labels. Do not clip qualifiers. */
+.variant-summary{min-width:0;grid-column:1;display:grid;gap:4px;overflow-wrap:anywhere;}
+.variant-summary-group{display:grid;gap:2px;min-width:0;}
+.variant-summary-brand{font-size:12px;line-height:1.35;}
+.variant-summary-sizes{font-size:12px;line-height:1.45;color:inherit;white-space:normal;overflow-wrap:anywhere;}
+.variant-summary .variant-summary-toggle{justify-self:start;max-width:100%;white-space:normal;text-align:left;font-size:12px;}
+@media(pointer:coarse){.variant-summary .variant-summary-toggle{min-height:44px;}}

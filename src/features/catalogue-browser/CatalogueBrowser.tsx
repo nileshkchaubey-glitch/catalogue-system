@@ -7,6 +7,7 @@ import { departmentNames, money } from "../../model";
 import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
 import { labels } from "../../labels";
 import { ProductBoard } from "./ProductBoard";
+import { VariantSummary } from "./VariantSummary";
 import { ProductMenu } from "./ProductActions";
 import type { ProductActions } from "./ProductActions";
 import { catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "./view.mjs";
@@ -92,7 +93,6 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
           const shown=filters.brand?{...family,variants:family.variants.filter(v=>filters.brand===":unbranded"?!v.brand:"brand:"+brandKey(v.brand)===filters.brand)}:family;
           const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
           const draft = shown.variants.find(variant => !variant.ready);
-          const names=[...new Map(shown.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const)).values()];
           return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id} data-catalogue-state={state}>
             <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family, filters.brand ? shown.variants[0]?.id : undefined)}>
               {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
@@ -102,7 +102,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
               <h3>{family.name}</h3>
               <small><CategoryLabel category={family.category} departments={workspace.departments}/> · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
               {shown.variants.some(v=>!effectiveMedia(family,v).photo)&&<small className="product-missing" data-tone="missing">! Photo missing</small>}
-              {names.length>0&&<small>{names.join(" · ")}</small>}
+              <VariantSummary name={family.name} variants={shown.variants} />
               <Rates family={shown} />
               <div className="catalogue-card-actions">
                 <button className="secondary edit-action" type="button" aria-label={"Edit " + family.name} onClick={() => edit(family, filters.brand ? shown.variants[0]?.id : undefined)}><Pencil size={17} aria-hidden="true" /> Edit</button>

@@ -7,6 +7,7 @@ import {validPrice} from "../../pricing";
 import {CategoryLabel} from "../../ui";
 import {productPhoto} from "./view.mjs";
 import { ProductMenu } from "./ProductActions";
+import { VariantSummary } from "./VariantSummary";
 import type { ProductActions } from "./ProductActions";
 
 export function boardLane(family:Family) {
@@ -44,7 +45,8 @@ export function ProductBoard({families,workspace,brand,edit,review:reviewProduct
         const matching = variants.filter(matchesBrand);
         const reviewVariant = matching.find(v => !v.ready);
         return <article key={f.id} className="production-card" data-family-id={f.id} data-selected={selection.has(f.id)}>
-          <div className="production-card-top"><label className="board-selection"><input type="checkbox" checked={selection.has(f.id)} onChange={e=>S(old=>e.target.checked?[...new Set([...old,f.id])]:old.filter(x=>x!==f.id))} aria-label={"Select "+f.name}/></label><button className="production-photo" type="button" aria-label={"Open "+f.name} onClick={()=>edit(f, brand ? matching[0]?.id : undefined)}>{photo?<img src={photo} alt="" loading="lazy"/>:<ImagePlus size={24}/>}</button><div><strong>{f.name}</strong><CategoryLabel category={f.category} departments={workspace.departments}/><small>{variants.length} {variants.length===1?"variant":"variants"}</small></div></div>
+          <div className="production-card-top"><label className="board-selection"><input type="checkbox" checked={selection.has(f.id)} onChange={e=>S(old=>e.target.checked?[...new Set([...old,f.id])]:old.filter(x=>x!==f.id))} aria-label={"Select "+f.name}/></label><button className="production-photo" type="button" aria-label={"Open "+f.name} onClick={()=>edit(f, brand ? matching[0]?.id : undefined)}>{photo?<img src={photo} alt="" loading="lazy"/>:<ImagePlus size={24}/>}</button><div><strong>{f.name}</strong><CategoryLabel category={f.category} departments={workspace.departments}/><small>{brand?matching.length+" of "+variants.length:variants.length} {variants.length===1?"variant":"variants"}</small></div></div>
+          <VariantSummary name={f.name} variants={matching}/>
           <div className="production-card-status">{missingPhotos>0&&<span data-tone="missing">{missingPhotos} photo missing</span>}{missingRates>0&&<span data-tone="missing">{missingRates} rate pending</span>}{review>0&&<span data-tone="pending">{review} to review</span>}{id==="ready"&&<span data-tone="success">Complete</span>}</div>
           {variants.length===1&&variants[0].rate&&validPrice(variants[0].rate)&&<small>{money(variants[0].rate)} / {variants[0].unit}</small>}
           <div className="production-card-actions"><button type="button" className="secondary edit-action" aria-label={"Edit "+f.name} onClick={()=>edit(f, brand ? matching[0]?.id : undefined)}><Pencil size={14}/> Edit</button>{id==="rates"&&variants.some(v=>matchesBrand(v)&&(!v.rate||!validPrice(v.rate)))&&<button type="button" className="secondary" onClick={()=>bulkRates(variants.filter(v=>matchesBrand(v)&&(!v.rate||!validPrice(v.rate))).map(v=>v.id))}>Set rates</button>}{id==="review"&&reviewVariant&&<button type="button" className="secondary" onClick={()=>reviewProduct(f,reviewVariant.id)}>Review</button>}<ProductMenu {...productActions} family={f} rates={()=>bulkRates(matching.map(v=>v.id))}/></div>
