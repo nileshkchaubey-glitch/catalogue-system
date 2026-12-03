@@ -1,3 +1,4 @@
+import {NameSuggestion} from "./NameSuggestion";
 import { useState } from "react";
 import type { Workspace } from "../../model";
 import { validExtractionProposal } from "../../../shared/extraction-proposal.mjs";
@@ -183,6 +184,7 @@ function ReviewJob({ job, workspace, save }: { job: ExtractionJob; workspace: Wo
           <label>Category<select value={product.category} data-field-state={product.category?"filled":"missing"} onChange={event => patch(index, { category: event.target.value })}>
             <option value="">Choose category</option>{categories.map(value => <option key={value}>{value}</option>)}
           </select><Evidence field={suggested.category} /></label></div>
+        <NameSuggestion name={product.name} brands={[]} apply={name=>patch(index,{name})} disabled={busy}/>
         {product.variants.map((row, position) => {
           const evidence = suggested.variants[position];
           const edit = (value: Partial<typeof row>) => patch(index, { variants: product.variants.map((item, i) => i === position ? { ...item, ...value } : item) });

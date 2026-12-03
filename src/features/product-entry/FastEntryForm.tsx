@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { Gallery } from "../../gallery";
 import { PackingFields } from "./PackingFields";
+import { NameSuggestion } from "./NameSuggestion";
 import { EntryPreview, VariantImage } from "./EntryPreview";
 import { Copy, Trash2, Plus } from "lucide-react";
 import { BrandGallery } from "./BrandGallery";
@@ -142,6 +143,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       <div className="entry-top"><section className="sizebox product-details">
         <h3>Product details</h3>
         <label>Product name<input required data-field-state={!draft.name.trim()?"missing":english(draft.name)?"filled":"invalid"} placeholder="Enter product name" ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
+        <NameSuggestion name={draft.name} brands={draft.rows.map(r=>r.brand??"")} apply={name=>patch({name})} disabled={busy}/>
         <div className="pair">
           <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
             {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>

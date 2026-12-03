@@ -3,6 +3,7 @@ import type {Workspace} from "../../model";
 import {aiReviewColumns,aiReviewUnits,categorySuggestions,duplicateRows} from "./ai-import-review";
 import type {AIReviewRow} from "./ai-import-review";
 import {validPrice} from "../../pricing";
+import {NameSuggestion} from "./NameSuggestion";
 
 export function AIImportReview({workspace,rows,change,review,close,busy}:{workspace:Workspace;rows:AIReviewRow[];change:(rows:AIReviewRow[])=>void;review:()=>void;close:()=>void;busy:boolean}){
  const [page,P]=useState(0);
@@ -23,6 +24,7 @@ export function AIImportReview({workspace,rows,change,review,close,busy}:{worksp
       {i===1||i===3?<select value={value} disabled={busy||!row.include} data-field-state={!value?"missing":(i===1?categories:aiReviewUnits).includes(value)?"filled":"invalid"} onChange={e=>patch(row.id,i,e.target.value)}><option value="">Choose {i===1?"category":"unit"}</option>{value&&!(i===1?categories:aiReviewUnits).includes(value)&&<option value={value}>{value} (review)</option>}{(i===1?categories:aiReviewUnits).map(v=><option key={v}>{v}</option>)}</select>:<input value={value} disabled={busy||!row.include} data-field-state={i>=4&&i<=6?(value?(validPrice(value)?"filled":"invalid"):i===5?"missing":"optional"):i===0&&!value?"missing":value?"filled":"optional"} onChange={e=>patch(row.id,i,e.target.value)} />}
      </label>)}
     </div>
+    <NameSuggestion name={row.cells[0]} brands={[row.cells[7]??""]} apply={name=>patch(row.id,0,name)} disabled={busy||!row.include}/>
     {suggestions.length>0&&<div className="ai-suggestions"><small>Category suggestions (review first):</small>{suggestions.map(c=><button type="button" key={c} className="secondary" disabled={busy||!row.include} onClick={()=>patch(row.id,1,c)}>{c}</button>)}</div>}
    </article>
   })}

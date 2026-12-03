@@ -2,6 +2,7 @@ import { labels } from "./labels";
 import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
 import { PackingFields } from "./features/product-entry/PackingFields";
+import { NameSuggestion } from "./features/product-entry/NameSuggestion";
 import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
@@ -244,6 +245,7 @@ export function FamilyForm({
               onChange={(e) => set({ ...f, name: e.target.value })}
             />
           </label>
+          <NameSuggestion name={f.name} brands={f.variants.map(v=>v.brand??"" )} apply={name=>set(old=>({...old,name}))} disabled={busy}/>
           <div className="pair">
             <label>
               Department
