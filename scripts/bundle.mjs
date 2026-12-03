@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { build } from "vite";
 const assets = {};
+const ocrDir=path.join("dist","ocr","v7");
+fs.mkdirSync(ocrDir,{recursive:true});
+for(const [source,name] of [["node_modules/tesseract.js/dist/worker.min.js","worker.min.js"],["node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js","tesseract-core-lstm.wasm.js"],["node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz","eng.traineddata.gz"],["node_modules/tesseract.js/LICENSE.md","tesseract-license.txt"],["node_modules/tesseract.js-core/LICENSE","core-license.txt"],["node_modules/tesseract.js/dist/worker.min.js.LICENSE.txt","worker-notices.txt"]])fs.copyFileSync(source,path.join(ocrDir,name));
 function visit(dir) {
   for (const name of fs.readdirSync(dir)) {
     const f = path.join(dir, name);
@@ -14,6 +17,8 @@ function visit(dir) {
         ".js": "text/javascript",
         ".mjs": "text/javascript",
         ".png": "image/png",
+        ".gz": "application/gzip",
+        ".txt": "text/plain; charset=utf-8",
       }[path.extname(f)];
       if (type)
         assets["/" + path.relative("dist", f).split(path.sep).join("/")] = {

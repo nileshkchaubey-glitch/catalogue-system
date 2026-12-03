@@ -21,12 +21,12 @@ export async function openLocalPdf(source:Blob){
  finally{clearTimeout(timeout)}
  return {
   pages:doc.numPages,
-  async read(pageNumber:number,canvas:HTMLCanvasElement){
+  async read(pageNumber:number,canvas:HTMLCanvasElement,ocrResolution=false){
    if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>doc.numPages)throw Error("Invalid page number.");
    const page=await doc.getPage(pageNumber);
    const viewport0=page.getViewport({scale:1});
    if(!Number.isFinite(viewport0.width)||!Number.isFinite(viewport0.height)||viewport0.width<=0||viewport0.height<=0)throw Error("Unsupported page dimensions.");
-   const scale=Math.min(1.5,1200/Math.max(viewport0.width,viewport0.height),Math.sqrt(1000000/(viewport0.width*viewport0.height)));
+   const scale=ocrResolution?Math.min(3,2200/Math.max(viewport0.width,viewport0.height),Math.sqrt(3000000/(viewport0.width*viewport0.height))):Math.min(1.5,1200/Math.max(viewport0.width,viewport0.height),Math.sqrt(1000000/(viewport0.width*viewport0.height)));
    const viewport=page.getViewport({scale});
    canvas.width=Math.max(1,Math.floor(viewport.width));canvas.height=Math.max(1,Math.floor(viewport.height));
    const render=page.render({canvas,viewport,annotationMode:AnnotationMode.DISABLE,background:"#ffffff"});
