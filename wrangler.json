@@ -1,5 +1,15 @@
 {
   "name": "xl-catalog-studio-preview",
   "main": "dist/server/index.js",
-  "compatibility_date": "2026-05-01"
+  "compatibility_date": "2026-05-01",
+  "env": {
+    "hosted-preview": {
+      "assets": {
+        "directory": "./dist/hosted-assets",
+        "html_handling": "none",
+        "not_found_handling": "none",
+        "run_worker_first": ["/api/*"]
+      }
+    }
+  }
 }

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
+import { existsSync } from "node:fs";
 import { access } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { Log, LogLevel, Miniflare } from "miniflare";
 import { applyRecordChanges } from "../../shared/workspace-records.mjs";
 import taxonomy from "../../shared/taxonomy.json" with { type: "json" };
 
@@ -301,19 +304,41 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
 
 export async function createLocalFixture(t, { logoutDelayMs = 0, relational = false } = {}) {
   const bundle = new URL("../../dist/server/index.js", import.meta.url);
+  const hostedAssets = new URL("../../dist/hosted-assets/", import.meta.url);
   await access(bundle).catch(() => { throw Error("Run npm run build before the browser suite."); });
-  const { default: worker } = await import(bundle.href);
   const writeKey = randomBytes(32).toString("hex");
   const supabase = fakeSupabase(writeKey, logoutDelayMs);
   const upstream = await serve(supabase.handle);
   t.after(() => upstream.close());
-  const app = await serve((request) => worker.fetch(request, {
+  const bindings = {
     SUPABASE_URL: upstream.origin,
     SUPABASE_PUBLISHABLE_KEY: publishableKey,
     CATALOGUE_WORKSPACE_WRITE_KEY: writeKey,
     CATALOGUE_RELATIONAL_ENABLED: relational ? "true" : "false",
-  }));
-  t.after(() => app.close());
+  };
+  let app;
+  if (existsSync(hostedAssets)) {
+    const runtime = new Miniflare({
+      modules: true,
+      scriptPath: fileURLToPath(bundle),
+      compatibilityDate: "2026-05-01",
+      host: "127.0.0.1",
+      port: 0,
+      log: new Log(LogLevel.NONE),
+      bindings,
+      assets: {
+        directory: fileURLToPath(hostedAssets),
+        routerConfig: { has_user_worker: true, static_routing: { user_worker: ["/api/*"] } },
+        assetConfig: { html_handling: "none", not_found_handling: "none" },
+      },
+    });
+    t.after(() => runtime.dispose());
+    app = { origin: (await runtime.ready).origin };
+  } else {
+    const { default: worker } = await import(bundle.href);
+    app = await serve((request) => worker.fetch(request, bindings));
+    t.after(() => app.close());
+  }
   return {
     ...app,
     rows: supabase.rows,

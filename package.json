@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-isolation=none tests/*.test.mjs",
     "build": "tsc --noEmit && vite build && node scripts/bundle.mjs",
+    "build:hosted": "tsc --noEmit && vite build && node scripts/bundle.mjs --hosted-ocr",
     "dev": "node scripts/dev.mjs"
   },
   "dependencies": {

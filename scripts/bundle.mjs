@@ -1,25 +1,49 @@
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "vite";
+import { assetHeaders } from "../server/asset-headers.mjs";
+
 const assets = {};
-const ocrDir=path.join("dist","ocr","v7");
-fs.mkdirSync(ocrDir,{recursive:true});
-for(const [source,name] of [["node_modules/tesseract.js/dist/worker.min.js","worker.min.js"],["node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js","tesseract-core-lstm.wasm.js"],["node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz","eng.traineddata.gz"],["node_modules/tesseract.js/LICENSE.md","tesseract-license.txt"],["node_modules/tesseract.js-core/LICENSE","core-license.txt"],["node_modules/tesseract.js/dist/worker.min.js.LICENSE.txt","worker-notices.txt"]])fs.copyFileSync(source,path.join(ocrDir,name));
+const hostedOcr = process.argv.includes("--hosted-ocr");
+const hostedDir = path.join("dist", "hosted-assets");
+const ocrRoute = "/ocr/v7";
+const ocrDir = path.join(hostedOcr ? hostedDir : "dist", ocrRoute);
+const contentTypes = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css",
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".png": "image/png",
+  ".gz": "application/gzip",
+  ".txt": "text/plain; charset=utf-8",
+};
+const ocrFiles = [
+  ["tesseract.js/dist/worker.min.js", "worker.min.js"],
+  ["tesseract.js-core/tesseract-core-lstm.wasm.js", "tesseract-core-lstm.wasm.js"],
+  ["@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz", "eng.traineddata.gz"],
+  ["tesseract.js/LICENSE.md", "tesseract-license.txt"],
+  ["tesseract.js-core/LICENSE", "core-license.txt"],
+  ["tesseract.js/dist/worker.min.js.LICENSE.txt", "worker-notices.txt"],
+];
+fs.mkdirSync(ocrDir, { recursive: true });
+for (const [source, name] of ocrFiles) {
+  fs.copyFileSync(path.join("node_modules", source), path.join(ocrDir, name));
+}
+if (hostedOcr) {
+  const rules = ocrFiles.map(([, name]) => {
+    const route = `${ocrRoute}/${name}`;
+    const headers = assetHeaders(route, contentTypes[path.extname(name)]);
+    return [route, ...Object.entries(headers).map(([key, value]) => `  ${key}: ${value}`)].join("\n");
+  });
+  fs.writeFileSync(path.join(hostedDir, "_headers"), `${rules.join("\n\n")}\n`);
+}
 function visit(dir) {
   for (const name of fs.readdirSync(dir)) {
     const f = path.join(dir, name);
-    if (f === path.join("dist", "server")) continue;
+    if (f === path.join("dist", "server") || f === hostedDir) continue;
     if (fs.statSync(f).isDirectory()) visit(f);
     else {
-      const type = {
-        ".html": "text/html; charset=utf-8",
-        ".css": "text/css",
-        ".js": "text/javascript",
-        ".mjs": "text/javascript",
-        ".png": "image/png",
-        ".gz": "application/gzip",
-        ".txt": "text/plain; charset=utf-8",
-      }[path.extname(f)];
+      const type = contentTypes[path.extname(f)];
       if (type)
         assets["/" + path.relative("dist", f).split(path.sep).join("/")] = {
           type,

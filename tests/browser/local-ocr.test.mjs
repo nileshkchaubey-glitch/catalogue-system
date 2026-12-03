@@ -22,6 +22,16 @@ test("actual same-origin English OCR recognizes a scanned synthetic PDF without 
  t.after(()=>browser.close());
  const page=await browser.newPage(app.origin,{width:390,height:844,mobile:true});
  try{
+  const workerAsset = await app.request("/ocr/v7/worker.min.js");
+  assert.equal(workerAsset.status, 200);
+  assert.match(workerAsset.headers.get("content-type"), /^text\/javascript/);
+  assert.equal(workerAsset.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(workerAsset.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(workerAsset.headers.get("cache-control"), "private, no-cache");
+  assert.match(workerAsset.headers.get("content-security-policy"), /connect-src 'self'; worker-src 'none'/);
+  await workerAsset.arrayBuffer();
+  assert.equal((await app.request("/_headers")).status, 404);
+  assert.equal((await app.request("/api/workspace")).status, 401);
   await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");
   await page.focus(el("input[name=email]"));await page.type(owner.email);await page.focus(el("input[name=password]"));await page.type(owner.password);
   await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product")),"workspace");
