@@ -101,6 +101,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       if (remember) result.entryPresets = [...(workspace.entryPresets ?? []).filter(p => p.category !== draft.category), {
         category: draft.category, unit, sizes: [...new Set(draft.rows.map(r => r.variant.trim()).filter(Boolean))].slice(0, 40),
       }];
+      const saved = result.families.at(-1)!;
+      if (!await confirmAction("Save draft \"" + saved.name + "\"" + (next ? " and start the next product?" : "?"))) return;
       await onSave(result, "Product saved as draft.");
       if (!next) { close(); return; }
       setDraft(newEntry(draft.category, draft.collections, unit));
@@ -127,7 +129,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   }
   const department = departmentOf(workspace.departments, draft.category);
   return <form className="entry-workspace fast-entry-workspace" ref={formRef} noValidate data-dirty={dirty || !!paste.trim()} data-working={busy}
-    onSubmit={e => { e.preventDefault(); void save(false); }}
+    onSubmit={e => e.preventDefault()}
     onKeyDown={e => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat || document.querySelector("dialog[data-confirm][open]")) return;
       if (e.key.toLowerCase() === "s" || e.key === "Enter") { e.preventDefault(); void save(e.key === "Enter"); }
@@ -225,7 +227,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     {issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
     <footer className="entry-savebar"><small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Save as private draft</small><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
       <button type="button" className="secondary" data-keep-entry disabled={busy || (!dirty&&!paste.trim())} onClick={() => void keepForLater()}>Keep for later</button>
-      <button type="submit" className="secondary" disabled={busy}>Save Draft</button>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void save(false)}>Save Draft</button>
       <button type="button" className="primary" disabled={busy} onClick={() => void save(true)}>{busy?"Working…":"Save & Next"}</button></footer>
   </form>;
 }
