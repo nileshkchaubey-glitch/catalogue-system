@@ -34,3 +34,15 @@ The coordinator's release gate is the exact reviewed candidate under the pinned 
 ## Independent Dell verification (2026-12-04 IST)
 
 Strict typecheck PASS; full unit suite 144/144 PASS; hosted build PASS; focused browser suite 3/3 PASS (synthetic simulation, designated contact/TEST link with intercepted WhatsApp launch, dashboard; desktop and 390px touch). The sandbox subprocess errors did not recur. Saved as a development checkpoint only. Independent SQL/security review, real isolated acceptance of the tenth migration, owner actual WhatsApp acceptance and separate release approval remain outstanding. No hosted changes or real message sent.
+
+## Real isolated acceptance and independent review (2026-12-04 IST)
+
+Exact tested application commit: 64b0722f8d3e0b5fcba26a2cd73973326ecba932. AWS SSM command fa157a89-1ae2-4e45-8da6-445538a868ad exited 0; log /opt/catalogue-qa/test-handoff-64b0722-acceptance.log. Linux Worker bundle SHA256 19635dca16205ad65dc1ceda4c2b6a6ace9f782b869ed01391ebceea5bbd8554. Pinned CLI 2.111.0 and immutable linux/amd64 Postgres image manifest verified. Ten source migrations, legacy recovery and rollback, real Auth/session/write boundary, media, CAS, quote integrity, notes, buyer privacy, customer archive, TEST recipient/consent/expiry/revocation/cross-owner and synthetic guest, AI Exchange, desktop/mobile real-stack acceptance PASS. Disposable cleanup PASS, no labelled disposable resources remained, unrelated n8n preserved. Both existing AWS instances verified stopped. This is evidence for 64b0722 only.
+
+Independent Codex read-only review completed on the same SHA against released checkpoint 206da6b. Session 01a23f71-403c-7843-82b1-4605e19e1838. The PowerShell stderr wrapper exited 1, but the Codex session has an explicit task_complete event and full final review; no source changes. No SQL authorization bypass or normal buyer privacy regression found. Two P1 blockers and one P2 recovery issue:
+
+1. Ten-digit Indian local phone numbers accepted by the customer form are sent unchanged to wa.me. Require explicit review of the normalized international destination (India +91 only when explicitly established) and revalidate at handoff. No silent country assumption or mutation of customer records. Cover local-format and existing country-coded contacts.
+2. A delayed successful handoff response can still navigate after the UI learns the selected recipient/revision/consent changed. Invalidate pending action on review state changes, compare live state immediately before navigation, close reserved tab on mismatch; test a delayed response and workspace refresh.
+3. A stale tab's handoff/revoke 404 leaves cached old link blocking preparation until expiry; refresh authoritative status and preserve the replacement link's revoke control.
+
+WhatsApp official click-to-chat documentation: https://faq.whatsapp.com/5913398998672934/ requires a full international number. No actual customer message or hosted change. Next: correct only the three findings; targeted local regressions, independent scoped review and exact revised isolated acceptance before release.
