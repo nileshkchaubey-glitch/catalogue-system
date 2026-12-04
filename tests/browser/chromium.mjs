@@ -1,6 +1,6 @@
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chown, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -72,7 +72,23 @@ export async function launchChromium({ executable = findChromium() } = {}) {
   const profile = await mkdtemp(join(tmpdir(), "catalogue-browser-"));
   let child;
   try {
-    child = spawn(executable, [
+    const browserUser = process.env.CATALOGUE_QA_BROWSER_USER;
+    let launcher = executable, prefix = [], browserEnv = process.env;
+    if (browserUser) {
+      // Only the isolated Linux QA driver may request a non-root browser.
+      // Keep the normal Chrome sandbox and avoid granting Docker access to the browser user.
+      if (process.platform !== "linux" || process.getuid?.() !== 0 || !/^[a-z_][a-z0-9_-]{0,31}$/.test(browserUser))
+        throw Error("QA browser user requires a root Linux test driver and a valid non-root account.");
+      const id = flag => Number(execFileSync("/usr/bin/id", [flag, browserUser], {encoding:"utf8"}).trim());
+      const uid = id("-u"), gid = id("-g");
+      if (!Number.isSafeInteger(uid) || uid <= 0 || !Number.isSafeInteger(gid) || gid <= 0)
+        throw Error("Use an existing non-root browser account.");
+      await chown(profile, uid, gid);
+      launcher = "/usr/sbin/runuser";
+      prefix = ["-u", browserUser, "--", executable];
+      browserEnv = { PATH: "/usr/local/bin:/usr/bin:/bin", LANG: "C.UTF-8" };
+    }
+    child = spawn(launcher, [...prefix,
       "--headless=new",
       "--disable-gpu",
       "--disable-background-networking",
@@ -86,7 +102,7 @@ export async function launchChromium({ executable = findChromium() } = {}) {
       "--remote-debugging-port=0",
       "--user-data-dir=" + profile,
       "about:blank",
-    ], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    ], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true, env: browserEnv });
   } catch (error) {
     await rm(profile, { recursive: true, force: true });
     throw error;
