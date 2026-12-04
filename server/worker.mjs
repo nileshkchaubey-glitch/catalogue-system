@@ -357,6 +357,10 @@ export async function handleAPI(request, bucket) {
       "Check product details, distinct size names, photos and collection selections.",
       422,
     );
+  const oldCustomerPhones = new Map(previous.customers.map(customer => [customer.id, customer.phone]));
+  if (doc.customers.some(customer => oldCustomerPhones.has(customer.id) &&
+      oldCustomerPhones.get(customer.id) !== customer.phone && customer.consent !== false))
+    return error("Save the changed customer number without consent, then record fresh consent.", 422);
   if (!validBuyingListTransition(previous,doc)) return error("Review the customer buying list and selected variants.",422);
   if (!validBrandTransition(previous,doc)) return error("Save changed brand details or photos as Draft, then verify again.",422);
   if (!validWorkspaceMrpTransition(previous,doc)) return error("Review MRP values and append-only MRP history.",422);
