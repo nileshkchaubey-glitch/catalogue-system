@@ -20,6 +20,10 @@ begin
     or (new.value -> 'consent') is distinct from 'true'::jsonb
     or (new.value ? 'archive' and not ((new.value -> 'archive') ? 'restoredAt'));
   if tg_op = 'UPDATE' then
+    if (old.value ->> 'phone') is distinct from (new.value ->> 'phone')
+      and (new.value -> 'consent') is distinct from 'false'::jsonb then
+      raise exception 'Save the changed customer number before recording new consent' using errcode = '23514';
+    end if;
     revoke_links := revoke_links
       or old.archived_at is not null
       or (old.value -> 'consent') is distinct from 'true'::jsonb
