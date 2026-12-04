@@ -374,7 +374,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       const ownerShares = shares.get(actor.id) ?? [];
       if (command === "list") {
         if (shareControl.listUnavailable) return Response.json({ code: "fixture-unavailable" }, { status: 503 });
-        return Response.json(ownerShares.slice(0, 100).map(({ payload, digest, customerId, recipientDigest, ...share }) => share));
+        return Response.json(ownerShares.filter(share => !args.customerId || share.customerId === args.customerId).slice(0, 100).map(({ payload, digest, recipientDigest, ...share }) => ({ ...share, customerId: share.customerId ?? null, sourceKind: share.sourceKind ?? null, itemCount: Array.isArray(payload?.items) ? payload.items.length : null })));
       }
       if (command === "prepare") {
         assert.equal(args.revision, rows.get(actor.id)?.revision);
@@ -384,7 +384,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
           id: randomUUID(), title: args.payload.title, preparedAt: new Date().toISOString(),
           expiresAt: new Date(Date.now() + args.days * 86_400_000).toISOString(),
           sentAt: null, openedAt: null, revokedAt: null, payload: args.payload, digest: args.digest,
-          customerId: args.customerId, recipientDigest: args.recipientDigest,
+          customerId: args.customerId, recipientDigest: args.recipientDigest, sourceKind: args.sourceKind,
         };
         shares.set(actor.id, [share, ...ownerShares]);
         const { id, expiresAt, sentAt, openedAt, revokedAt } = share;

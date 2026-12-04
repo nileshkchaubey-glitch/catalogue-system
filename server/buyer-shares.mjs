@@ -69,7 +69,7 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
         const encoder = new TextEncoder();
         const [digest, recipientDigest] = await Promise.all([sha256Hex(encoder.encode(buyerToken)),
           recipientPhone && sha256Hex(encoder.encode(recipientPhone))]);
-        args = { payload, customerId, recipientDigest, digest, days: data.days, revision: current.etag };
+        args = { payload, customerId, recipientDigest, digest, days: data.days, revision: current.etag, sourceKind: selectedCustomer ? "customer" : data.quoteId ? "quotation" : "collection" };
         preparation = { revision: args.revision, content: selectedCustomer ? "customer:" + data.customerId : data.quoteId ? "quote:" + data.quoteId : "collection:" + data.collection,
           days: args.days, photos: Object.hasOwn(data, "photos") };
       } catch (issue) {
@@ -78,7 +78,15 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
     } else if (["sent", "revoke"].includes(command) && uuid(data?.id) && !Object.hasOwn(data, "photos")) {
       args = { id: data.id };
     } else return failure("Invalid share action.", 400);
-  } else if (request.method !== "GET") return failure("Method unavailable.", 405);
+  } else if (request.method === "GET") {
+    const params = new URL(request.url).searchParams;
+    if (params.has("customerId")) {
+      const customerId = params.get("customerId");
+      if (params.getAll("customerId").length !== 1 || !/^[A-Za-z0-9-]{1,64}$/.test(customerId))
+        return failure("Invalid customer filter.", 400);
+      args = { customerId };
+    }
+  } else return failure("Method unavailable.", 405);
 
   const response = await catalogueRpc(supabase, token, "manage_catalogue_buyer_shares", { command, args }, writeKey);
   if (!response.ok) {

@@ -560,6 +560,10 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
       await waitFor(() => page.visible(button("Copy link", ".share-workflow")), "selected link prepared");
       const share = app.shares.get(owner.id)[0];
       assert.equal(share.customerId, customer.id);
+      assert.equal(share.sourceKind, "customer");
+      await waitFor(() => page.visible(text("Selected list fixture - Selected catalogue - 1 items")), "customer history metadata");
+      assert.equal(await page.evaluate(element(".link-activity select") + ".value"), customer.id);
+      assert.equal(await page.evaluate("Array.from(document.querySelectorAll('.link-activity article')).every(e=>e.textContent.includes('Selected list fixture'))"),true);
       assert.equal(share.sentAt, null);
       assert.equal(share.payload.items.length, 1);
       assert.equal(share.payload.items[0].variant, variant.variant);

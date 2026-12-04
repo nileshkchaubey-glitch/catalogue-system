@@ -11,7 +11,7 @@ import { prepareBuyerPhotos } from "./buyer-share-photos";
 import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
 import { DesignatedTestHandoff } from "./test-catalogue-handoff";
 
-type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string;
+type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string; customerId?: string | null; sourceKind?: "collection" | "customer" | "quotation" | null; itemCount?: number | null;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
 type ShareListing = { state: "pending" | "loaded" | "unavailable"; shares: ShareEvent[] };
 type ActivityFilter = "all" | "active" | "expired" | "revoked";
@@ -137,6 +137,33 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const [notice, setNotice] = useState("");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [activitySearch, setActivitySearch] = useState("");
+  const [historyCustomer, setHistoryCustomer] = useState(initialCustomer ?? "");
+  const [customerListing, setCustomerListing] = useState<(ShareListing & { customerId: string }) | null>(null);
+  const [historyRetry, setHistoryRetry] = useState(0);
+  useEffect(() => {
+    if (!historyCustomer) return;
+    const controller = new AbortController();
+    const customerId = historyCustomer;
+    setCustomerListing({ customerId, state: "pending", shares: [] });
+    void (async () => {
+      try {
+        const response = await fetch("/api/shares?customerId=" + encodeURIComponent(customerId), {
+          headers: { "X-Owner-Profile": profileId }, signal: controller.signal, cache: "no-store",
+        });
+        if (!response.ok) throw Error();
+        const items: ShareEvent[] = await response.json();
+        if (!Array.isArray(items) || items.some(item => item.customerId !== customerId)) throw Error();
+        if (!controller.signal.aborted) setCustomerListing({ customerId, state: "loaded", shares: items });
+      } catch {
+        if (!controller.signal.aborted) setCustomerListing({ customerId, state: "unavailable", shares: [] });
+      }
+    })();
+    return () => controller.abort();
+  }, [historyCustomer, profileId, shares, historyRetry]);
+  const history: ShareListing = historyCustomer
+    ? customerListing?.customerId === historyCustomer ? customerListing : { state: "pending", shares: [] }
+    : { state: activity.state === "unsupported" ? "unavailable" : activity.state, shares };
+  const historyCustomers = new Map(workspace.customers.map(c => [c.id, c.name]));
   const linkField = useRef<HTMLInputElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const prepareButton = useRef<HTMLButtonElement>(null);
@@ -179,8 +206,8 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const viewed = preview?.revision === revision && preview.selection === content.value && preview.withPhotos === withPhotos ? preview : undefined;
   const reviewPageSize = 15;
   const reviewPageIndex = Math.min(reviewPage, Math.max(0, Math.ceil((eligibility?.review.length ?? 0) / reviewPageSize) - 1));
-  const filteredShares = shares.filter(share => {
-    if (!share.title.toLowerCase().includes(activitySearch.trim().toLowerCase())) return false;
+  const filteredShares = history.shares.filter(share => {
+    if (!(share.title + " " + (historyCustomers.get(share.customerId ?? "") ?? "")).toLowerCase().includes(activitySearch.trim().toLowerCase())) return false;
     switch (activityFilter) {
       case "active": return hasActiveShare(share);
       case "expired": return !share.revokedAt && Date.parse(share.expiresAt) <= Date.now();
@@ -407,23 +434,28 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
     <section aria-label={labels.shares.activity} className="fields link-activity">
       <header className="activity-header">
         <h2 ref={activityHeading} id={inline ? "send-link-activity" : undefined} tabIndex={-1}>{labels.shares.activity}</h2>
-        <p className="muted">{labels.shares.historyLimit}</p>
+        <p className="muted">{historyCustomer ? "Latest 100 prepared links for this customer" : labels.shares.historyLimit}</p>
       </header>
-      {activity.state === "loaded" && !shares.length && <p className="muted">{labels.shares.empty}</p>}
-      {!!shares.length && <>
-        <label>Search link titles<input type="search" value={activitySearch} onChange={event => setActivitySearch(event.target.value)} /></label>
+      <label>Customer history<select value={historyCustomer} onChange={event => { setHistoryCustomer(event.target.value); setCustomerListing(null); setActivitySearch(""); }}>
+        <option value="">All customers and collections</option>
+        {historyCustomer && !historyCustomers.has(historyCustomer) && <option value={historyCustomer}>Unavailable customer</option>}
+        {workspace.customers.map(c => <option key={c.id} value={c.id}>{c.name}{isCustomerArchived(c) ? " (Archived)" : ""}</option>)}
+      </select></label>
+      {history.state === "loaded" && !history.shares.length && <p className="muted">{labels.shares.empty}</p>}
+      {!!history.shares.length && <>
+        <label>Search link titles or customers<input type="search" value={activitySearch} onChange={event => setActivitySearch(event.target.value)} /></label>
         <div role="group" className="top-actions" aria-label="Filter link activity">
           {activityFilters.map(({ value, label }) => <button key={value} type="button" className="secondary"
             aria-pressed={value === activityFilter} onClick={() => setActivityFilter(value)}>{label}</button>)}
         </div>
-        <small role="status">{filteredShares.length ? `${filteredShares.length} of ${shares.length} links` : "No matching links."}</small>
+        <small role="status">{filteredShares.length ? `${filteredShares.length} of ${history.shares.length} links` : "No matching links."}</small>
       </>}
-      {activity.state === "pending" && <p role="status">{labels.shares.checking}</p>}
-      {activity.state === "unavailable" && <p role="status">{labels.shares.unavailable}.{" "}
-        <button type="button" className="link" onClick={() => void refresh()}>{labels.shares.retry}</button>
+      {history.state === "pending" && <p role="status">{labels.shares.checking}</p>}
+      {history.state === "unavailable" && <p role="status">{labels.shares.unavailable}.{" "}
+        <button type="button" className="link" onClick={() => historyCustomer ? setHistoryRetry(n => n + 1) : void refresh()}>{labels.shares.retry}</button>
       </p>}
       {filteredShares.map(share => {
-        const active = activity.state === "loaded" && hasActiveShare(share);
+        const active = history.state === "loaded" && activity.state === "loaded" && hasActiveShare(share);
         const status = share.revokedAt ? labels.shares.revokedAt :
           Date.parse(share.expiresAt) <= Date.now() ? labels.shares.expired :
           active ? labels.shares.active : labels.shares.unverified;
@@ -432,14 +464,15 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             <h3>{share.title}</h3>
             <span className="readiness" data-ready={active} data-tone={active?"success":share.revokedAt||Date.parse(share.expiresAt)<=Date.now()?"missing":"pending"}>{status}</span>
           </div>
+          <p>{share.customerId ? historyCustomers.get(share.customerId) ?? "Unavailable customer" : "No customer assigned"} - {share.sourceKind === "customer" ? "Selected catalogue" : share.sourceKind === "quotation" ? "Quotation" : share.sourceKind === "collection" ? "Collection" : "Legacy snapshot"}{typeof share.itemCount === "number" ? " - " + share.itemCount + " items" : ""}</p>
           <p>{share.id === matchingLink?.id ? "Snapshot prepared for this view" : "Earlier prepared snapshot"}</p>
           <p>{labels.shares.preparedAt} {when(share.preparedAt)} · {labels.shares.expiresAt} {when(share.expiresAt)}</p>
           <p>{share.sentAt ? `${labels.shares.sentAt} ${when(share.sentAt)}` : labels.shares.awaitingSend} · {share.openedAt ? `${labels.shares.openedAt} ${when(share.openedAt)}` : labels.shares.awaitingOpen}</p>
           {whatsappHandoffs[share.id] && <p>WhatsApp launch requested {when(whatsappHandoffs[share.id])} · Delivery unverified</p>}
           {share.revokedAt ? <p>{labels.shares.revokedAt} {when(share.revokedAt)}</p> : hasActiveShare(share) && <div className="top-actions">
             {!share.sentAt &&
-              <button className="secondary" disabled={busy || activity.state !== "loaded"} onClick={() => void action({ action: "sent", id: share.id })}>{labels.shares.markSent}</button>}
-            <button className="secondary" data-tone="danger" disabled={busy || activity.state !== "loaded"} onClick={async () => {
+              <button className="secondary" disabled={busy || activity.state !== "loaded" || history.state !== "loaded"} onClick={() => void action({ action: "sent", id: share.id })}>{labels.shares.markSent}</button>}
+            <button className="secondary" data-tone="danger" disabled={busy || activity.state !== "loaded" || history.state !== "loaded"} onClick={async () => {
               if (await confirmAction(labels.shares.confirmRevoke)) await action({ action: "revoke", id: share.id });
             }}>{labels.shares.revoke}</button>
           </div>}

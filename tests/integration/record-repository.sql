@@ -107,7 +107,7 @@ begin
     original_phone text := buyer ->> 'phone';
     share_args jsonb;
   begin
-    share_args := jsonb_build_object('revision',rev,'days',1,'customerId','buyer-a',
+    share_args := jsonb_build_object('revision',rev,'days',1,'customerId','buyer-a','sourceKind','customer',
       'recipientDigest',encode(sha256(convert_to(original_phone,'UTF8')),'hex'),
       'digest',encode(sha256(convert_to(repeat('d',64),'UTF8')),'hex'),
       'payload','{"title":"Consent lifecycle fixture","items":[{"name":"Synthetic item"}]}'::jsonb);
@@ -148,6 +148,15 @@ begin
     assert rev is not null;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
     assert public.open_catalogue_buyer_share(repeat('b',64)) is not null;
+    readback := public.manage_catalogue_buyer_shares('list','{"customerId":"buyer-a"}');
+    assert jsonb_array_length(readback) = 2;
+    assert readback #>> '{0,customerId}' = 'buyer-a';
+    assert readback #>> '{0,sourceKind}' = 'customer';
+    assert readback #>> '{0,itemCount}' = '1';
+    assert readback #> '{0,token_digest}' is null;
+    assert readback #> '{0,recipientDigest}' is null;
+    assert readback #> '{0,payload}' is null;
+    assert public.manage_catalogue_buyer_shares('list','{"customerId":"unknown"}') = '[]';
   end;
 
 end;
@@ -158,6 +167,7 @@ do $$
 begin
   assert public.read_catalogue_records_document() -> 'document' = 'null';
   assert public.page_catalogue_records('variant',null,100,false) -> 'items' = '[]';
+  assert public.manage_catalogue_buyer_shares('list','{"customerId":"buyer-a"}') = '[]';
 end;
 $$;
 

@@ -212,3 +212,19 @@ test("selected customer preparation requires current revision and narrow request
   assert.equal((await manage(base)).status,422);
   assert.equal(prepared,1);
 });
+
+test("customer history scopes the private list before the limit and rejects malformed filters", async () => {
+  const owner = { profile: { business_name: "Fixture" } };
+  const upstream = async (url, { body }) => {
+    assert.ok(url.endsWith("manage_catalogue_buyer_shares"));
+    assert.deepEqual(JSON.parse(body), { command: "list", args: { customerId: "buyer-a" } });
+    return Response.json([{ id: "fixture", customerId: "buyer-a", sourceKind: "customer", itemCount: 2 }]);
+  };
+  const get = (query, rpc = upstream) => manageBuyerShare(new Request("https://example.invalid/api/shares" + query), rpc, owner);
+  const result = await get("?customerId=buyer-a");
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("Cache-Control"), "no-store");
+  assert.equal((await result.json())[0].itemCount, 2);
+  for (const query of ["?customerId=", "?customerId=bad%20id", "?customerId=a&customerId=b"])
+    assert.equal((await get(query, async () => assert.fail("Invalid filter reached RPC"))).status, 400);
+});

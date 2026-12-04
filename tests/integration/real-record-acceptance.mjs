@@ -148,6 +148,13 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     assert.equal(listed.length, 1); assert.ok(listed[0].preparedAt);
     assert.equal(listed[0].sentAt, null); assert.equal(listed[0].openedAt, null);
     assert.equal(listed[0].token, undefined); assert.equal(listed[0].token_digest, undefined);
+    assert.equal(listed[0].customerId, snapshot.customerId);
+    assert.equal(listed[0].sourceKind, "quotation");
+    assert.equal(listed[0].itemCount, snapshot.lines.length);
+    assert.equal(listed[0].recipientDigest, undefined);
+    assert.equal(listed[0].payload, undefined);
+    assert.deepEqual(await (await read(alice, "/api/shares?customerId=" + snapshot.customerId)).json(), listed);
+    assert.deepEqual(await (await read(bob, "/api/shares?customerId=" + snapshot.customerId)).json(), []);
     assert.deepEqual(await (await read(bob, "/api/shares")).json(), []);
     expectStatus(await mutate(bob, profileB, "/api/shares", { action: "revoke", id: link.id }), 404);
     const sent = await mutate(alice, profileA, "/api/shares", { action: "sent", id: link.id });
