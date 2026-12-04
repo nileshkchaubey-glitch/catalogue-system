@@ -233,10 +233,11 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     const customer = document.customers.find(item => item.consent && (!item.archive || item.archive.restoredAt));
     assert.ok(customer, "Fixture needs a consented TEST contact");
     const start = structuredClone(document);
-    const startRevision = revision;
-    const normalShares = await (await read(alice, "/api/shares")).json();
-    const prepare = () => ({ action: "prepare", contactId: customer.id, confirmed: true, revision });
-    const handoff = link => ({ action: "handoff", id: link.id, token: link.token });
+    const internationalPhone = "12025550123";
+    const localPhone = "9876500123";
+    let dialing = "1", destination = internationalPhone;
+    const prepare = () => ({ action: "prepare", contactId: customer.id, confirmed: true, revision, dialing, destination });
+    const handoff = link => ({ action: "handoff", id: link.id, token: link.token, revision, dialing, destination });
     const ageLink = () => query(`update catalogue_private.test_catalogue_links set prepared_at = now() - interval '16 minutes',
       expires_at = now() - interval '1 minute' where owner_id = '${userA.id}'`);
     const nextLink = async () => {
@@ -254,15 +255,21 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     const updateContact = changes => ({ ...document, customers: document.customers.map(item =>
       item.id === customer.id ? { ...item, ...changes } : item) });
 
+    await editContact(updateContact({ phone: internationalPhone }));
+    const reviewedWorkspace = structuredClone(document);
+    const reviewedRevision = revision;
+    const normalShares = await (await read(alice, "/api/shares")).json();
     expectStatus(await app(path), 401);
     expectStatus(await status(alice, profileB), 403);
     expectStatus(await writeTest({ ...prepare(), confirmed: false }), 400);
     expectStatus(await writeTest({ ...prepare(), items: [] }), 400);
     expectStatus(await writeTest({ ...prepare(), revision: randomUUID() }), 409);
     expectStatus(await writeTest({ ...prepare(), contactId: randomUUID() }), 422);
+    expectStatus(await writeTest({ ...prepare(), destination: "12025560123" }), 422);
     expectStatus(await writeTest(prepare(), bob, profileB), 409);
     const args = { command: "prepare", contact_id: customer.id, reviewed_revision: revision,
-      link_id: null, link_digest: randomBytes(32).toString("hex"), confirmed: true };
+      link_id: null, link_digest: randomBytes(32).toString("hex"), confirmed: true,
+      reviewed_dialing: dialing, reviewed_destination: destination };
     expectStatus(await api(rpcPath, jsonRequest("POST", args)), [401, 403]);
     expectStatus(await api(rpcPath, { ...jsonRequest("POST", args), token: alice.token }), 403);
     const otherDevice = sessionCookies(await login(userA));
@@ -279,7 +286,7 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     const link = await racing.find(response => response.ok).json();
     assert.deepEqual(Object.keys(link).sort(), ["destination", "expiresAt", "id", "token"]);
     assert.ok(/^[a-f0-9]{64}$/.test(link.token), "Expected a 256-bit bearer encoding");
-    assert.equal(link.destination, "+••• ••• " + customer.phone.slice(-4));
+    assert.equal(link.destination, "+1 •••••• 0123");
     assert.ok(Date.parse(link.expiresAt) > Date.now() && Date.parse(link.expiresAt) <= Date.now() + 900_000);
     const digest = createHash("sha256").update(link.token).digest("hex");
     assert.equal(query(`select count(*) from catalogue_private.test_catalogue_links where id = '${link.id}' and token_digest = '${digest}'`), "1");
@@ -294,33 +301,44 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     expectStatus(await writeTest(handoff(link), bob, profileB), 404);
     expectStatus(await writeTest({ action: "revoke", id: link.id }, bob, profileB), 404);
     expectStatus(await writeTest({ ...handoff(link), token: digest }), 404);
+    expectStatus(await writeTest({ ...handoff(link), revision: randomUUID() }), 404);
+    expectStatus(await writeTest({ ...handoff(link), dialing: "12" }), 404);
+    expectStatus(await writeTest({ ...handoff(link), destination: "12025560123" }), 404);
     const handoffResponse = await writeTest(handoff(link));
     expectStatus(handoffResponse, 200);
     const result = await handoffResponse.json();
     assert.deepEqual(Object.keys(result), ["url"]);
     const whatsapp = new URL(result.url);
-    assert.ok(whatsapp.origin === "https://wa.me" && whatsapp.pathname === "/" + customer.phone, "Incorrect recipient");
+    assert.ok(whatsapp.origin === "https://wa.me" && whatsapp.pathname === "/" + internationalPhone, "Incorrect recipient");
     assert.ok(whatsapp.searchParams.get("text") === testHandoffMessage(testCatalogueLink(recordOrigin, link.token)), "Incorrect TEST message");
     expectStatus(await writeTest({ action: "revoke", id: link.id }), 200);
     expectStatus(await guest(link.token), 404);
     expectStatus(await writeTest(handoff(link)), 404);
     expectStatus(await writeTest(prepare()), 429);
-    assert.deepEqual(await (await read(alice)).json(), start);
-    assert.equal((await read(alice)).headers.get("X-Revision"), startRevision);
+    assert.deepEqual(await (await read(alice)).json(), reviewedWorkspace);
+    assert.equal((await read(alice)).headers.get("X-Revision"), reviewedRevision);
     assert.deepEqual(await (await read(alice, "/api/shares")).json(), normalShares);
 
+    await editContact(updateContact({ phone: localPhone }));
+    ageLink();
+    expectStatus(await writeTest({ ...prepare(), dialing: "91", destination: localPhone }), 422);
+    dialing = "india-local"; destination = `91${localPhone}`;
+    expectStatus(await writeTest({ ...prepare(), destination: localPhone }), 422);
     const expired = await nextLink();
+    assert.equal(expired.destination, "+91 •••••• 0123");
+    const localLaunch = await writeTest(handoff(expired));
+    expectStatus(localLaunch, 200);
+    assert.equal(new URL((await localLaunch.json()).url).pathname, `/${destination}`);
     ageLink();
     expectStatus(await guest(expired.token), 404);
     expectStatus(await writeTest(handoff(expired)), 404);
     const stale = await nextLink();
     const stalePrepare = prepare();
-    const rotatedPhone = (customer.phone.startsWith("1") ? "2" : "1") + customer.phone.slice(1);
-    await editContact(updateContact({ phone: rotatedPhone }));
+    await editContact(updateContact({ phone: "9876510123" }));
     expectStatus(await guest(stale.token), 404);
     expectStatus(await writeTest(handoff(stale)), 404);
     expectStatus(await writeTest(stalePrepare), 409);
-    await editContact(start);
+    await editContact(updateContact({ phone: localPhone }));
     expectStatus(await guest(stale.token), 404);
 
     const withdrawn = await nextLink();
@@ -328,7 +346,7 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     expectStatus(await writeTest(prepare()), 422);
     expectStatus(await guest(withdrawn.token), 404);
     expectStatus(await writeTest(handoff(withdrawn)), 404);
-    await editContact(start);
+    await editContact(updateContact({ consent: true }));
     expectStatus(await guest(withdrawn.token), 404);
 
     const archived = await nextLink();
@@ -339,6 +357,7 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     await editContact(changeCustomerArchive(document, customer.id, "restore", new Date().toISOString()));
     await editContact(updateContact({ consent: true }));
     expectStatus(await guest(archived.token), 404);
+    await editContact(updateContact({ phone: customer.phone }));
     assert.deepEqual(document.families, start.families);
     assert.deepEqual(document.quoteDrafts, start.quoteDrafts);
     assert.deepEqual(document.quoteSnapshots, start.quoteSnapshots);

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { Log, LogLevel, Miniflare } from "miniflare";
 import { applyRecordChanges, workspaceRecords } from "../../shared/workspace-records.mjs";
 import { isCustomerArchived } from "../../shared/customer-archive.mjs";
+import { testHandoffDestination } from "../../shared/buyer-projection.mjs";
 import taxonomy from "../../shared/taxonomy.json" with { type: "json" };
 
 const password = "browser-test-password";
@@ -126,7 +127,7 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
   const testContact = (ownerId, contactId) => rows.get(ownerId)?.document.customers.find(customer =>
     customer.id === contactId && customer.consent && !isCustomerArchived(customer) && /^\d{8,15}$/.test(customer.phone));
   const liveTestLink = (ownerId, link) => link && !link.revoked && Date.parse(link.expiresAt) > Date.now() &&
-    !!testContact(ownerId, link.contactId);
+    testContact(ownerId, link.contactId)?.phone === link.savedPhone;
   const accessTokens = new Map();
   const refreshTokens = new Map();
   const unauthenticated = () => Response.json({ message: "Invalid fixture session" }, { status: 401 });
@@ -339,12 +340,15 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
         assert.match(args.link_digest, /^[a-f0-9]{64}$/);
         if (active || args.reviewed_revision !== rows.get(actor.id)?.revision) return new Response(null, { status: 409 });
         const contact = testContact(actor.id, args.contact_id);
-        if (!contact) return new Response(null, { status: 422 });
+        if (!contact || testHandoffDestination(contact.phone, args.reviewed_dialing) !== args.reviewed_destination) {
+          return new Response(null, { status: 422 });
+        }
         if (link && link.preparedAt > Date.now() - 60_000) return new Response(null, { status: 429 });
         const next = { id: randomUUID(), contactId: contact.id, digest: args.link_digest, preparedAt: Date.now(),
+          dialing: args.reviewed_dialing, revision: args.reviewed_revision, savedPhone: contact.phone,
           expiresAt: new Date(Date.now() + 900_000).toISOString() };
         testLinks.set(actor.id, next);
-        return Response.json({ ...summary(next), destination: "+••• ••• " + contact.phone.slice(-4) });
+        return Response.json(summary(next));
       }
       if (args.link_id !== link?.id) return Response.json(null);
       if (args.command === "revoke") {
@@ -352,8 +356,11 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
         return Response.json(summary(link));
       }
       assert.equal(args.command, "handoff");
-      return Response.json(active && args.link_digest === link.digest
-        ? { ...summary(link), phone: testContact(actor.id, link.contactId).phone } : null);
+      const phone = testContact(actor.id, link.contactId)?.phone;
+      const destination = testHandoffDestination(phone, args.reviewed_dialing);
+      return Response.json(active && phone === link.savedPhone && args.link_digest === link.digest && args.reviewed_dialing === link.dialing &&
+        args.reviewed_revision === link.revision && args.reviewed_revision === rows.get(actor.id)?.revision && destination === args.reviewed_destination
+        ? { ...summary(link), destination } : null);
     }
     if (pathname === "/rest/v1/rpc/manage_catalogue_buyer_shares" && method === "POST") {
       const { command, args } = await request.json();

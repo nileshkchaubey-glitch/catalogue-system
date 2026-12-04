@@ -15,6 +15,10 @@ export function collectionEligibility(workspace: Workspace, collection: string):
 };
 export const testCatalogueContact: Readonly<{ name: string; destination: string }>;
 export const testCatalogueMessage: string;
+export function isTestHandoffDialing(dialing: unknown): dialing is string;
+export function testHandoffDestination(phone: unknown, dialing: unknown): string | null;
+export function maskTestHandoffDestination(destination: string, dialing: string): string;
 export function testCatalogueLink(origin: string, bearer: string): string;
 export function testHandoffMessage(link: string): string;
+export function testHandoffWhatsAppUrl(origin: string, bearer: string, destination: string): string;
 export function testCataloguePayload(): SharePayload;
