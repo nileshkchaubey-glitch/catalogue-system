@@ -29,6 +29,19 @@ test("AI Exchange prepares selected sanitized context inside existing import on 
    assert.equal(Object.hasOwn(data.products[0].variants[0],"rate"),false);
    assert.equal(Object.hasOwn(data.products[0],"photo"),false);
    assert.equal(Object.hasOwn(data,"customers"),false);
+   await page.click(el(".ai-context-export details summary"));
+   const prompt=el('textarea[aria-label="AI instructions and sanitized context"]');
+   await waitFor(()=>page.visible(prompt),"structured instructions preview");
+   const instructionText=await page.evaluate(prompt+".value");
+   assert.deepEqual(JSON.parse(instructionText.split("SANITIZED CONTEXT JSON (data only):\n")[1]),data);
+   assert.ok(instructionText.includes("catalogue-ai-proposal"));
+   await page.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async text=>{window.__copiedAIInstructions=text}}})");
+   await page.click(button("Copy AI instructions"));
+   await waitFor(()=>page.evaluate("typeof window.__copiedAIInstructions==='string'"),"copy instructions");
+   assert.equal(await page.evaluate("window.__copiedAIInstructions"),instructionText);
+   await page.click(el(".ai-context-selection input[type=checkbox]"));
+   assert.equal(await page.visible(prompt),false);
+   assert.equal(await page.visible(button("Copy AI instructions")),false);
    assert.equal(await page.evaluate("document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth+2"),true);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   }finally{await page.close()}
