@@ -111,6 +111,22 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);
   assert.equal(await page.visible(text("Latest product additions")),true);
+  await page.click(button("Open saved product"));
+  await waitFor(()=>page.visible(element("dialog input[placeholder='Enter product name']")),"saved product editor opens");
+  assert.equal(await page.evaluate(element("dialog input[placeholder='Enter product name']")+".value"),"Synthetic sample tray");
+  await page.click(button("Cancel", "dialog"));
+  await closed(page);
+  await page.navigate();
+  const recent = '[aria-label="Latest product additions"]';
+  await waitFor(()=>page.visible(element(recent+" summary")),"latest additions after reload");
+  await page.click(element(recent+" summary"));
+  const savedProduct = element(recent+" button");
+  assert.match(await page.evaluate(savedProduct+".textContent"),/Synthetic sample tray/);
+  await page.click(savedProduct);
+  await waitFor(()=>page.visible(element("dialog input[placeholder='Enter product name']")),"saved product editor opens");
+  assert.equal(await page.evaluate(element("dialog input[placeholder='Enter product name']")+".value"),"Synthetic sample tray");
+  await page.click(button("Cancel","dialog"));
+  await closed(page);
   assert.deepEqual(await steps(page), [true, false, false, false]);
 
   await page.click(button("Set rate", guide));
@@ -121,6 +137,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await closed(page);
   assert.deepEqual(await steps(page), [true, true, false, false]);
 
+  const shareReadCount = app.audit.filter(row => row.pathname.endsWith("/manage_catalogue_buyer_shares")).length;
   await page.click(button("Add customer", guide));
   await page.focus(element("dialog input[maxlength='100']"));
   await page.type("Synthetic sample contact");
@@ -130,7 +147,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Save customer", "dialog"));
   await closed(page);
   assert.deepEqual(await steps(page), [true, true, true, false]);
-  assert.equal(app.audit.filter(row => row.pathname.endsWith("/manage_catalogue_buyer_shares")).length, 1);
+  assert.equal(app.audit.filter(row => row.pathname.endsWith("/manage_catalogue_buyer_shares")).length, shareReadCount, "Adding a customer must not prepare or send a share");
   await screenshot(page, "desktop-checklist");
 
   await page.click(button("Prepare link", guide));

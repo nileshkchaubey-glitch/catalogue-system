@@ -563,6 +563,7 @@ small {
   max-width: calc(100% - 24px);
   overflow-wrap: anywhere;
 }
+.toast button { pointer-events: auto; margin-inline-start: 8px; min-height: 44px; }
 .buyer header {
   padding: 11px 6%;
   display: flex;
