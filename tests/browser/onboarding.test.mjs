@@ -160,7 +160,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.equal(await page.evaluate("document.querySelector('.readiness').textContent"), "Ready");
 
   await page.click(button("Send", ".rail"));
-  assert.equal(await page.evaluate("document.querySelectorAll('.send-page select').length"), 2, "no collection recipient field");
+  assert.equal(await page.evaluate("document.querySelectorAll('.share-workflow form select').length"), 2, "no collection recipient field");
   await select(page, ".send-page .pair label:nth-child(2) select", "3");
   await page.click(button("Prepare link", ".send-page"));
   await waitFor(() => page.visible(button("Copy link", ".send-page")), "copy action available");
@@ -404,7 +404,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   assert.ok(await page.evaluate("(() => { const d = document.querySelector('dialog[open]'); return d.scrollWidth <= d.clientWidth && " +
     "document.activeElement.getBoundingClientRect().top >= d.querySelector('header').getBoundingClientRect().bottom; })()"));
   await page.key("Escape");
-  await page.click(button("Confirm", "dialog[data-confirm]"));
+  await page.click(button("Discard", "dialog[data-confirm]"));
   await closed(page);
   await page.click(button("Send", ".rail"));
   await page.click(button("Prepare link", ".send-page"));
@@ -518,4 +518,59 @@ test("organization management renames active records, blocks archived dependenci
   assert.deepEqual(saved.families[0].variants,initial.families[0].variants);
   assert.equal(saved.collections.includes("Restaurant & Takeaway"),false);
   assert.deepEqual(page.errors,[]);
+});
+
+test("saved customer buying list prepares a selected catalogue on desktop and touch", { timeout: 60_000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const owner = owners.desktop;
+  const workspace = app.rows.get(owner.id).document;
+  const family = workspace.families[0], variant = family.variants[0];
+  family.variants.push({ ...variant, id: "fixture-other-size", variant: "Other size", ready: false });
+  const customer = { id: "selected-list-fixture", name: "Selected list fixture", phone: "910000000001",
+    collection: "Full catalog", consent: true };
+  workspace.customers = [customer];
+  const original = JSON.stringify(workspace.families);
+  const list = 'dialog section[aria-label="Customer buying list"]';
+  for (const [index, viewport] of [{ width:1366, height:900 }, { width:390, height:844, mobile:true }].entries()) {
+    const page = await browser.newPage(app.origin, viewport);
+    try {
+      await signIn(page, owner);
+      await page.click(button("Customers", ".rail"));
+      await page.click(button(index ? "Buying list (2)" : "Buying list (0)", ".customer-row"));
+      await waitFor(() => page.visible(element(list)), "buying list dialog");
+      if (!index) {
+        const boxes = list + " label.sizebox input";
+        await page.click(element(boxes));
+        await page.click("document.querySelectorAll(" + JSON.stringify(boxes) + ")[1]");
+        await page.click(button("Save buying list", list));
+        await page.click(button("Confirm", "dialog[data-confirm]"));
+        await waitFor(() => page.visible(text("Buying list saved.")), "saved selection");
+      }
+      assert.deepEqual(app.rows.get(owner.id).document.customers[0].buyingVariantIds, [variant.id,"fixture-other-size"]);
+      await page.click(button("Prepare customer catalogue", list));
+      await waitFor(() => page.visible(element(".send-page")), "selected send view");
+      assert.equal(await page.evaluate(element(".share-workflow select") + ".value"), "customer:" + customer.id);
+      assert.equal(await page.evaluate("(" + button("Prepare link", ".share-workflow", false) + ").disabled"), true);
+      await page.click(button("Preview buyer view", ".share-workflow"));
+      await waitFor(() => page.visible(element('[aria-label="Buyer preview"]')), "preview ready");
+      await page.click(button("Prepare link", ".share-workflow"));
+      await page.click(button("Confirm", "dialog[data-confirm]"));
+      await waitFor(() => page.visible(button("Copy link", ".share-workflow")), "selected link prepared");
+      const share = app.shares.get(owner.id)[0];
+      assert.equal(share.customerId, customer.id);
+      assert.equal(share.sentAt, null);
+      assert.equal(share.payload.items.length, 1);
+      assert.equal(share.payload.items[0].variant, variant.variant);
+      assert.equal(Object.hasOwn(share.payload.items[0], "rate"), false);
+      assert.equal(JSON.stringify(app.rows.get(owner.id).document.families), original);
+      const token = new URL(await page.evaluate(link + ".value")).hash.slice(1);
+      const response = await app.request("/api/shared", {method:"POST", headers:{Origin:app.origin,"Content-Type":"application/json"},body:JSON.stringify({token})});
+      assert.equal(response.status,200);
+      assert.deepEqual(await response.json(),share.payload);
+      assert.deepEqual(page.errors,[]);
+      assert.deepEqual(page.outside,[]);
+    } finally { await page.close(); }
+  }
 });

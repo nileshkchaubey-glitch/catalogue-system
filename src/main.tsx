@@ -180,6 +180,7 @@ function App({ profile, signOut, checkSession }: {
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
   const [boardOnOpen,setBoardOnOpen]=useState(false);
   const [shareGroup,setShareGroup]=useState("");
+  const [shareCustomer,setShareCustomer]=useState("");
   const [customerStatusFilter,setCustomerStatusFilter]=useState("");
   const [data, S] = useState<Workspace>(empty),
     [revision, R] = useState(""),
@@ -367,6 +368,7 @@ function App({ profile, signOut, checkSession }: {
     setBrowseFilters({});
     setBoardOnOpen(false);
     setShareGroup("");
+    setShareCustomer("");
     window.scrollTo(0, 0);
   };
   const viewFilter = (v: string, kind: typeof scope = "collection") => {
@@ -539,7 +541,7 @@ function App({ profile, signOut, checkSession }: {
             </div>
             <div className="send-panel">
               {revision && recordTransport.current
-                ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} edit={quickEdit} inline />
+                ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} initialCustomer={shareCustomer} edit={quickEdit} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
@@ -1135,7 +1137,7 @@ function App({ profile, signOut, checkSession }: {
               }
             />
           )}
-          {modal.kind === "customer-buying-list" && <CustomerBuyingList key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} close={()=>void closeDialog()}/>}
+          {modal.kind === "customer-buying-list" && <CustomerBuyingList key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} close={()=>void closeDialog()} onPrepare={recordTransport.current?()=>{shareActivity.setPrepared(null);D(null);navigate(labels.send);setShareCustomer(modal.customerId)}:undefined}/>}
           {modal.kind === "customer-history" && <CustomerProductHistory key={modal.customerId} workspace={data} customerId={modal.customerId} close={()=>void closeDialog()}/>}
           {modal.kind === "draft" && (
             <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} formRef={productForm} save={save} />

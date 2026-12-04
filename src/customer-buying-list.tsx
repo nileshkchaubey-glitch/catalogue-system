@@ -5,7 +5,7 @@ import {isCustomerArchived} from "../shared/customer-archive.mjs";
 import {customerProductHistory} from "./customer-product-history";
 import {confirmAction} from "./confirm";
 
-export function CustomerBuyingList({workspace,customerId,save,close}:{workspace:Workspace;customerId:string;save:(next:Workspace,message:string)=>Promise<void|boolean>;close:()=>void}){
+export function CustomerBuyingList({workspace,customerId,save,close,onPrepare}:{workspace:Workspace;customerId:string;save:(next:Workspace,message:string)=>Promise<void|boolean>;close:()=>void;onPrepare?:()=>void}){
  const customer=workspace.customers.find(c=>c.id===customerId);
  const [initial,setInitial]=useState(()=>customer?.buyingVariantIds??[]);
  const [ids,setIds]=useState<string[]>(()=>[...initial]);
@@ -56,6 +56,8 @@ export function CustomerBuyingList({workspace,customerId,save,close}:{workspace:
   <button type="button" className="primary" disabled={busy||archived||!dirty} onClick={()=>void persist()}>Save buying list</button></div>
   {preview&&<section className="fields sizebox" aria-label="Selected catalogue preview"><h4>Selected catalogue preview</h4><small>Private preview only. No link, prices or messages are generated. Draft and unavailable items are excluded.</small>
    <p>{projection.items.length} eligible · {projection.blocked.length} excluded</p>{projection.items.slice(0,100).map((row,i)=><small key={i}>{[row.name,row.brand,row.size,row.unit].filter(Boolean).join(" / ")}</small>)}{projection.items.length>100&&<small>First 100 items shown here.</small>}</section>}
+  {onPrepare&&<button type="button" className="secondary" disabled={busy||archived||dirty||!customer?.consent||!projection.items.length} onClick={onPrepare}>Prepare customer catalogue</button>}
+  {onPrepare&&dirty&&<small>Save changes before preparing a customer catalogue.</small>}
   {issue&&<p role="alert">{issue}</p>}{notice&&<p role="status">{notice}</p>}
   <footer><button type="button" className="secondary" disabled={busy} onClick={close}>Close</button></footer>
  </section>

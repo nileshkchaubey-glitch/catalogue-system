@@ -9,6 +9,8 @@ export function buyerProducts(workspace: Workspace, collection: string): {
 export function buyerProjection(workspace: Workspace, businessName: string,
   selection: { collection?: string; quoteId?: string; photos?: Record<string, string> }):
   { payload: SharePayload; customerId?: string; recipientPhone?: string };
+export function customerCatalogueProjection(workspace: Workspace, businessName: string, customerId: string):
+  { payload: SharePayload; customerId: string; recipientPhone: string };
 export function collectionEligibility(workspace: Workspace, collection: string): {
   members: number; ready: number; draft: number; missingPhoto: number; photoReview: number;
   review: { family: Family; variant: Variant; reason: string }[];

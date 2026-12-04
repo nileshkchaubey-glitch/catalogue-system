@@ -1,4 +1,6 @@
 import { orderedCollectionFamilies } from "./collection-order.mjs";
+import { isCustomerArchived } from "./customer-archive.mjs";
+import { validBuyingList } from "./customer-buying-list.mjs";
 import { effectiveMedia } from "./brands.mjs";
 import { quoteRecipientAllowed } from "./quote-pricing.mjs";
 import { buyerPhotoLimit, buyerPhotoPrefix, buyerPhotoRefs, maxBuyerPhotoChars, sanitizeBuyerJpeg } from "./buyer-photos.mjs";
@@ -45,6 +47,26 @@ function projectPhotos(products, photos) {
     indices.set(ref, byJpeg.get(uri));
   }
   return { thumbnails, indices };
+}
+
+export function customerCatalogueProjection(doc, businessName, customerId) {
+  const customer = doc.customers.find(item => item.id === customerId);
+  if (!customer || isCustomerArchived(customer) || customer.consent !== true ||
+      typeof customer.phone !== "string" || !/^\d{8,15}$/.test(customer.phone))
+    throw Error("Choose an active customer with current WhatsApp consent.");
+  const ids = customer.buyingVariantIds;
+  if (!Array.isArray(ids) || !ids.length || !validBuyingList(ids))
+    throw Error("Save a customer buying list before preparing a catalogue.");
+  const ready = new Map(buyerProducts(doc, "Full catalog").map(item => [item.id, item]));
+  const items = ids.flatMap(id => {
+    const product = ready.get(id);
+    if (!product) return [];
+    const { name, category, variant, unit, brand } = product;
+    return [{ name, category, variant, unit, ...(brand ? { brand } : {}) }];
+  });
+  if (!items.length) throw Error("Verify at least one saved variant before sharing.");
+  return { payload: { businessName, title: "Selected catalogue", items },
+    customerId: customer.id, recipientPhone: customer.phone };
 }
 
 export function buyerProjection(doc, businessName, { collection, quoteId, photos }) {

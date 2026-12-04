@@ -2,8 +2,9 @@ import { labels } from "./labels";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fullCatalog, money } from "./model";
 import type { Family, Workspace } from "./model";
-import { buyerProjection, collectionEligibility, testCatalogueContact, testCatalogueMessage, testCataloguePayload } from "../shared/buyer-projection.mjs";
+import { customerCatalogueProjection, buyerProjection, collectionEligibility, testCatalogueContact, testCatalogueMessage, testCataloguePayload } from "../shared/buyer-projection.mjs";
 import type { SharePayload } from "../shared/buyer-projection.mjs";
+import { isCustomerArchived } from "../shared/customer-archive.mjs";
 import { quoteRecipientAllowed } from "../shared/quote-pricing.mjs";
 import { confirmAction } from "./confirm";
 import { prepareBuyerPhotos } from "./buyer-share-photos";
@@ -112,7 +113,7 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
   };
 }
 
-export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, edit }: {
+export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, initialCustomer, edit }: {
   revision: string;
   businessName: string;
   edit?: (family: Family, variantId: string) => void;
@@ -121,9 +122,10 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   activity: ReturnType<typeof useBuyerShareActivity>;
   inline?: boolean;
   initialCollection?: string;
+  initialCustomer?: string;
 }) {
   const { shares, refresh, prepared, setPrepared, rememberPreparation, whatsappHandoffs, recordWhatsAppHandoff } = activity;
-  const [selection, select] = useState(() => initialCollection ? "collection:"+initialCollection : prepared?.content ?? "collection:" + fullCatalog);
+  const [selection, select] = useState(() => initialCustomer ? "customer:"+initialCustomer : initialCollection ? "collection:"+initialCollection : prepared?.content ?? "collection:" + fullCatalog);
   const [days, setDays] = useState(() => prepared?.days ?? 7);
   const [includePhotos, setIncludePhotos] = useState(false);
   const [preparingPhotos, setPreparingPhotos] = useState(false);
@@ -145,7 +147,13 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const readyVariants = new Set(readyFamilies.flatMap(family =>
     family.variants.filter(variant => variant.ready).map(variant => variant.id)));
   const quotes = (workspace.quoteSnapshots ?? []).filter(quote => quoteRecipientAllowed(workspace, quote));
+  const buyingCustomers = workspace.customers.filter(c => !isCustomerArchived(c) && !!c.buyingVariantIds?.length);
   const options = [
+    ...buyingCustomers.map(c => ({
+      value: "customer:" + c.id,
+      issue: !c.consent ? "Record current WhatsApp consent before preparing." :
+        c.buyingVariantIds?.some(id => readyVariants.has(id)) ? "" : "Verify at least one saved variant before preparing.",
+    })),
     ...groups.map(group => ({
       value: "collection:" + group,
       issue: readyFamilies.some(family => group === fullCatalog || family.collections.includes(group))
@@ -157,11 +165,17 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         ? "" : labels.shares.quoteNeedsReadySizes,
     })),
   ];
-  const content = options.find(option => option.value === selection) ?? options[0];
+  const content = options.find(option => option.value === selection) ??
+    (selection.startsWith("customer:") ? { value: selection, issue: "This customer buying list is unavailable." } :
+      options.find(option => option.value === "collection:" + fullCatalog)!);
   const isQuote = content.value.startsWith("quote:");
-  const withPhotos = includePhotos && !isQuote;
+  const isCustomerList = content.value.startsWith("customer:");
+  const withPhotos = includePhotos && !isQuote && !isCustomerList;
   const selectionId = content.value.slice(content.value.indexOf(":") + 1);
-  const eligibility = useMemo(() => isQuote ? null : collectionEligibility(workspace, selectionId), [workspace, isQuote, selectionId]);
+  const recipient = isCustomerList ? buyingCustomers.find(c => c.id === selectionId) : undefined;
+  const savedCount = recipient?.buyingVariantIds?.length ?? 0;
+  const eligibleCount = recipient?.buyingVariantIds?.filter(id => readyVariants.has(id)).length ?? 0;
+  const eligibility = useMemo(() => isQuote || isCustomerList ? null : collectionEligibility(workspace, selectionId), [workspace, isQuote, isCustomerList, selectionId]);
   const viewed = preview?.revision === revision && preview.selection === content.value && preview.withPhotos === withPhotos ? preview : undefined;
   const reviewPageSize = 15;
   const reviewPageIndex = Math.min(reviewPage, Math.max(0, Math.ceil((eligibility?.review.length ?? 0) / reviewPageSize) - 1));
@@ -244,8 +258,8 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
     try {
       if (withPhotos) setPreparingPhotos(true);
       const photos = withPhotos ? await prepareBuyerPhotos(workspace, selectionId, profileId) : undefined;
-      const { payload } = buyerProjection(workspace, businessName,
-        isQuote ? { quoteId: selectionId } : { collection: selectionId, photos });
+      const { payload } = isCustomerList ? customerCatalogueProjection(workspace, businessName, selectionId) :
+        buyerProjection(workspace, businessName, isQuote ? { quoteId: selectionId } : { collection: selectionId, photos });
       if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 270_000)
         throw Error("Choose a smaller collection to preview this link.");
       setPreview({ revision, selection: content.value, withPhotos, payload, photos });
@@ -286,8 +300,17 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
     <div className="share-workflow">
       <form className="fields" aria-label={labels.shares.prepare} onSubmit={event => {
         event.preventDefault();
-        if (content.issue) return;
-        void action({ action: "prepare", days, expectedRevision: revision,
+        if (content.issue || (isCustomerList && !viewed)) return;
+        if (isCustomerList) {
+          if (!recipient) return;
+          void (async () => {
+            if (await confirmAction("Prepare a rate-free catalogue for " + recipient.name + " (number ending " +
+                recipient.phone.slice(-4) + ") with " + eligibleCount + " Ready variants and " +
+                (savedCount - eligibleCount) + " excluded?")) {
+              await action({ action: "prepare", days, expectedRevision: revision, customerId: recipient.id });
+            }
+          })();
+        } else void action({ action: "prepare", days, expectedRevision: revision,
           ...(isQuote ? { quoteId: selectionId } : { collection: selectionId }) }, withPhotos ? selectionId : undefined);
       }}>
         <div className="pair">
@@ -295,6 +318,9 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             if (withPhotos) changePhotoMode(false);
             select(event.target.value); setPreview(undefined); setReviewPage(0); setNotice(""); setIssue("");
           }}>
+            {isCustomerList && !recipient && <option value={content.value}>Unavailable customer buying list</option>}
+            {buyingCustomers.length > 0 && <optgroup label="Customer buying lists">{buyingCustomers.map(c =>
+              <option key={c.id} value={"customer:" + c.id}>{c.name} ({c.buyingVariantIds?.length} saved)</option>)}</optgroup>}
             <optgroup label={labels.shares.collections}>{groups.map(group =>
               <option key={group} value={`collection:${group}`}>{group}</option>)}</optgroup>
             {quotes.length > 0 && <optgroup label={labels.shares.quotations}>{quotes.map(quote => <option key={quote.id} value={`quote:${quote.id}`}>
@@ -307,10 +333,13 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             {[1, 3, 7, 30].map(day => <option key={day} value={day}>{day} {day === 1 ? labels.shares.day : labels.shares.days}</option>)}
           </select></label>
         </div>
-        <p className="muted">{isQuote
-          ? labels.shares.quoteAccess
-          : labels.shares.collectionAccess}</p>
-        {!isQuote && <>
+        <p className="muted">{isCustomerList
+          ? "This rate-free link is associated with the chosen customer. Anyone holding the link can open it while valid; it does not authenticate the recipient."
+          : isQuote ? labels.shares.quoteAccess : labels.shares.collectionAccess}</p>
+        {recipient && <div className="fields sizebox"><strong>{recipient.name} · number ending {recipient.phone.slice(-4)}</strong>
+          <p>{eligibleCount} Ready variants · {savedCount - eligibleCount} excluded (Draft or unavailable)</p>
+          <small>Preview the exact saved selection before preparing. Photos and rates are not included in this mode.</small></div>}
+        {!isQuote && !isCustomerList && <>
           <label className="check share-photo-option">
             <input type="checkbox" checked={withPhotos} disabled={busy} onChange={event => changePhotoMode(event.target.checked)} />
             Include product photos
@@ -340,7 +369,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         {content.issue && <p role="status" className="status-message" data-tone="missing">{content.issue}</p>}
         <div className="top-actions">
           <button type="button" className="secondary" disabled={busy || !!content.issue} onClick={() => void previewBuyer()}>Preview buyer view</button>
-          <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue}>
+          <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue || (isCustomerList && !viewed)}>
             {currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
           </button>
         </div>
@@ -354,14 +383,15 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         <div className="prepared-link-actions">
           <button ref={copyButton} type="button" className="primary" disabled={busy} onClick={() => void copyLink(currentLink)}>{labels.shares.copy}</button>
           {!busy && <a className="secondary" href={currentLink.url} target="_blank" rel="noopener noreferrer">Preview buyer link</a>}
-          {!isQuote && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer" onClick={event => {
+          {!isQuote && !isCustomerList && !busy && <a className="secondary share-whatsapp" href={"https://wa.me/?text="+encodeURIComponent("View the catalogue: "+currentLink.url)} target="_blank" rel="noopener noreferrer" onClick={event => {
             if (eligibleLink.current !== currentLink || !canCopy(currentLink, shares)) {
               event.preventDefault(); setIssue(labels.shares.linkInactive); return;
             }
             recordWhatsAppHandoff(currentLink.id);
           }}>Share on WhatsApp</a>}
         </div>
-        {!isQuote && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
+        {!isQuote && !isCustomerList && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
+        {recipient && <p className="muted">Copy the link only for {recipient.name}. Check the recipient yourself before sending. Targeted WhatsApp launch is not enabled in this mode.</p>}
         {whatsappHandoffs[currentLink.id] && <p role="status">WhatsApp launch requested. Sending and delivery are unverified.</p>}
       </div>}
       {prepared && !matchingLink && <p className="muted">The earlier prepared snapshot is in Link activity. Prepare a link for this view.</p>}

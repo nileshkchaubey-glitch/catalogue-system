@@ -1,5 +1,5 @@
 import { valid } from "./worker.mjs";
-import { buyerProjection } from "../shared/buyer-projection.mjs";
+import { buyerProjection, customerCatalogueProjection } from "../shared/buyer-projection.mjs";
 export { buyerProjection };
 import { catalogueRpc, readBody, sha256Hex, supabaseWorkspace, uuid } from "./supabase.mjs";
 
@@ -42,7 +42,15 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
     const data = await requestJson(request, true);
     command = data?.action;
     if (command === "prepare") {
-      if (![1, 3, 7, 30].includes(data.days) || (typeof data.collection !== "string" && typeof data.quoteId !== "string"))
+      const selectedCustomer = Object.hasOwn(data, "customerId");
+      if (![1, 3, 7, 30].includes(data.days))
+        return failure("Choose a supported link expiry.", 400);
+      if (selectedCustomer) {
+        if (Object.keys(data).length !== 4 || typeof data.customerId !== "string" ||
+            !/^[A-Za-z0-9-]{1,64}$/.test(data.customerId) || !uuid(data.expectedRevision) ||
+            Object.hasOwn(data, "collection") || Object.hasOwn(data, "quoteId") || Object.hasOwn(data, "photos"))
+          return failure("Review a saved customer buying list before preparing.", 400);
+      } else if (typeof data.collection !== "string" && typeof data.quoteId !== "string")
         return failure("Choose a saved collection or quotation and an expiry.", 400);
       if (Object.hasOwn(data, "photos") && Object.hasOwn(data, "quoteId"))
         return failure("Product photos are available for collection links only.", 422);
@@ -51,7 +59,10 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
       if (data.expectedRevision !== undefined && data.expectedRevision !== current.etag)
         return failure("The catalogue changed. Review the current buyer preview before preparing.", 409);
       try {
-        const { payload, customerId, recipientPhone } = buyerProjection(await current.json(), result.profile.business_name, data);
+        const doc = await current.json();
+        const { payload, customerId, recipientPhone } = selectedCustomer
+          ? customerCatalogueProjection(doc, result.profile.business_name, data.customerId)
+          : buyerProjection(doc, result.profile.business_name, data);
         if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 270000)
           return failure("Choose a smaller collection to prepare this link.", 422);
         buyerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
@@ -59,7 +70,7 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
         const [digest, recipientDigest] = await Promise.all([sha256Hex(encoder.encode(buyerToken)),
           recipientPhone && sha256Hex(encoder.encode(recipientPhone))]);
         args = { payload, customerId, recipientDigest, digest, days: data.days, revision: current.etag };
-        preparation = { revision: args.revision, content: data.quoteId ? "quote:" + data.quoteId : "collection:" + data.collection,
+        preparation = { revision: args.revision, content: selectedCustomer ? "customer:" + data.customerId : data.quoteId ? "quote:" + data.quoteId : "collection:" + data.collection,
           days: args.days, photos: Object.hasOwn(data, "photos") };
       } catch (issue) {
         return failure(issue.message, 422);

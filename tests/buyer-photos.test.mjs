@@ -149,3 +149,66 @@ test("owner preparation returns the actual revision and content scope without ch
   assert.match(result.token, /^[a-f0-9]{64}$/);
   assert.deepEqual(result.preparation, { revision, content: "collection:Selected", days: 7, photos: true });
 });
+
+test("customer catalogue projection uses exact saved order and excludes Draft, missing and unrelated variants", async () => {
+  const { customerCatalogueProjection } = await import("../shared/buyer-projection.mjs");
+  const doc = structuredClone(workspace);
+  doc.customers[0].buyingVariantIds = ["override", "draft", "missing", "main"];
+  const before = JSON.stringify(doc);
+  const result = customerCatalogueProjection(doc, "Fixture", "test");
+  assert.deepEqual(result.payload.items.map(item => item.variant), ["override","main"]);
+  assert.equal(result.customerId, "test");
+  assert.equal(result.recipientPhone, doc.customers[0].phone);
+  assert.equal(result.payload.title, "Selected catalogue");
+  assert.doesNotMatch(JSON.stringify(result.payload), /Synthetic Contact|12025550123|purchase|rate|sku|\/api\/photos|customerId|recipientPhone/);
+  assert.equal(JSON.stringify(doc), before);
+  assert.throws(() => customerCatalogueProjection(doc, "Fixture", "foreign"), /active customer/);
+  doc.customers[0].consent = false;
+  assert.throws(() => customerCatalogueProjection(doc, "Fixture", "test"), /current WhatsApp consent/);
+  doc.customers[0].consent = true;
+  doc.customers[0].archive = { at: "2026-12-01T00:00:00.000Z", previousConsent: true };
+  assert.throws(() => customerCatalogueProjection(doc, "Fixture", "test"), /active customer/);
+  delete doc.customers[0].archive;
+  doc.customers[0].buyingVariantIds = ["draft","missing"];
+  assert.throws(() => customerCatalogueProjection(doc, "Fixture", "test"), /Verify at least one/);
+});
+
+test("selected customer preparation requires current revision and narrow request, binds private recipient and never trusts client payload", async () => {
+  const revision = "c0000000-0000-4000-8000-000000000001";
+  const doc = structuredClone(workspace);
+  doc.customers[0].buyingVariantIds = ["override","draft","main"];
+  const owner = { profile: { business_name: "Fixture" } };
+  let prepared = 0;
+  const upstream = async (url, { body }) => {
+    if (url.endsWith("read_catalogue_records_document")) return Response.json({ document: doc, revision, active: true });
+    assert.ok(url.endsWith("manage_catalogue_buyer_shares"));
+    const { command, args } = JSON.parse(body);
+    assert.equal(command, "prepare");
+    assert.equal(args.customerId, "test");
+    assert.equal(args.revision, revision);
+    assert.equal(args.recipientDigest, Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(doc.customers[0].phone))).toString("hex"));
+    assert.deepEqual(args.payload.items.map(item => item.variant), ["override","main"]);
+    assert.equal(args.payload.items.some(item => Object.hasOwn(item,"rate")), false);
+    assert.equal(Object.hasOwn(args.payload,"customerId"),false);
+    prepared++;
+    return Response.json({ id: revision, expiresAt: "2026-12-07T00:00:00Z" });
+  };
+  const base = {action:"prepare",days:3,customerId:"test",expectedRevision:revision};
+  const manage = body => manageBuyerShare(new Request("https://example.invalid/api/shares", {
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  }),upstream,owner);
+  assert.equal((await manage({...base,expectedRevision:undefined})).status,400);
+  assert.equal((await manage({...base,expectedRevision:"c0000000-0000-4000-8000-000000000002"})).status,409);
+  assert.equal((await manage({...base,collection:"Full catalog"})).status,400);
+  assert.equal((await manage({...base,photos:{}})).status,400);
+  assert.equal((await manage({...base,payload:{items:[]}})).status,400);
+  assert.equal((await manage({...base,customerId:"foreign"})).status,422);
+  assert.equal(prepared,0);
+  const response=await manage(base);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).preparation,{revision,content:"customer:test",days:3,photos:false});
+  assert.equal(prepared,1);
+  doc.customers[0].consent=false;
+  assert.equal((await manage(base)).status,422);
+  assert.equal(prepared,1);
+});
