@@ -98,7 +98,8 @@ export function CustomerForm({
           data-field-state={!c.phone.trim()?"missing":/^\d{8,15}$/.test(digits(c.phone))?"filled":"invalid"}
           value={c.phone}
           placeholder="+91"
-          onChange={(e) => set({ ...c, phone: e.target.value })}
+          onChange={(e) => set({ ...c, phone: e.target.value,
+            consent: digits(e.target.value) === digits(c.phone) ? c.consent : false })}
         />
       </label>
       <label>
@@ -135,6 +136,7 @@ export function CustomerForm({
         <input
           type="checkbox"
           checked={c.consent}
+          disabled={!!initial && digits(c.phone) !== digits(original.phone)}
           onChange={(e) => set({ ...c, consent: e.target.checked })}
         />
         <span>
@@ -143,6 +145,7 @@ export function CustomerForm({
         </span>
       </label>
       {error && <p role="alert">{error}</p>}
+      {initial && digits(c.phone) !== digits(original.phone) && <p className="muted">Save the changed number first, then reopen the customer to record fresh WhatsApp consent.</p>}
       <Footer busy={busy} close={cancel} label="Save customer" />
     </form>
   );
