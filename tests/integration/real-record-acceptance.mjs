@@ -262,7 +262,14 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     const updateContact = changes => ({ ...document, customers: document.customers.map(item =>
       item.id === customer.id ? { ...item, ...changes } : item) });
 
-    await editContact(updateContact({ phone: internationalPhone }));
+    // A stale client cannot transfer consent to a changed phone number.
+    if (customer.phone !== internationalPhone) {
+      const unsafe = updateContact({ phone: internationalPhone, consent: true });
+      expectStatus(await patch(alice, profileA, revision, recordChanges(document, unsafe)), 422);
+      await editContact(updateContact({ phone: internationalPhone, consent: false }));
+      expectStatus(await writeTest(prepare()), 422);
+      await editContact(updateContact({ consent: true }));
+    }
     const reviewedWorkspace = structuredClone(document);
     const reviewedRevision = revision;
     const normalShares = await (await read(alice, "/api/shares")).json();
@@ -326,8 +333,11 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     assert.equal((await read(alice)).headers.get("X-Revision"), reviewedRevision);
     assert.deepEqual(await (await read(alice, "/api/shares")).json(), normalShares);
 
-    await editContact(updateContact({ phone: localPhone }));
+    await editContact(updateContact({ phone: localPhone, consent: false }));
+    dialing = "india-local"; destination = "91" + localPhone;
     ageLink();
+    expectStatus(await writeTest(prepare()), 422);
+    await editContact(updateContact({ consent: true }));
     expectStatus(await writeTest({ ...prepare(), dialing: "91", destination: localPhone }), 422);
     dialing = "india-local"; destination = `91${localPhone}`;
     expectStatus(await writeTest({ ...prepare(), destination: localPhone }), 422);
@@ -341,11 +351,14 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     expectStatus(await writeTest(handoff(expired)), 404);
     const stale = await nextLink();
     const stalePrepare = prepare();
-    await editContact(updateContact({ phone: "9876510123" }));
+    await editContact(updateContact({ phone: "9876510123", consent: false }));
     expectStatus(await guest(stale.token), 404);
     expectStatus(await writeTest(handoff(stale)), 404);
     expectStatus(await writeTest(stalePrepare), 409);
-    await editContact(updateContact({ phone: localPhone }));
+    await editContact(updateContact({ phone: localPhone, consent: false }));
+    expectStatus(await guest(stale.token), 404);
+    expectStatus(await writeTest(prepare()), 422);
+    await editContact(updateContact({ consent: true }));
     expectStatus(await guest(stale.token), 404);
 
     const withdrawn = await nextLink();
@@ -364,7 +377,10 @@ export async function acceptRelationalRecords({ step, recordOrigin, app, api, lo
     await editContact(changeCustomerArchive(document, customer.id, "restore", new Date().toISOString()));
     await editContact(updateContact({ consent: true }));
     expectStatus(await guest(archived.token), 404);
-    await editContact(updateContact({ phone: customer.phone }));
+    if (document.customers.find(item => item.id === customer.id).phone !== customer.phone) {
+      await editContact(updateContact({ phone: customer.phone, consent: false }));
+      await editContact(updateContact({ consent: true }));
+    }
     assert.deepEqual(document.families, start.families);
     assert.deepEqual(document.quoteDrafts, start.quoteDrafts);
     assert.deepEqual(document.quoteSnapshots, start.quoteSnapshots);
