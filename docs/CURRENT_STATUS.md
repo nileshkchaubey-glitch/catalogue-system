@@ -10,7 +10,7 @@ Last verified: 2026-12-04 IST. This is the current checkpoint, not release appro
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 13, 0a83699d-ea65-4a4b-b420-45f5a79939e7; deployment 3288cccb-619c-4f96-b874-54db426fed2e; 100% traffic |
 | Released source and real acceptance | cdc0906617877cf4529be98c1a393899ded11971 |
-| Development source | 084ea501d6015ea0f31e4285becb179b55138c9c, fix/product-entry-save-safety |
+| Development source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96, fix/product-entry-save-safety |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | New P0 candidate not deployed; owner approval required. Main is not the source of truth for live release. |
@@ -22,7 +22,7 @@ Last verified: 2026-12-04 IST. This is the current checkpoint, not release appro
 - Archive review is not dirty before a write; Escape/Cancel no longer requires discarding nonexistent edits. Archive still uses explicit review/action and revision-protected save.
 - Node 24.16.0 on Dell: 154/154 units on preceding candidate; strict TypeScript and hosted build on final corrected source PASS. Extended regression first run 29/31 pass, 2 failures: legacy optional-draft-rate expectation and archive cancellation. Both addressed; final focused rerun 9/9 PASS, including onboarding/customer sharing, semantic states, archive/restore and scale. Earlier focused keyboard run 3/3 PASS (desktop and mobile) and broader run covered images, packing, name, pricing, recovery, product board and preview. Do not represent the combined runs as one exact-source 31/31 run. No new DB/auth/server contract change. See issue #8 for scope.
 - Synthetic 10,000 products search 46 ms and board 79 ms in final local packaged Worker fixture; not hosted or full real-stack latency.
-- Live owner acceptance of this fix and recent-product direct-open/reload coverage still require final release review. No live writes, migrations, customer sends or deployment in this increment.
+- Final targeted desktop onboarding PASS after enabling pointer events on the saved-product toast button. Verified opening the saved item immediately and from latest additions after browser reload. Owner acceptance and release review remain pending. No live writes, migrations, customer sends or deployment in this increment.
 
 ## Current owner policy
 
@@ -30,7 +30,7 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. Final scoped release review for P0, including recent-product access; owner approval before live deployment.
+1. P0 release review and owner approval before live deployment; recent-product direct-open and reload verified.
 2. Issue #8: application-wide UX redesign. Start shared tokens/components and navigation, then configurable app/business branding; cover all pages, dialogs and guest views. English only, compact accessible design, desktop/mobile/keyboard. Preserve existing logic, pricing and permissions. Owner design brief: issue #8 comment 7416835231.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live in Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
