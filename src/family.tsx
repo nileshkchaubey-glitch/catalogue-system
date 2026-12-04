@@ -202,8 +202,7 @@ export function FamilyForm({
       B(false);
     }
   }
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit() {
     if (busy) return;
     if (adding) return E("Finish adding the department, category or collection before saving.");
     if (!department) return E("Choose a department and category.");
@@ -215,6 +214,7 @@ export function FamilyForm({
     E("");
     B(true);
     try {
+      if (!await confirmAction("Save product \"" + result.family.name + "\"?")) return;
       await onSave(result.family, departments, groups, departmentOrder);
     } catch (e) {
       E((e as Error).message);
@@ -223,12 +223,12 @@ export function FamilyForm({
     }
   }
   return (
-    <form className="entry-workspace family-entry-workspace" ref={formRef} noValidate onSubmit={submit} data-dirty={dirty} data-working={busy}
+    <form className="entry-workspace family-entry-workspace" ref={formRef} noValidate onSubmit={event => event.preventDefault()} data-dirty={dirty} data-working={busy}
       onKeyDown={(event) => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
         event.preventDefault();
         if (event.repeat || busy || document.querySelector("dialog[data-confirm][open]")) return;
-        event.currentTarget.requestSubmit();
+        void submit();
       }}>
       <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":"success"}>{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
@@ -512,7 +512,7 @@ export function FamilyForm({
         >
           Cancel
         </button>
-        <button className="primary" disabled={busy}>
+        <button type="button" className="primary" disabled={busy} onClick={() => void submit()}>
           {busy ? "Working…" : "Save product"}
         </button>
       </footer>
