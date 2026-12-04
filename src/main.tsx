@@ -2,6 +2,7 @@ import { labels } from "./labels";
 import { CUSTOMER_STATUSES } from "../shared/customer-business.mjs";
 import { isCustomerArchived } from "../shared/customer-archive.mjs";
 import { CustomerArchiveForm } from "./customer-actions";
+import { CustomerProductHistory } from "./customer-product-history-view";
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -71,6 +72,7 @@ type Modal =
   | { kind: "collection"; current?: string; copyFrom?: string; draftId?: string }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
+  | { kind: "customer-history"; customerId: string }
   | { kind: "customer-archive"; c: Customer; action: "archive" | "restore" }
   | { kind: "rate"; p: Product }
   | { kind: "draft"; customerId: string }
@@ -849,6 +851,7 @@ function App({ profile, signOut, checkSession }: {
                         </div>
                       </div>
                       <div className="row-actions">
+                        <button className="secondary" disabled={!revision} onClick={() => open({kind:"customer-history",customerId:c.id})}>Product history</button>
                         <button className="secondary" disabled={!revision} onClick={() => draft(c)}>
                           <Send size={15} /> {viewingArchived ? "Quotations and drafts" : "Quotation"}
                         </button>
@@ -957,6 +960,7 @@ function App({ profile, signOut, checkSession }: {
                 : labels.addProduct
               : modal.kind === "archive-products" ? "Archive products"
               : modal.kind === "customer-archive" ? modal.action === "archive" ? "Archive customer" : "Restore customer"
+              : modal.kind === "customer-history" ? "Customer product history"
               : modal.kind === "customer"
                 ? modal.c
                   ? "Edit customer"
@@ -985,7 +989,7 @@ function App({ profile, signOut, checkSession }: {
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
             ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":"workspace-editor wide-entry-editor"
-            : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "collection"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
+            : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "collection", "customer-history"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && (
             <FamilyForm
@@ -1127,6 +1131,7 @@ function App({ profile, signOut, checkSession }: {
               }
             />
           )}
+          {modal.kind === "customer-history" && <CustomerProductHistory key={modal.customerId} workspace={data} customerId={modal.customerId} close={()=>void closeDialog()}/>}
           {modal.kind === "draft" && (
             <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} formRef={productForm} save={save} />
           )}
