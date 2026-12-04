@@ -193,6 +193,7 @@ function App({ profile, signOut, checkSession }: {
   const allGroups = [fullCatalog, ...data.collections];
   const { departments } = data;
   const orderedDepartments = departmentNames(departments, data.departmentOrder);
+  const [lastAddedId, setLastAddedId] = useState("");
   const productForm = useRef<HTMLFormElement>(null);
   const directorySearch = useRef<HTMLInputElement>(null);
   function clearSearch() {
@@ -354,7 +355,10 @@ function App({ profile, signOut, checkSession }: {
       version.current = result.revision;
       formRevision.current = result.revision;
       R(result.revision);
-      A(msg);
+      const existing = new Set(data.families.map(family => family.id));
+      const added = next.families.filter(family => !existing.has(family.id));
+      if (added.length) setLastAddedId(added[added.length - 1].id);
+      A(added.length === 1 ? "Product saved: " + added[0].name : msg);
     } finally {
       writes.current = false;
     }
@@ -525,6 +529,15 @@ function App({ profile, signOut, checkSession }: {
             }}>Sign out</button>
           </div>
         </header>
+        {!!revision && (tab === "Dashboard" || tab === labels.products) && data.families.length > 0 &&
+          <details className="panel" aria-label="Latest product additions" open={lastAddedId ? true : undefined}>
+            <summary>Latest product additions</summary>
+            <p className="muted">Last 10 products in reverse saved catalogue order. Older items have no recorded creation timestamp.</p>
+            {data.families.slice(-10).reverse().map(family => <div className="top-actions" key={family.id}>
+              <button type="button" className="secondary" onClick={() => quickEdit(family)}>{family.name} · {family.category} · Edit</button>
+              {family.id === lastAddedId && <small role="status">Just saved</small>}
+            </div>)}
+          </details>}
         {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} noteSync={privateNotes} loaded={!!revision} records={recordTransport.current}
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
@@ -954,6 +967,8 @@ function App({ profile, signOut, checkSession }: {
       {status && (
         <div role="status" className="toast">
           {status}
+          {status.startsWith("Product saved: ") && data.families.some(family => family.id === lastAddedId) &&
+            <button type="button" className="secondary" onClick={() => quickEdit(data.families.find(family => family.id === lastAddedId)!)}>Open saved product</button>}
         </div>
       )}
       {modal && (
