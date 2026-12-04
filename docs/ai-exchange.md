@@ -61,3 +61,12 @@ Before release, apply `20261203123000_catalogue_ai_exchange.sql` in filename ord
 A future integration can request `export_catalogue_context` with an explicit owner selection, `validate_catalogue_proposal` against that revision, or `submit_catalogue_proposal_for_review` into an owner-private inbox. Each tool would have owner and workspace scope, expiring authorization, revocation and size limits. The application owns the preview, selection and transaction. The integration contract contains no write capability, private media access, raw workspace read, link preparation or message operation.
 
 Current plan eligibility, connector scopes, registration, approval and data retention require a separate verification using current official documentation. This branch uses a manual JSON workflow.
+
+
+## Guided instructions - 2026-12-04
+
+Development only; live Worker 12 unchanged. Source: a3cdc4f03f950c2670f1dbb55f78822ff04acdb3 on feat/ai-exchange-guidance, based on b33e1c0. The context preview now offers Copy AI instructions, Open ChatGPT, a manually selectable combined prompt, and the original copy/download context actions. Changing selection or revision invalidates the prepared context and its prompt. The helper appends only the existing allowlisted preview, includes the supported proposal operations and evidence contract, preserves unknowns, and tells the assistant not to fabricate unsupported records or prices. No additional network request, server/database contract, provider, paid API, or buyer-side behavior changed.
+
+Dell QA (Node 24.16.0, existing dependencies): focused units 8/8 PASS; full units 146/146 PASS; strict TypeScript PASS; Vite plus hosted bundle PASS; browser ai-exchange-context and ai-proposal-review 2/2 PASS on desktop and 390px mobile. Browser checks include equality of the reviewed context and prompt payload, mocked clipboard copy, selection invalidation, private proposal review, replay and reversal. No real supplier content, actual external clipboard transfer, ChatGPT response or live import was tested. No fresh production backup or deployment authorization assumed.
+
+Next: choose a real supplier source, prepare a small evidence-backed JSON proposal against a disposable workspace, validate and review; identify unsupported supplier fields separately. Do not commit supplier records or real owner context to Git. Owner approval required before a real import or release. The existing structured proposal v1 does not accept media, packing quantities or prices; these stay in their separate reviewed entry workflows.
