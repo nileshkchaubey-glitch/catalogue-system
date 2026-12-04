@@ -100,8 +100,18 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Add size", "dialog"));
   await page.focus(element(".fast-entry-row:nth-child(2) input[data-field=size]"));
   await page.type("Large");
+  await page.focus(element("dialog input[placeholder='Enter product name']"));
+  await page.key("Enter");
+  assert.equal(app.rows.get(fixtureOwner.id).document.families.length,0);
+  assert.equal(await page.visible(element("dialog.fast-entry-workspace")),false); // form remains inside the editor dialog
+  assert.equal(await page.visible(element("form.fast-entry-workspace")),true);
   await page.click(button("Save Draft", "dialog"));
+  await page.click(button("Cancel", "dialog[data-confirm]"));
+  assert.equal(app.rows.get(fixtureOwner.id).document.families.length,0);
+  await page.click(button("Save Draft", "dialog"));
+  await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);
+  assert.equal(await page.visible(text("Latest product additions")),true);
   assert.deepEqual(await steps(page), [true, false, false, false]);
 
   await page.click(button("Set rate", guide));
@@ -149,6 +159,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
     "input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await waitFor(() => page.visible(element(".gallery-photo")), "synthetic photo uploaded");
   await page.click(button("Save product", "dialog"));
+  await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);
   assert.equal(await page.evaluate("document.querySelector('.readiness').textContent"), "Partly ready");
   assert.deepEqual(app.rows.get(fixtureOwner.id).document.families[0].variants.map(size => size.ready), [true, false]);
@@ -156,6 +167,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.equal(await page.evaluate("document.querySelector('dialog .variant-picker button[aria-pressed=true] b').textContent"), "Large");
   await page.click(verification);
   await page.click(button("Save product", "dialog"));
+  await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);
   assert.equal(await page.evaluate("document.querySelector('.readiness').textContent"), "Ready");
 
