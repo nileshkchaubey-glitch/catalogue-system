@@ -57,6 +57,10 @@ alter table catalogue_private.buyer_shares
 create index buyer_share_customer_order on catalogue_private.buyer_shares
   (owner_id, customer_id, prepared_at desc, id) where customer_id is not null;
 
+-- Replace the existing writer-owned function using the role already delegated
+-- by the write-boundary migration. The enclosing migration is atomic.
+grant create on schema catalogue_private to catalogue_workspace_writer;
+set local role catalogue_workspace_writer;
 create or replace function catalogue_private.manage_buyer_shares(command text, args jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -133,3 +137,5 @@ begin
     'sentAt', share_row.sent_at, 'openedAt', share_row.opened_at, 'revokedAt', share_row.revoked_at);
 end;
 $$;
+reset role;
+revoke create on schema catalogue_private from catalogue_workspace_writer;
