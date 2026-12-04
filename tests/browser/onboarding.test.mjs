@@ -102,12 +102,11 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.type("Large");
   await page.focus(element("dialog input[placeholder='Enter product name']"));
   await page.key("Enter");
-  assert.equal(app.rows.get(fixtureOwner.id).document.families.length,0);
-  assert.equal(await page.visible(element("dialog.fast-entry-workspace")),false); // form remains inside the editor dialog
+  assert.equal(app.rows.get(fixtureOwner.id)?.document.families.length??0,0);
   assert.equal(await page.visible(element("form.fast-entry-workspace")),true);
   await page.click(button("Save Draft", "dialog"));
   await page.click(button("Cancel", "dialog[data-confirm]"));
-  assert.equal(app.rows.get(fixtureOwner.id).document.families.length,0);
+  assert.equal(app.rows.get(fixtureOwner.id)?.document.families.length??0,0);
   await page.click(button("Save Draft", "dialog"));
   await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);

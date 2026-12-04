@@ -33,14 +33,14 @@ test("packing counts can be saved, restored and independently edited on desktop 
    assert.equal(await page.evaluate(el(items)+".value"),"50");
    assert.equal(await page.evaluate(el(packs)+".value"),"20");
    assert.equal(await page.evaluate("document.querySelector('dialog[open]').scrollWidth<=document.querySelector('dialog[open]').clientWidth+2"),true);
-   await page.click(button("Save Draft"));await waitFor(async()=>!await page.visible(dialog),"saved");
+   await page.click(button("Save Draft"));await page.click(button("Confirm"));await waitFor(async()=>!await page.visible(dialog),"saved");
    const family=()=>app.rows.get(owner.id).document.families.find(f=>f.name===name);
    assert.deepEqual([family().variants[0].itemsPerPack,family().variants[0].packsPerCarton,family().variants[0].rate],[50,20,"25.00"]);
    await page.click(el('[aria-label="Edit '+name+'"]'));
    const editItems='[aria-label="Items per Pack for selected variant"]',editPacks='[aria-label="Packs per Carton for selected variant"]';
    await waitFor(()=>page.visible(el(editItems)),"edit packing fields");
    await fill(page,editItems,"60");await fill(page,editPacks,"");
-   await page.click(button("Save product"));await waitFor(async()=>!await page.visible(dialog),"updated");
+   await page.click(button("Save product"));await page.click(button("Confirm"));await waitFor(async()=>!await page.visible(dialog),"updated");
    assert.deepEqual([family().variants[0].itemsPerPack,family().variants[0].packsPerCarton,family().variants[0].rate],[60,undefined,"25.00"]);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   }finally{await page.close()}

@@ -26,13 +26,13 @@ test("name suggestion is opt-in, protects brand and size labels, and persists on
    assert.equal(await page.evaluate(el(brand)+".value"),"xL Brand");
    assert.equal(await page.evaluate(el(size)+".value"),"250 ml net");
    assert.equal(JSON.stringify(app.rows.get(owner.id).document),before);
-   await page.click(button("Save Draft"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"saved");
+   await page.click(button("Save Draft"));await page.click(button("Confirm", "dialog[data-confirm]"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"saved");
    const family=()=>app.rows.get(owner.id).document.families.find(f=>f.name===corrected);
    assert.equal(family().variants[0].variant,"250 ml net");assert.equal(family().variants[0].brand,"xL Brand");assert.equal(family().variants[0].ready,false);
    const saved=JSON.stringify(family());
    await page.click(el('[aria-label="Edit '+corrected+'"]'));await fill(page,field,name);
    await page.click(button("Use suggested name"));assert.equal(await page.evaluate(el(field)+".value"),corrected);
-   await page.click(button("Save product"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"saved edit");
+   await page.click(button("Save product"));await page.click(button("Confirm", "dialog[data-confirm]"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"saved edit");
    assert.equal(JSON.stringify(family()),saved);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   }finally{await page.close()}

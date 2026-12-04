@@ -60,7 +60,7 @@ test("product actions preserve source records and create private drafts on deskt
       assert.equal(document().families.length, 1, "opening duplicate has no write");
       assert.equal(await page.evaluate(`${el('dialog input[placeholder="Enter product name"]')}.value`), source.name + " (copy)");
       assert.equal(await page.evaluate(`${el('dialog input[type=checkbox][disabled]')}.checked`), false);
-      await page.click(button("Save product", "dialog"));
+      await page.click(button("Save product", "dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));
       await waitFor(async () => !await page.visible(openDialog), "saved duplicate");
       const draft = document().families.find(family => family.id !== source.id);
       assert.deepEqual(document().families[0], source);
@@ -76,7 +76,7 @@ test("product actions preserve source records and create private drafts on deskt
       await page.click(button("Duplicate size as draft", "[role=menu]"));
       await page.click(el('[aria-label="Variant actions"]'));
       await page.click(button("Move size earlier", "[role=menu]"));
-      await page.click(button("Save product", "dialog"));
+      await page.click(button("Save product", "dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));
       await waitFor(async () => !await page.visible(openDialog), "saved duplicate size");
       const variants = document().families[0].variants;
       assert.equal(variants[0].variant, "250 ml (copy)");
@@ -94,7 +94,7 @@ test("product actions preserve source records and create private drafts on deskt
         await page.click(el('[aria-label="Variant actions"]'));
         await page.click(button("Archive variant", "[role=menu]"));
         await page.click(button("Confirm", "dialog[data-confirm]"));
-        await page.click(button("Save product", "dialog"));
+        await page.click(button("Save product", "dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));
         await waitFor(async () => !await page.visible(openDialog), "archived variant");
         assert.deepEqual(document().families[0].variants, [source.variants[0]]);
         await page.click(button("More", ".heading-actions"));

@@ -36,7 +36,7 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"quick-edit-"+(mobile?"mobile":"desktop")+".png"));
    const nameInput=el('dialog input[placeholder="Enter product name"]');
    await page.focus(nameInput);await page.evaluate(nameInput+".select()");await page.type("Board edited photo");
-   await page.click(button("Save product","dialog"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"editor saved");
+   await page.click(button("Save product","dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"editor saved");
    assert.equal(app.rows.get(owner.id).document.families.find(f=>f.id==="board-photo").name,"Board edited photo");
    await page.click(button("Set rates",".production-card[data-family-id=board-rate]"));
    await page.focus(el('[aria-label^="New rate for Board pending rate"]'));await page.type("7.25");

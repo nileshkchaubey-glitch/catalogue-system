@@ -51,7 +51,7 @@ test("brand entry, shared photos, fallback and independent price edits", {timeou
   await upload(page,".brand-gallery input[type=file]","#4f46e5");
   await waitFor(async()=>await page.visible(element(".brand-gallery .gallery-photo"))&&await page.evaluate("document.querySelector(\".fast-entry-workspace\").dataset.working===\"false\""),"brand photo uploaded and entry idle");
   await screenshot(page,"desktop-branded-entry");
-  await page.click(button("Save Draft","dialog"));await closed(page);
+  await page.click(button("Save Draft","dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));await closed(page);
   const family=app.rows.get(owner.id).document.families.find(f=>f.name==="Synthetic branded sample");
   assert.ok(family);assert.equal(family.brandImages.length,1);assert.notEqual(family.photo,family.brandImages[0].pictures[0]);
   assert.deepEqual(family.variants.map(v=>[v.brand,v.variant,v.rate,v.ready]),[["Sample A","5 L","100.00",false],["Sample B","5 L","150.00",false],["Sample A","10 L","190.00",false]]);
@@ -99,7 +99,7 @@ for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:tru
   assert.ok(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth+1})()"),"dialog has no horizontal overflow");
   assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.fast-entry-row input,.fast-entry-row select,.entry-row-actions button')].filter(e=>e.getBoundingClientRect().height<44||e.getBoundingClientRect().width<44).map(e=>e.getAttribute('aria-label'))"),[]);
   await screenshot(page,viewport.mobile?"mobile-fast-entry-workspace":"desktop-fast-entry-workspace");
-  await page.click(button("Save Draft","dialog"));await closed(page);
+  await page.click(button("Save Draft","dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));await closed(page);
   const family=app.rows.get(owner.id).document.families.find(f=>f.name==="Synthetic workspace sample");
   assert.ok(family);assert.deepEqual(family.variants.map(v=>[v.brand,v.variant,v.unit,v.rate]),[["Fixture brand","5 L","Pack","100.00"],["Fixture brand","10 L","Pack","190.00"]]);
   await page.click(element("[aria-label='Edit Synthetic workspace sample']"));

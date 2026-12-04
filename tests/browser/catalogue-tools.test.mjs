@@ -99,7 +99,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
     "cards[0].dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer})); })()");
   await waitFor(() => page.visible(content("Cover photo changed.")), "cover changed by dragging");
   assert.deepEqual(await page.evaluate(mediaCards + ".map(card=>card.querySelector('img').getAttribute('src'))"), originalOrder.toReversed());
-  await page.click(button("Save product"));
+  await page.click(button("Save product"));await page.click(button("Confirm", "dialog[data-confirm]"));
   await waitFor(async () => !(await page.visible(dialog)), "gallery saved");
   const gallery = app.rows.get(owner.id).document.families.find(f => f.name === "Gallery test tray");
   assert.equal(gallery.photo, originalOrder[1]);

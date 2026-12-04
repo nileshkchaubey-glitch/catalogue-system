@@ -61,7 +61,7 @@ test("gallery actions preview, reorder, confirm removal and restore the previous
   await page.click(button("Restore previous gallery",".photo-gallery"));
   assert.deepEqual(await page.evaluate(image),[newCover,oldCover]);
   assert.equal(workspace().families[0].photo,oldCover);
-  await page.click(button("Save product","dialog"));
+  await page.click(button("Save product","dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));
   await waitFor(()=>workspace().families[0].photo === newCover,"gallery saved");
   assert.deepEqual(workspace().families[0].gallery,[oldCover]);
   assert.deepEqual(page.errors,[]);

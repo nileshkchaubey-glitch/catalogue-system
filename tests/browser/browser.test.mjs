@@ -362,7 +362,18 @@ test("Chromium product editor creates taxonomy inline, confirms draft removal an
       await page.key("Escape");
       await expectVisible(page, dialog, "cancel discard keeps draft");
       await page.focus(field("Product name"));
+      await page.key("Enter");
+      assert.equal(await page.visible(dialog),true);
+      assert.equal(await page.visible(confirmation),false);
+      assert.equal(app.rows.get(viewport.owner.id)?.document.families.some(f=>f.name===viewport.label+" tray")??false,false);
       await page.key("KeyS", 2);
+      await expectVisible(page,confirmation,"explicit save asks confirmation");
+      await page.key("Escape");
+      await waitFor(async()=>!await page.visible(confirmation),"save confirmation closes");
+      assert.equal(await page.visible(dialog),true);
+      await waitFor(()=>page.evaluate("document.activeElement === "+field("Product name")),"save cancellation restores keyboard focus");
+      await page.key("KeyS", 2);
+      await page.click(button("Confirm"));
       await waitFor(async () => !(await page.visible(dialog)), "Ctrl+S saved product");
       const saved = app.rows.get(viewport.owner.id).document;
       const family = saved.families.find(item => item.name === viewport.label + " tray");

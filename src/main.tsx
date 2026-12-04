@@ -355,8 +355,9 @@ function App({ profile, signOut, checkSession }: {
       version.current = result.revision;
       formRevision.current = result.revision;
       R(result.revision);
+      const entrySave = modal?.kind === "product" || modal?.kind === "fast-entry";
       const existing = new Set(data.families.map(family => family.id));
-      const added = next.families.filter(family => !existing.has(family.id));
+      const added = entrySave ? next.families.filter(family => !existing.has(family.id)) : [];
       if (added.length) setLastAddedId(added[added.length - 1].id);
       A(added.length === 1 ? "Product saved: " + added[0].name : msg);
     } finally {

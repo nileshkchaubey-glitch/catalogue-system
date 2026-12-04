@@ -94,7 +94,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     if (busy || saving.current) return;
     setIssue(""); setNotice("");
     if (paste.trim()) { setIssue("Apply or clear the pasted rows before saving."); return; }
-    saving.current = true; setBusy(true);
+    saving.current = true;
     try {
       const result = prepareNewProduct(workspace, draft, new Date().toISOString());
       if (recoveryStamp && workspace.entryRecovery?.savedAt === recoveryStamp) delete result.entryRecovery;
@@ -103,6 +103,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       }];
       const saved = result.families.at(-1)!;
       if (!await confirmAction("Save draft \"" + saved.name + "\"" + (next ? " and start the next product?" : "?"))) return;
+      setBusy(true);
       await onSave(result, "Product saved as draft.");
       if (!next) { close(); return; }
       setDraft(newEntry(draft.category, draft.collections, unit));

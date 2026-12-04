@@ -54,7 +54,7 @@ test("Fast Entry size photos survive recovery and replacement without leaking to
    const second=await page.evaluate(el(".fast-entry-row:nth-child(2) .entry-variant-photo img")+".getAttribute('src')");
    assert.notEqual(replacement,first);assert.notEqual(second,replacement);
    assert.equal(await page.evaluate("document.querySelector('dialog[open]').scrollWidth<=document.querySelector('dialog[open]').clientWidth+2"),true);
-   await page.click(button("Save Draft"));await waitFor(async()=>!await page.visible(dialog),"saved product");
+   await page.click(button("Save Draft"));await page.click(button("Confirm", "dialog[data-confirm]"));await waitFor(async()=>!await page.visible(dialog),"saved product");
    const doc=app.rows.get(owner.id).document,family=doc.families.find(f=>f.name===name);
    assert.deepEqual(family.variants.map(v=>[v.variant,v.overridePhoto,v.ready]),[["250 ml",replacement,false],["500 ml",second,false]]);
    assert.equal(doc.entryRecovery,undefined);

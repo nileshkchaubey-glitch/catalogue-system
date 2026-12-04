@@ -41,7 +41,7 @@ export function ArchiveProducts({ workspace, ids, close, save, formRef, isNested
       setBusy(false);
     }
   }
-  return <form ref={formRef} className="fields" data-dirty="true" data-working={busy} onSubmit={submit}>
+  return <form ref={formRef} className="fields" data-working={busy} onSubmit={submit}>
     <p>{products.length === 1 ? products[0].name : products.length+" products"} and all associated variants will be removed from the active catalogue. Restore them under Archive and restore.</p>
     <p>Prepared links and confirmed quotations retain their snapshots. Revoke prepared links under Send to prevent future opens.</p>
     <section className="archive-scope" aria-label="Products to archive"><strong>{products.length} products · {products.reduce((n,f)=>n+f.variants.length,0)} variants</strong><ul>{products.slice(currentReviewPage*reviewPageSize,(currentReviewPage+1)*reviewPageSize).map(f=><li key={f.id}>{f.name} — {f.variants.length} {f.variants.length===1?"variant":"variants"}</li>)}</ul>{totalReviewPages>1&&<div className="top-actions"><button type="button" className="secondary" disabled={busy||!currentReviewPage} onClick={()=>setReviewPage(currentReviewPage-1)}>Previous products</button><small>Page {currentReviewPage+1} of {totalReviewPages}</small><button type="button" className="secondary" disabled={busy||currentReviewPage+1>=totalReviewPages} onClick={()=>setReviewPage(currentReviewPage+1)}>Next products</button></div>}</section>

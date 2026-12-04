@@ -19,7 +19,7 @@ test("touch first draft is persisted and available in Rates after reload", {time
  await page.click(button("Customers"));await waitFor(()=>page.visible(heading("Customers")),"customers");
  await page.click(button("Products"));await page.click(button("New product"));
  const name="[...document.querySelectorAll('dialog label')].find(e=>e.textContent.trim().startsWith('Product name'))?.querySelector('input')";
- await page.focus(name);await page.type("Synthetic mobile entry");await page.click(button("Save Draft"));
+ await page.focus(name);await page.type("Synthetic mobile entry");await page.click(button("Save Draft"));await page.click(button("Confirm", "dialog[data-confirm]"));
  await waitFor(async()=>!await page.visible("document.querySelector('dialog[open]')"),"closed",10000);
  assert.equal(app.rows.get(owner.id)?.document?.families[0]?.name,"Synthetic mobile entry");
  const layout=await page.evaluate("(()=>{const nav=document.querySelector('.rail nav');const b=[...nav.querySelectorAll('button')].find(x=>x.textContent.trim()==='Rates');const r=b.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);const toast=document.querySelector('.toast');return {toastVisible:!!toast,aboveNav:!!toast&&toast.getBoundingClientRect().bottom<=nav.getBoundingClientRect().top,tapReachesButton:hit?.closest('button')===b}})()");

@@ -19,9 +19,9 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    const getState=s=>page.evaluate(element(s)+".dataset.fieldState");
    const colour=s=>page.evaluate("getComputedStyle("+element(s)+").borderTopColor");
    assert.equal(await getState('input[placeholder="Enter product name"]'),"missing");
-   assert.equal(await getState('[data-field="rate"]'),"missing");
+   assert.equal(await getState('[data-field="rate"]'),"optional","A draft may have an unknown selling rate.");
    assert.equal(await getState('[data-field="mrp"]'),"optional");
-   assert.equal(await colour('[data-field="rate"]'),"rgb(180, 35, 24)");
+   assert.notEqual(await colour('[data-field="rate"]'),"rgb(180, 35, 24)","Optional blank draft rate is not an error.");
    assert.notEqual(await colour('[data-field="mrp"]'),"rgb(180, 35, 24)");
    await page.focus(element('input[placeholder="Enter product name"]'));await page.type("Colour fixture "+(mobile?"mobile":"desktop"));
    assert.equal(await getState('input[placeholder="Enter product name"]'),"filled");
@@ -31,7 +31,7 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    assert.equal(await getState('[data-field="rate"]'),"filled");
    assert.notEqual(await colour('[data-field="rate"]'),"rgb(180, 35, 24)");
    await page.evaluate("(()=>{const el=document.querySelector('[data-field=rate]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'');el.dispatchEvent(new Event('input',{bubbles:true}));})()");
-   await page.click(button("Save Draft"));await waitFor(async()=>!await page.visible(element("dialog[open]")),"draft saved");
+   await page.click(button("Save Draft"));await page.click(button("Confirm", "dialog[data-confirm]"));await waitFor(async()=>!await page.visible(element("dialog[open]")),"draft saved");
    await page.click(button("Review catalogue"));await waitFor(()=>page.visible(element(".health-overview")),"health");
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric[data-tone=missing]').length"),2);
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric[data-tone=pending]').length"),1);

@@ -46,7 +46,7 @@ test("fresh buyer preview requires a new snapshot after a Ready product edit on 
       const name = query('dialog input[placeholder="Enter product name"]');
       const updatedName = `Updated Ready fixture ${viewport.width}`;
       await editor.focus(name); await editor.key("KeyA", 2); await editor.key("Backspace"); await editor.type(updatedName);
-      await editor.click(button("Save product"));
+      await editor.click(button("Save product"));await editor.click(button("Confirm", "dialog[data-confirm]"));
       await waitFor(() => row().document.families[0].name === updatedName, "Ready product persists through editor");
       assert.notEqual(row().revision, originalRevision);
       assert.equal(row().document.families[0].variants[0].ready, true);

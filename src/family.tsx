@@ -11,7 +11,7 @@ import { prepareFamily, validSku } from "./editor";
 import { duplicateVariant } from "./product-actions";
 import { MoreMenu } from "./ui";
 import { markedUp, normalizeRate, validPrice } from "./pricing";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Ref } from "react";
 import { ImagePlus, Plus } from "lucide-react";
 import { departmentOf, english, fullCatalog, money, uploadImage } from "./model";
@@ -202,8 +202,9 @@ export function FamilyForm({
       B(false);
     }
   }
+  const saving = useRef(false);
   async function submit() {
-    if (busy) return;
+    if (busy || saving.current) return;
     if (adding) return E("Finish adding the department, category or collection before saving.");
     if (!department) return E("Choose a department and category.");
     const result = prepareFamily(f, original.family, new Date().toISOString());
@@ -212,13 +213,17 @@ export function FamilyForm({
       return E(result.error);
     }
     E("");
-    B(true);
+    saving.current = true;
     try {
+      // Keep the invoking field enabled until the decision closes so native
+      // dialog focus restoration can return keyboard users to the editor.
       if (!await confirmAction("Save product \"" + result.family.name + "\"?")) return;
+      B(true);
       await onSave(result.family, departments, groups, departmentOrder);
     } catch (e) {
       E((e as Error).message);
     } finally {
+      saving.current = false;
       B(false);
     }
   }

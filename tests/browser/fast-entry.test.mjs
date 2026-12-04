@@ -30,11 +30,13 @@ test("Fast Entry saves consecutive drafts, preserving category, units and price 
   await page.focus('document.querySelector(".fast-entry-row input[data-field=rate]")');
   await page.type("5.50");
   await page.click(button("Save & Next"));
+  await page.click(button("Confirm"));
   await waitFor(async()=>await page.evaluate('document.body.innerText.includes("Saved. Enter the next product.")'),"save and next");
   assert.equal(await page.evaluate('(' + name + ').value'),"");
   await page.focus(name);
   await page.type("Synthetic second tray");
   await page.click(button("Save Draft"));
+  await page.click(button("Confirm"));
   await waitFor(async()=>!(await page.visible(dialog)),"second draft saved");
   const products=app.rows.get(owner.id).document.families;
   const a=products.find(f=>f.name==="Synthetic quick tray"),b=products.find(f=>f.name==="Synthetic second tray");
