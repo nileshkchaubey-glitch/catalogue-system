@@ -142,17 +142,26 @@ begin
     assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','sourceKind','quotation')) is null;
     assert share ->> 'id' is not null;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is not null;
+    begin
+      perform public.write_catalogue_records(rev,null,jsonb_build_array(
+        jsonb_build_object('kind','customer','id','buyer-a','position',0,
+          'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}',
+          'value',buyer || '{"phone":"11111111111"}'::jsonb)));
+      raise exception 'Phone change retained old consent';
+    exception when check_violation then null;
+    end;
     rev := public.write_catalogue_records(rev,null,jsonb_build_array(
       jsonb_build_object('kind','customer','id','buyer-a','position',0,
         'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}',
-        'value',buyer || '{"phone":"11111111111"}'::jsonb)));
+        'value',buyer || '{"phone":"11111111111","consent":false}'::jsonb)));
     assert rev is not null;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
     assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','revision',rev)) is null;
     rev := public.write_catalogue_records(rev,null,jsonb_build_array(
       jsonb_build_object('kind','customer','id','buyer-a','position',0,
-        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}','value',buyer)));
+        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}','value',buyer || '{"consent":false}'::jsonb)));
     assert rev is not null;
+    assert public.read_catalogue_records_document() #> '{document,customers,0,consent}' = 'false'::jsonb;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
     assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','revision',rev)) is null;
     assert public.open_catalogue_buyer_share(repeat('b',64)) is not null;
