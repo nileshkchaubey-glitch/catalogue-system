@@ -68,6 +68,7 @@ export type Customer = {
   customerStatus?: string;
   collection: Collection;
   consent: boolean;
+  buyingVariantIds?: string[];
   archive?: { at: string; previousConsent: boolean; restoredAt?: string };
 };
 export type Workspace = {

@@ -10,7 +10,7 @@ export function CustomerProductHistory({workspace,customerId,close}:{workspace:W
  const filtered=rows.filter(row=>[row.name,row.variant,row.brand,row.unit,row.currentLabel].filter(Boolean).join(" ").toLowerCase().includes(search.trim().toLowerCase()));
  return <section className="fields" aria-label="Customer product history">
   <h3>{customer?.name??"Customer unavailable"}</h3>
-  <p className="muted">Previously quoted products only. A confirmed quotation is not a verified purchase. Purchase history and saved buying preferences are not recorded here yet.</p>
+  <p className="muted">Previously quoted products only. A confirmed quotation is not a verified purchase. Verified purchases are not recorded here. Manage preferences in the separate Buying list.</p>
   <label>Search quoted products<input data-dialog-focus value={search} onChange={e=>{setSearch(e.target.value);setLimit(25)}} placeholder="Product, brand or size"/></label>
   <small aria-live="polite">{filtered.length} of {rows.length} quoted variants</small>
   {!rows.length?<p>No confirmed quotations for this customer.</p>:!filtered.length?<p>No matching quoted products.</p>:<div className="fields">

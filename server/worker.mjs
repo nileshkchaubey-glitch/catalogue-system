@@ -1,6 +1,7 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import { validCustomerBusiness } from "../shared/customer-business.mjs";
 import { validCustomerArchive } from "../shared/customer-archive.mjs";
+import { validBuyingList, validBuyingListTransition } from "../shared/customer-buying-list.mjs";
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { packingQuantityError } from "../shared/packing.mjs";
@@ -159,7 +160,7 @@ export function valid(doc) {
         name(c.name) &&
         /^\d{8,15}$/.test(c.phone) &&
         (c.collection === FULL || groups.includes(c.collection)) &&
-        typeof c.consent === "boolean" && validCustomerBusiness(c) && validCustomerArchive(c),
+        typeof c.consent === "boolean" && validCustomerBusiness(c) && validCustomerArchive(c) && validBuyingList(c.buyingVariantIds),
     ) &&
     unique(doc.customers.map((c) => c.id)) &&
     unique(doc.customers.map((c) => c.phone)) &&
@@ -356,6 +357,7 @@ export async function handleAPI(request, bucket) {
       "Check product details, distinct size names, photos and collection selections.",
       422,
     );
+  if (!validBuyingListTransition(previous,doc)) return error("Review the customer buying list and selected variants.",422);
   if (!validBrandTransition(previous,doc)) return error("Save changed brand details or photos as Draft, then verify again.",422);
   if (!validWorkspaceMrpTransition(previous,doc)) return error("Review MRP values and append-only MRP history.",422);
   if (!validQuoteTransition(previous, doc))
