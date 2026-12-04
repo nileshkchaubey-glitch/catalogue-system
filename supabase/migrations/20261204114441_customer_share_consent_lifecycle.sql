@@ -99,6 +99,25 @@ begin
       values (owner, args ->> 'digest', head.activated_at, args -> 'payload', args ->> 'customerId',
         args ->> 'recipientDigest', clock_timestamp() + make_interval(days => days), args ->> 'sourceKind')
       returning * into share_row;
+  elsif command = 'handoff' then
+    perform pg_advisory_xact_lock(hashtextextended(owner::text, 0));
+    select * into head from catalogue_private.relational_heads where owner_id = owner and active;
+    if not found or head.revision is distinct from (args ->> 'revision')::uuid then
+      raise exception 'Catalogue revision changed' using errcode = '40001';
+    end if;
+    select s.* into share_row from catalogue_private.buyer_shares s
+      where s.owner_id = owner and s.id = (args ->> 'id')::uuid
+        and s.activated_at = head.activated_at
+        and s.customer_id = args ->> 'customerId'
+        and s.source_kind in ('customer', 'quotation') and s.source_kind = args ->> 'sourceKind'
+        and s.token_digest = args ->> 'digest' and s.recipient_digest = args ->> 'recipientDigest'
+        and s.revoked_at is null and s.expires_at > clock_timestamp()
+        and exists (select 1 from catalogue_private.relational_records r
+          where r.owner_id = owner and r.kind = 'customer' and r.id = s.customer_id
+            and r.archived_at is null and r.value -> 'consent' = 'true'::jsonb
+            and not (r.value ? 'archive' and not ((r.value -> 'archive') ? 'restoredAt'))
+            and encode(sha256(convert_to(r.value ->> 'phone', 'UTF8')), 'hex') = s.recipient_digest);
+    if not found then return null; end if;
   elsif command in ('sent', 'revoke') then
     share_id := (args ->> 'id')::uuid;
     update catalogue_private.buyer_shares

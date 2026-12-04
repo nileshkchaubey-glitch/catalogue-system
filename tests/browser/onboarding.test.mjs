@@ -573,6 +573,22 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
       const response = await app.request("/api/shared", {method:"POST", headers:{Origin:app.origin,"Content-Type":"application/json"},body:JSON.stringify({token})});
       assert.equal(response.status,200);
       assert.deepEqual(await response.json(),share.payload);
+      // Use a synthetic reserved tab; never navigate to external WhatsApp in QA.
+      const handoff = '[aria-label="Customer WhatsApp handoff"]';
+      assert.equal(await page.evaluate("(" + button("Open customer WhatsApp",handoff,false) + ").disabled"),true);
+      await select(page,handoff+" select","international");
+      await page.focus(element(handoff+" input[inputmode=numeric]"));
+      await page.type("91");
+      await page.click(element(handoff+' input[type="checkbox"]'));
+      await page.evaluate("window.fixtureHandoffUrls=[];window.open=()=>({opener:null,closed:false,close(){this.closed=true},location:{replace(url){window.fixtureHandoffUrls.push(url)}}})");
+      await page.click(button("Open customer WhatsApp",handoff));
+      await waitFor(()=>page.evaluate("window.fixtureHandoffUrls.length===1"),"targeted WhatsApp draft");
+      const whatsapp = new URL(await page.evaluate("window.fixtureHandoffUrls[0]"));
+      assert.equal(whatsapp.origin,"https://wa.me");
+      assert.equal(whatsapp.pathname,"/"+customer.phone);
+      assert.equal(whatsapp.searchParams.get("text"),"View your selected catalogue: "+app.origin+"/share#"+token);
+      assert.equal(share.sentAt,null);
+      assert.equal(await page.visible(text("WhatsApp launch requested. Sending and delivery are unverified.")),true);
       // Exercise withdrawal/re-grant, then a fresh link and phone change/reversion.
       // The fixture emulates the pending database trigger; real SQL remains a separate gate.
       if (index === 1) {

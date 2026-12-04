@@ -392,7 +392,17 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       }
       const share = ownerShares.find(item => item.id === args.id);
       if (!share) return Response.json(null);
-      if (command === "revoke") share.revokedAt ??= new Date().toISOString();
+      if (command === "handoff") {
+        const row = rows.get(actor.id);
+        const customer = row?.document.customers.find(c => c.id === args.customerId);
+        if (row?.revision !== args.revision) return Response.json({ code: "40001" }, {status:409});
+        if (!customer || !customer.consent || isCustomerArchived(customer) || share.revokedAt ||
+            Date.parse(share.expiresAt) <= Date.now() || share.customerId !== args.customerId ||
+            share.sourceKind !== args.sourceKind || share.digest !== args.digest ||
+            share.recipientDigest !== args.recipientDigest ||
+            createHash("sha256").update(customer.phone).digest("hex") !== args.recipientDigest)
+          return Response.json(null);
+      } else if (command === "revoke") share.revokedAt ??= new Date().toISOString();
       else if (command === "sent") share.sentAt ??= new Date().toISOString();
       else assert.fail("Unexpected share command");
       const { id, expiresAt, sentAt, openedAt, revokedAt } = share;

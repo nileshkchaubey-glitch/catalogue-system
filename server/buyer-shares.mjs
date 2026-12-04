@@ -1,6 +1,7 @@
 import { valid } from "./worker.mjs";
-import { buyerProjection, customerCatalogueProjection } from "../shared/buyer-projection.mjs";
+import { buyerProjection, customerCatalogueProjection, testHandoffDestination } from "../shared/buyer-projection.mjs";
 export { buyerProjection };
+import { isCustomerArchived } from "../shared/customer-archive.mjs";
 import { catalogueRpc, readBody, sha256Hex, supabaseWorkspace, uuid } from "./supabase.mjs";
 
 const privateHeaders = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
@@ -37,7 +38,7 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
   let command = "list";
   let args = {};
   let buyerToken;
-  let preparation;
+  let preparation, handoff;
   if (request.method === "POST") {
     const data = await requestJson(request, true);
     command = data?.action;
@@ -75,6 +76,26 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
       } catch (issue) {
         return failure(issue.message, 422);
       }
+    } else if (command === "handoff") {
+      if (Object.keys(data).length !== 8 || !uuid(data.id) || !uuid(data.expectedRevision) ||
+          typeof data.customerId !== "string" || !/^[A-Za-z0-9-]{1,64}$/.test(data.customerId) ||
+          typeof data.token !== "string" || !/^[a-f0-9]{64}$/.test(data.token) ||
+          !["customer","quotation"].includes(data.sourceKind) || typeof data.destination !== "string")
+        return failure("Review the exact recipient and current link.", 400);
+      const current = await supabaseWorkspace(supabase, result, token, valid, undefined, true).get("");
+      if (!current?.active || current.etag !== data.expectedRevision)
+        return failure("The catalogue changed. Review and prepare a new link.", 409);
+      const doc = await current.json();
+      const customer = doc.customers.find(c => c.id === data.customerId);
+      const destination = testHandoffDestination(customer?.phone, data.dialing);
+      if (!customer || isCustomerArchived(customer) || customer.consent !== true ||
+          !destination || destination !== data.destination)
+        return failure("Review the current consent and recipient number.", 422);
+      const encoder = new TextEncoder();
+      const [digest, recipientDigest] = await Promise.all([
+        sha256Hex(encoder.encode(data.token)), sha256Hex(encoder.encode(customer.phone))]);
+      args = { id: data.id, revision: current.etag, customerId: customer.id, sourceKind: data.sourceKind, digest, recipientDigest };
+      handoff = { destination, token: data.token, sourceKind: data.sourceKind };
     } else if (["sent", "revoke"].includes(command) && uuid(data?.id) && !Object.hasOwn(data, "photos")) {
       args = { id: data.id };
     } else return failure("Invalid share action.", 400);
@@ -97,5 +118,12 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
   }
   const payload = await response.json();
   if (!payload) return failure("This link is unavailable.", 404);
+  if (handoff) {
+    if (payload.id !== args.id || payload.revokedAt || !(Date.parse(payload.expiresAt) > Date.now()))
+      return failure("This link is unavailable.", 404);
+    const link = new URL("/share#" + handoff.token, request.url).href;
+    const message = (handoff.sourceKind === "quotation" ? "View your quotation: " : "View your selected catalogue: ") + link;
+    return reply({ url: "https://wa.me/" + handoff.destination + "?text=" + encodeURIComponent(message) });
+  }
   return reply(buyerToken ? { ...payload, token: buyerToken, preparation } : payload);
 }

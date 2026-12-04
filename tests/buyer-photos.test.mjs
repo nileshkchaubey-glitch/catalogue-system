@@ -228,3 +228,46 @@ test("customer history scopes the private list before the limit and rejects malf
   for (const query of ["?customerId=", "?customerId=bad%20id", "?customerId=a&customerId=b"])
     assert.equal((await get(query, async () => assert.fail("Invalid filter reached RPC"))).status, 400);
 });
+test("targeted WhatsApp handoff verifies fresh owner revision, exact recipient and bound capability without sending", async () => {
+  const revision = "c0000000-0000-4000-8000-000000000001";
+  const owner = { profile: { business_name: "Fixture" } };
+  const doc = structuredClone(workspace);
+  const token = "a".repeat(64);
+  let checks = 0, permitted = true;
+  const rpc = async (url, { body }) => {
+    if (url.endsWith("read_catalogue_records_document")) return Response.json({document:doc,revision,active:true});
+    const { command, args } = JSON.parse(body);
+    assert.equal(command,"handoff");
+    assert.equal(args.customerId,"test");
+    assert.equal(args.revision,revision);
+    assert.equal(args.sourceKind,"customer");
+    assert.equal(args.digest,Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token))).toString("hex"));
+    assert.equal(args.recipientDigest,Buffer.from(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(doc.customers[0].phone))).toString("hex"));
+    checks++;
+    return Response.json(permitted ? {id:revision,expiresAt:new Date(Date.now()+60000).toISOString(),revokedAt:null,sentAt:null,openedAt:null} : null);
+  };
+  const base = {action:"handoff",id:revision,token,expectedRevision:revision,customerId:"test",
+    sourceKind:"customer",dialing:"1",destination:doc.customers[0].phone};
+  const send = body => manageBuyerShare(new Request("https://example.invalid/api/shares",{
+    method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+  }),rpc,owner);
+  assert.equal((await send({...base,destination:"12025550124"})).status,422);
+  assert.equal((await send({...base,expectedRevision:"c0000000-0000-4000-8000-000000000002"})).status,409);
+  assert.equal((await send({...base,sourceKind:"collection"})).status,400);
+  assert.equal((await send({...base,token:"invalid"})).status,400);
+  doc.customers[0].consent=false;
+  assert.equal((await send(base)).status,422);
+  doc.customers[0].consent=true;
+  assert.equal(checks,0);
+  const response=await send(base);
+  assert.equal(response.status,200);
+  const value=await response.json();
+  const url=new URL(value.url);
+  assert.equal(url.origin,"https://wa.me");
+  assert.equal(url.pathname,"/"+base.destination);
+  assert.equal(url.searchParams.get("text"),"View your selected catalogue: https://example.invalid/share#"+token);
+  assert.deepEqual(Object.keys(value),["url"]);
+  permitted=false;
+  assert.equal((await send(base)).status,404);
+  assert.equal(checks,2);
+});

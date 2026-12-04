@@ -112,6 +112,9 @@ begin
       'digest',encode(sha256(convert_to(repeat('d',64),'UTF8')),'hex'),
       'payload','{"title":"Consent lifecycle fixture","items":[{"name":"Synthetic item"}]}'::jsonb);
     share := public.manage_catalogue_buyer_shares('prepare',share_args);
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id')) ->> 'id' = share ->> 'id';
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','digest',repeat('0',64))) is null;
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','sourceKind','quotation')) is null;
     assert share ->> 'id' is not null;
     assert public.open_catalogue_buyer_share(repeat('d',64)) is not null;
     rev := public.write_catalogue_records(rev,null,jsonb_build_array(
@@ -134,6 +137,9 @@ begin
     share_args := share_args || jsonb_build_object('revision',rev,
       'digest',encode(sha256(convert_to(repeat('e',64),'UTF8')),'hex'));
     share := public.manage_catalogue_buyer_shares('prepare',share_args);
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id')) ->> 'id' = share ->> 'id';
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','digest',repeat('0',64))) is null;
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','sourceKind','quotation')) is null;
     assert share ->> 'id' is not null;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is not null;
     rev := public.write_catalogue_records(rev,null,jsonb_build_array(
@@ -142,11 +148,13 @@ begin
         'value',buyer || '{"phone":"11111111111"}'::jsonb)));
     assert rev is not null;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','revision',rev)) is null;
     rev := public.write_catalogue_records(rev,null,jsonb_build_array(
       jsonb_build_object('kind','customer','id','buyer-a','position',0,
         'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}','value',buyer)));
     assert rev is not null;
     assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
+    assert public.manage_catalogue_buyer_shares('handoff',share_args - 'payload' || jsonb_build_object('id',share ->> 'id','revision',rev)) is null;
     assert public.open_catalogue_buyer_share(repeat('b',64)) is not null;
     readback := public.manage_catalogue_buyer_shares('list','{"customerId":"buyer-a"}');
     assert jsonb_array_length(readback) = 2;

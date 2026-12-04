@@ -2,7 +2,7 @@ import { labels } from "./labels";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fullCatalog, money } from "./model";
 import type { Family, Workspace } from "./model";
-import { customerCatalogueProjection, buyerProjection, collectionEligibility, testCatalogueContact, testCatalogueMessage, testCataloguePayload } from "../shared/buyer-projection.mjs";
+import { customerCatalogueProjection, buyerProjection, collectionEligibility, testHandoffDestination, testCatalogueContact, testCatalogueMessage, testCataloguePayload } from "../shared/buyer-projection.mjs";
 import type { SharePayload } from "../shared/buyer-projection.mjs";
 import { isCustomerArchived } from "../shared/customer-archive.mjs";
 import { quoteRecipientAllowed } from "../shared/quote-pricing.mjs";
@@ -200,6 +200,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const withPhotos = includePhotos && !isQuote && !isCustomerList;
   const selectionId = content.value.slice(content.value.indexOf(":") + 1);
   const recipient = isCustomerList ? buyingCustomers.find(c => c.id === selectionId) : undefined;
+  const targetRecipient = isQuote ? workspace.customers.find(c => c.id === quotes.find(q => q.id === selectionId)?.customerId) : recipient;
   const savedCount = recipient?.buyingVariantIds?.length ?? 0;
   const eligibleCount = recipient?.buyingVariantIds?.filter(id => readyVariants.has(id)).length ?? 0;
   const eligibility = useMemo(() => isQuote || isCustomerList ? null : collectionEligibility(workspace, selectionId), [workspace, isQuote, isCustomerList, selectionId]);
@@ -223,6 +224,60 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const currentLink = matchingLink && !content.issue && activity.state === "loaded" &&
     canCopy(matchingLink, shares) ? matchingLink : null;
   const eligibleLink = useRef<PreparedLink | null>(null);
+  const [dialingFormat, setDialingFormat] = useState("");
+  const [callingCode, setCallingCode] = useState("");
+  const [confirmedNumber, setConfirmedNumber] = useState("");
+  const dialing = dialingFormat === "india-local" ? dialingFormat : callingCode;
+  const destination = targetRecipient?.consent === true && !isCustomerArchived(targetRecipient)
+    ? testHandoffDestination(targetRecipient.phone, dialing) : null;
+  const recipientReview = currentLink && targetRecipient && destination
+    ? JSON.stringify([currentLink.id, revision, targetRecipient.id, targetRecipient.phone, destination, dialing]) : "";
+  const handoffReview = useRef("");
+  const handoffTab = useRef<Window | null>(null);
+  useLayoutEffect(() => {
+    handoffReview.current = recipientReview;
+    return () => {
+      handoffReview.current = "";
+      handoffTab.current?.close();
+      handoffTab.current = null;
+    };
+  }, [recipientReview]);
+  async function openCustomerWhatsApp() {
+    const link = currentLink;
+    const customer = targetRecipient;
+    if (busy || !link || !customer || !destination || !recipientReview ||
+        confirmedNumber !== recipientReview || handoffTab.current) return;
+    const tab = window.open("", "_blank");
+    if (!tab) { setIssue("Allow a new tab to open WhatsApp."); return; }
+    tab.opener = null;
+    handoffTab.current = tab;
+    setBusy(true); setIssue(""); setNotice("");
+    let launched = false;
+    try {
+      const response = await fetch("/api/shares", { method: "POST", cache: "no-store",
+        headers: { "X-Owner-Profile": profileId, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "handoff", id: link.id, token: new URL(link.url).hash.slice(1),
+          expectedRevision: revision, customerId: customer.id, dialing, destination,
+          sourceKind: isQuote ? "quotation" : "customer" }) });
+      const value = await response.json();
+      if (!response.ok) throw Error(value.error || "This link is unavailable.");
+      const expected = "https://wa.me/" + destination + "?text=" +
+        encodeURIComponent((isQuote ? "View your quotation: " : "View your selected catalogue: ") + link.url);
+      if (handoffReview.current !== recipientReview || handoffTab.current !== tab || tab.closed ||
+          Date.parse(link.expiresAt) <= Date.now() || value.url !== expected)
+        throw Error("Review the current customer and link again.");
+      tab.location.replace(expected);
+      launched = true;
+      recordWhatsAppHandoff(link.id);
+    } catch (error) {
+      setIssue((error as Error).message);
+      void refresh(true);
+    } finally {
+      if (handoffTab.current === tab) handoffTab.current = null;
+      if (!launched) tab.close();
+      setBusy(false);
+    }
+  }
   useLayoutEffect(() => {
     eligibleLink.current = !content.issue ? matchingLink : null;
     return () => { eligibleLink.current = null; };
@@ -418,7 +473,25 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
           }}>Share on WhatsApp</a>}
         </div>
         {!isQuote && !isCustomerList && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
-        {recipient && <p className="muted">Copy the link only for {recipient.name}. Check the recipient yourself before sending. Targeted WhatsApp launch is not enabled in this mode.</p>}
+        {targetRecipient && <section className="fields sizebox" aria-label="Customer WhatsApp handoff">
+          <strong>Share with {targetRecipient.name}</strong>
+          <label>Saved number format<select value={dialingFormat} disabled={busy} onChange={event => {
+            setDialingFormat(event.target.value); setCallingCode(""); setConfirmedNumber("");
+          }}>
+            <option value="">Choose number format</option>
+            <option value="india-local">India (+91), local mobile</option>
+            <option value="international">Already includes country calling code</option>
+          </select></label>
+          {dialingFormat === "international" && <label>Country calling code<input inputMode="numeric" maxLength={3}
+            disabled={busy} value={callingCode} onChange={event => { setCallingCode(event.target.value); setConfirmedNumber(""); }} /></label>}
+          {dialingFormat && !destination && <p>Check the number format, calling code and consent.</p>}
+          {destination && <label className="check"><input type="checkbox" disabled={busy}
+            checked={confirmedNumber === recipientReview} onChange={event => setConfirmedNumber(event.target.checked ? recipientReview : "")} />
+            I confirm +{destination} belongs to {targetRecipient.name} and this recipient agreed to receive this message.</label>}
+          <button type="button" className="primary" disabled={busy || !destination || !recipientReview || confirmedNumber !== recipientReview}
+            onClick={() => void openCustomerWhatsApp()}>Open customer WhatsApp</button>
+          <small>WhatsApp opens a message draft. Check the recipient and press Send yourself. Link holders may forward it.</small>
+        </section>}
         {whatsappHandoffs[currentLink.id] && <p role="status">WhatsApp launch requested. Sending and delivery are unverified.</p>}
       </div>}
       {prepared && !matchingLink && <p className="muted">The earlier prepared snapshot is in Link activity. Prepare a link for this view.</p>}
