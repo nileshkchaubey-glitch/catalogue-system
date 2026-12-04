@@ -236,6 +236,21 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
     name: family.name, variant: "Small", unit: "Piece", quantity: "1", rate: "9.25", subtotal: "9.25",
   });
   assert.equal(quoteShare.sentAt, null);
+  const quoteHandoff = '[aria-label="Customer WhatsApp handoff"]';
+  const quoteLink = await page.evaluate(link+".value");
+  await select(page,quoteHandoff+" select","international");
+  await page.focus(element(quoteHandoff+" input[inputmode=numeric]"));
+  await page.type("1");
+  await page.click(element(quoteHandoff+' input[type="checkbox"]'));
+  await page.evaluate("window.fixtureQuoteUrls=[];window.open=()=>({opener:null,closed:false,close(){this.closed=true},location:{replace(url){window.fixtureQuoteUrls.push(url)}}})");
+  await page.click(button("Open customer WhatsApp",quoteHandoff));
+  await waitFor(()=>page.evaluate("window.fixtureQuoteUrls.length===1"),"targeted quotation draft");
+  const quoteWhatsApp = new URL(await page.evaluate("window.fixtureQuoteUrls[0]"));
+  assert.equal(quoteWhatsApp.origin,"https://wa.me");
+  assert.equal(quoteWhatsApp.pathname,"/"+contact.phone);
+  assert.equal(quoteWhatsApp.searchParams.get("text"),"View your quotation: "+quoteLink);
+  assert.equal(quoteShare.sentAt,null);
+  assert.equal(quoteShare.openedAt,null);
 
   // The same confirmed quote becomes ineligible after the saved contact withdraws consent.
   await page.click(button("Customers", ".rail"));
@@ -619,6 +634,8 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
         await page.focus(element('dialog input[type="tel"]'));
         await page.key("KeyA",2);
         await page.type("910000000002");
+        assert.equal(await page.evaluate(element('dialog input[type="checkbox"]')+".checked"),false);
+        assert.equal(await page.evaluate(element('dialog input[type="checkbox"]')+".disabled"),true);
         await page.click(button("Save customer","dialog"));
         await closed(page);
         assert.equal((await open(nextToken)).status,404);
@@ -631,6 +648,7 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
         assert.equal((await open(nextToken)).status,404);
         assert.equal((await open(token)).status,404);
         assert.equal(app.rows.get(owner.id).document.customers[0].phone,customer.phone);
+        assert.equal(app.rows.get(owner.id).document.customers[0].consent,false);
       }
       assert.deepEqual(page.errors,[]);
       assert.deepEqual(page.outside,[]);
