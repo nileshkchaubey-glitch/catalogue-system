@@ -100,6 +100,56 @@ begin
   assert share ->> 'id' is not null;
   assert public.manage_catalogue_buyer_shares('list','{}') #> '{0,openedAt}' = 'null';
   assert public.manage_catalogue_buyer_shares('sent',share) ->> 'sentAt' is not null;
+  -- A current consented recipient may open a new link; ordinary name edits
+  -- preserve it, but withdrawn consent and changed numbers revoke permanently.
+  declare
+    buyer jsonb := workspace #> '{customers,0}';
+    original_phone text := buyer ->> 'phone';
+    share_args jsonb;
+  begin
+    share_args := jsonb_build_object('revision',rev,'days',1,'customerId','buyer-a',
+      'recipientDigest',encode(sha256(convert_to(original_phone,'UTF8')),'hex'),
+      'digest',encode(sha256(convert_to(repeat('d',64),'UTF8')),'hex'),
+      'payload','{"title":"Consent lifecycle fixture","items":[{"name":"Synthetic item"}]}'::jsonb);
+    share := public.manage_catalogue_buyer_shares('prepare',share_args);
+    assert share ->> 'id' is not null;
+    assert public.open_catalogue_buyer_share(repeat('d',64)) is not null;
+    rev := public.write_catalogue_records(rev,null,jsonb_build_array(
+      jsonb_build_object('kind','customer','id','buyer-a','position',0,
+        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}',
+        'value',buyer || '{"name":"Updated name"}'::jsonb)));
+    assert rev is not null;
+    assert public.open_catalogue_buyer_share(repeat('d',64)) is not null;
+    rev := public.write_catalogue_records(rev,null,jsonb_build_array(
+      jsonb_build_object('kind','customer','id','buyer-a','position',0,
+        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}',
+        'value',buyer || '{"consent":false}'::jsonb)));
+    assert rev is not null;
+    assert public.open_catalogue_buyer_share(repeat('d',64)) is null;
+    rev := public.write_catalogue_records(rev,null,jsonb_build_array(
+      jsonb_build_object('kind','customer','id','buyer-a','position',0,
+        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}','value',buyer)));
+    assert rev is not null;
+    assert public.open_catalogue_buyer_share(repeat('d',64)) is null;
+    share_args := share_args || jsonb_build_object('revision',rev,
+      'digest',encode(sha256(convert_to(repeat('e',64),'UTF8')),'hex'));
+    share := public.manage_catalogue_buyer_shares('prepare',share_args);
+    assert share ->> 'id' is not null;
+    assert public.open_catalogue_buyer_share(repeat('e',64)) is not null;
+    rev := public.write_catalogue_records(rev,null,jsonb_build_array(
+      jsonb_build_object('kind','customer','id','buyer-a','position',0,
+        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}',
+        'value',buyer || '{"phone":"11111111111"}'::jsonb)));
+    assert rev is not null;
+    assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
+    rev := public.write_catalogue_records(rev,null,jsonb_build_array(
+      jsonb_build_object('kind','customer','id','buyer-a','position',0,
+        'expected',public.page_catalogue_records('customer',null,1,false) #>> '{items,0,revision}','value',buyer)));
+    assert rev is not null;
+    assert public.open_catalogue_buyer_share(repeat('e',64)) is null;
+    assert public.open_catalogue_buyer_share(repeat('b',64)) is not null;
+  end;
+
 end;
 $$;
 

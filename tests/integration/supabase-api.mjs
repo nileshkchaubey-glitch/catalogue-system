@@ -28,6 +28,7 @@ const migrationFiles = [
   "20261203090000_customer_archive_shares.sql",
   "20261203123000_catalogue_ai_exchange.sql",
   "20261203193516_catalogue_test_handoff.sql",
+  "20261204114441_customer_share_consent_lifecycle.sql",
 ];
 const localOrigin = "http://127.0.0.1:54321";
 const revisionPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

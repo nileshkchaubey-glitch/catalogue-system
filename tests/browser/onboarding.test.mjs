@@ -569,6 +569,49 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
       const response = await app.request("/api/shared", {method:"POST", headers:{Origin:app.origin,"Content-Type":"application/json"},body:JSON.stringify({token})});
       assert.equal(response.status,200);
       assert.deepEqual(await response.json(),share.payload);
+      // Exercise withdrawal/re-grant, then a fresh link and phone change/reversion.
+      // The fixture emulates the pending database trigger; real SQL remains a separate gate.
+      if (index === 1) {
+        const open = token => app.request("/api/shared", {method:"POST",headers:{Origin:app.origin,"Content-Type":"application/json"},body:JSON.stringify({token})});
+        await page.click(button("Customers", ".rail"));
+        await page.click(element('button[aria-label="Edit Selected list fixture"]'));
+        await page.click(element('dialog input[type="checkbox"]'));
+        await page.click(button("Save customer","dialog"));
+        await closed(page);
+        assert.equal((await open(token)).status,404);
+        await page.click(element('button[aria-label="Edit Selected list fixture"]'));
+        await page.click(element('dialog input[type="checkbox"]'));
+        await page.click(button("Save customer","dialog"));
+        await closed(page);
+        assert.equal((await open(token)).status,404);
+        assert.ok(share.revokedAt);
+        await page.click(button("Buying list (2)",".customer-row"));
+        await page.click(button("Prepare customer catalogue",list));
+        await page.click(button("Preview buyer view",".share-workflow"));
+        await page.click(button("Prepare link",".share-workflow"));
+        await page.click(button("Confirm","dialog[data-confirm]"));
+        await waitFor(()=>page.visible(button("Copy link",".share-workflow")),"fresh selected link");
+        const nextToken=new URL(await page.evaluate(link+".value")).hash.slice(1);
+        assert.notEqual(nextToken,token);
+        assert.equal((await open(nextToken)).status,200);
+        await page.click(button("Customers",".rail"));
+        await page.click(element('button[aria-label="Edit Selected list fixture"]'));
+        await page.focus(element('dialog input[type="tel"]'));
+        await page.key("KeyA",2);
+        await page.type("910000000002");
+        await page.click(button("Save customer","dialog"));
+        await closed(page);
+        assert.equal((await open(nextToken)).status,404);
+        await page.click(element('button[aria-label="Edit Selected list fixture"]'));
+        await page.focus(element('dialog input[type="tel"]'));
+        await page.key("KeyA",2);
+        await page.type(customer.phone);
+        await page.click(button("Save customer","dialog"));
+        await closed(page);
+        assert.equal((await open(nextToken)).status,404);
+        assert.equal((await open(token)).status,404);
+        assert.equal(app.rows.get(owner.id).document.customers[0].phone,customer.phone);
+      }
       assert.deepEqual(page.errors,[]);
       assert.deepEqual(page.outside,[]);
     } finally { await page.close(); }

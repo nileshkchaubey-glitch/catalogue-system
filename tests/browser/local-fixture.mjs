@@ -145,9 +145,15 @@ function fakeSupabase(writeKey, logoutDelayMs = 0) {
       }
       archive.set(ownerId, [...archived.values()]);
     }
-    const archivedIds = new Set(document.customers.filter(isCustomerArchived).map(customer => customer.id));
+    const priorCustomers = new Map(base.customers.map(customer => [customer.id, customer]));
+    const nextCustomers = new Map(document.customers.map(customer => [customer.id, customer]));
     for (const share of shares.get(ownerId) ?? []) {
-      if (archivedIds.has(share.customerId)) share.revokedAt ??= new Date().toISOString();
+      if (!share.customerId) continue;
+      const before = priorCustomers.get(share.customerId);
+      const after = nextCustomers.get(share.customerId);
+      if (!after || isCustomerArchived(after) || !after.consent ||
+          (before && (!before.consent || before.phone !== after.phone)))
+        share.revokedAt ??= new Date().toISOString();
     }
     const testLink = testLinks.get(ownerId);
     if (testLink && changes.some(change => change.kind === "customer" && change.id === testLink.contactId)) testLink.revoked = true;
