@@ -1,0 +1,98 @@
+/* Mobile entry: app-like editor with a flat information hierarchy.
+   Keep existing workspace tokens and native dialog semantics. */
+.photo-group-choice {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--studio-control-radius, 8px);
+  background: var(--surface, #fff);
+}
+.photo-group-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.shell .photo-group-options button {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 8px;
+  min-height: 56px;
+  text-align: start;
+  white-space: normal;
+  padding: 8px;
+}
+.photo-group-options button svg { flex: none; color: var(--primary); }
+.photo-group-options button span { min-width: 0; }
+.photo-group-options small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+@media (max-width: 620px) {
+  .shell dialog.photo-first-dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    height: min(100dvh, var(--photo-viewport-height, 100dvh));
+    max-height: min(100dvh, var(--photo-viewport-height, 100dvh));
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff;
+    scroll-padding-block-start: 60px;
+  }
+  .shell dialog.photo-first-dialog > header {
+    padding: 5px 14px;
+    gap: 8px;
+  }
+  .shell dialog.photo-first-dialog > header h2 { font-size: 19px; }
+  .shell dialog.photo-first-dialog > form { padding: 10px 14px 0; gap: 8px; }
+  .photo-first-form > fieldset.fields { gap: 10px; }
+  .shell .photo-first-form .product-details,
+  .shell .photo-first-form .entry-pricing {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: 8px;
+    background: #fff;
+  }
+  .photo-first-form .product-details h3 { font-size: 15px; color: var(--muted); }
+  .photo-first-form .photo-name-row { grid-template-columns: 62px minmax(0,1fr); gap: 10px; align-items: center; }
+  .photo-first-form .photo-name-row img {
+    width: 62px;
+    height: 62px;
+    object-fit: contain;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+  }
+  .photo-first-form .product-details .pair { gap: 8px; }
+  .photo-first-form label input, .photo-first-form label select { margin-top: 3px; }
+  .photo-first-form .photo-entry-panel { gap: 5px; padding-block: 2px 8px; border-bottom: 1px solid var(--line); }
+  .photo-first-form .entry-photo-pickers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shell .photo-first-form .entry-photo-pickers button { justify-content: center; background: var(--selected); color: var(--primary-hover); }
+  .photo-first-form .photo-queue-details { padding-inline: 8px; }
+  .photo-first-form .photo-queue-details:not([open]) { border: 0; padding: 0; }
+  .photo-first-form .photo-queue-details:not([open]) summary { color: var(--primary-hover); }
+  .photo-first-form .photo-entry-panel:not(:has(.photo-thumb-strip)):not(:has(.photo-queue-details[open])) {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .photo-first-form .photo-entry-panel:not(:has(.photo-thumb-strip)):not(:has(.photo-queue-details[open])) > * { grid-column: 1/-1; }
+  .photo-first-form .photo-entry-panel:not(:has(.photo-thumb-strip)):not(:has(.photo-queue-details[open])) > .photo-queue-summary { grid-column: 1; }
+  .photo-first-form .photo-entry-panel:not(:has(.photo-thumb-strip)):not(:has(.photo-queue-details[open])) > .photo-queue-details { grid-column: 2; }
+  .photo-first-form .photo-queue-summary { overflow-wrap: anywhere; }
+  .photo-first-form .entry-pricing > header h3 { font-size: 16px; }
+  .photo-first-form .entry-pricing > p { font-size: 12px; margin: 0; }
+  .shell .photo-first-form .fast-entry-row {
+    padding: 6px 0 10px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: #fff;
+    gap: 6px 8px;
+  }
+  .photo-first-form .entry-size-photo-control { min-height: 44px; }
+  .photo-first-form .entry-size-photo-control .entry-variant-photo img { width: 38px; height: 38px; }
+  .shell .photo-first-form .entry-savebar {
+    margin: 0 -14px;
+    padding: 4px 14px max(8px,env(safe-area-inset-bottom));
+    background: #fff;
+    z-index: 5;
+  }
+}

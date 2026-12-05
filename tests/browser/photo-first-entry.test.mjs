@@ -101,6 +101,7 @@ test("Rear-camera handoff and single-photo draft on 390px touch", { timeout: 600
       "sticky:getComputedStyle(footer).position, target:footer.querySelector('.primary').offsetHeight," +
       "visible:footer.getBoundingClientRect().bottom<=dlg.getBoundingClientRect().bottom }; })()");
     assert.deepEqual(layout, { overflow: false, sticky: "sticky", target: 44, visible: true });
+    assert.equal(await page.evaluate("Math.abs(document.querySelector('.photo-first-dialog').getBoundingClientRect().width-innerWidth)<2"), true, "Phone entry fills the screen");
     await audit(page);
     await save(page, "Save Draft");
     await waitFor(async () => !await page.visible(el(editor)), "saved camera draft");
@@ -205,6 +206,40 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 320, height: 700,
     } finally { await page.close(); }
   });
 }
+
+test("Fresh photo batch offers one product or separate products without extra entry steps", { timeout: 60000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 390, height: 844, mobile: true });
+  try {
+    await signIn(page);
+    await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"),
+      [{ name: "front.jpg", color: "#451a03" }, { name: "back.jpg", color: "#065f46" }]);
+    await waitFor(() => page.visible(el(".photo-group-choice")), "group choice visible");
+    await snap(page, "photo-entry-390-group-choice");
+    await page.click(el(".photo-group-options button:nth-child(2):enabled"));
+    await waitFor(() => ready(page), "group stored");
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-photo-status]')].map(e=>e.dataset.photoStatus)"), ["In Progress", "In Progress"]);
+    await fill(page, name, "Synthetic two-photo cup");
+    await save(page, "Save & Next");
+    await waitFor(() => page.visible(button("Close", editor)), "single product saved");
+    const products = app.rows.get(owners.desktop.id).document.families.filter(f => f.name === "Synthetic two-photo cup");
+    assert.equal(products.length, 1);
+    assert.equal(products[0].gallery.length, 1);
+    assert.notEqual(products[0].photo, products[0].gallery[0]);
+    await page.click(button("Close", editor));
+    await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"),
+      [{ name: "small.jpg", color: "#7c3aed" }, { name: "large.jpg", color: "#a16207" }]);
+    await page.click(el(".photo-group-options button:first-child:enabled"));
+    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-photo-status]')].filter(e=>e.dataset.photoStatus!=='Saved').map(e=>e.dataset.photoStatus)"), ["In Progress", "Pending"]);
+    await fill(page, name, "Synthetic separate small cup");
+    await save(page, "Save & Next");
+    await waitFor(() => selected(page, name, ""), "next separate photo opened");
+    assert.equal(app.rows.get(owners.desktop.id).document.families.find(f=>f.name==="Synthetic separate small cup").gallery.length, 0);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); }
+});
 
 test("Reopening after a lost save response reconciles the saved product ID", { timeout: 60000 }, async t => {
   const app = await createLocalFixture(t, { relational: true });

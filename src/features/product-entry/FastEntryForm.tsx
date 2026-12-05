@@ -204,8 +204,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </section>{!photo && <EntryPreview product={draft} variants={draft.rows.map(row=>({...row,overridePhoto:row.overridePhoto??""}))}/>}</div>
       {photoPanel}
       <section className="sizebox entry-pricing">
-        <header><h3>Brands, sizes and rates</h3><small>{draft.rows.length} of 200 variants</small></header>
-        <p className="muted">{photo ? "Prices in INR per selling unit. Optional for drafts." :
+        <header><h3>{photo ? "Sizes & pricing" : "Brands, sizes and rates"}</h3><small>{draft.rows.length} of 200 variants</small></header>
+        <p className="muted">{photo ? "INR per selling unit. Prices optional for drafts." :
           "Add one row per brand and size. Prices in INR are per selected selling unit and optional for a draft. Packing counts do not convert prices."}</p>
         {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
           <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}

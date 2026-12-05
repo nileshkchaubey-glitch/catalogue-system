@@ -76,6 +76,7 @@ import "./style.css";
 import "./styles/tokens.css";
 import "./styles/dashboard.css";
 import "./styles/workspace.css";
+import "./styles/photo-entry.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }

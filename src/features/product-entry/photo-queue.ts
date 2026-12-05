@@ -27,6 +27,21 @@ export const nextProduct = (items: QueuedPhoto[], current?: string) =>
   items.find(item => !item.saved && item.productId !== current && !item.error)?.productId ??
   items.find(item => !item.saved && item.productId !== current)?.productId;
 
+// Group only a fresh selection; never discard an edited draft or existing assignment.
+export function freshPhotoGroup(queue: PhotoQueue, ids: readonly string[]): PhotoQueue | undefined {
+  if (ids.length < 2 || queue.active !== ids[0] || new Set(ids).size !== ids.length) return;
+  const selected = new Set(ids);
+  const draft = queue.drafts[ids[0]];
+  if (!draft || ids.length + draft.entry.gallery.length + Number(!!draft.entry.photo) > 31) return;
+  if (ids.some(id => !queue.items.some(item => item.id === id && item.productId === id && !item.target && !item.saved))) return;
+  if (queue.items.some(item => selected.has(item.productId) && item.productId !== item.id)) return;
+  if (ids.slice(1).some(id => queue.drafts[id]?.touched)) return;
+  const drafts = { ...queue.drafts };
+  for (const id of ids.slice(1)) delete drafts[id];
+  return { ...queue, drafts, items: queue.items.map(item => selected.has(item.id)
+    ? { ...item, productId: ids[0], target: undefined } : item) };
+}
+
 export function finishProduct(queue: PhotoQueue, id: string): PhotoQueue {
   const drafts = { ...queue.drafts };
   delete drafts[id];

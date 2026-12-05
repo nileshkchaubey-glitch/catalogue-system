@@ -8,7 +8,8 @@ import { EntryPhotoPickers } from "./EntryPhotoPickers";
 import { useEntryThumbnail } from "./EntryPreview";
 import { newEntry } from "./entry";
 import type { ProductEntry } from "./entry";
-import { emptyQueue, finishProduct, nextProduct, photoQueueLimit, readPhotoQueue, writePhotoQueue } from "./photo-queue";
+import { emptyQueue, finishProduct, freshPhotoGroup, nextProduct, photoQueueLimit, readPhotoQueue, writePhotoQueue } from "./photo-queue";
+import { Images, Layers } from "lucide-react";
 import type { PhotoDraft, PhotoQueue, QueuedPhoto } from "./photo-queue";
 
 export type PhotoEntryControls = {
@@ -54,6 +55,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   cancel: () => void;
 }) {
   const [queue, setQueue] = useState<PhotoQueue>(emptyQueue);
+  const [groupOffer, setGroupOffer] = useState<string[]>([]);
   const current = useRef(queue);
   const revision = useRef(0);
   const lastWrite = useRef<Promise<void>>(Promise.resolve());
@@ -145,6 +147,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         return { id, productId: id, name: file.name };
       });
       const items = [...pending, ...additions];
+      setGroupOffer(!pending.length && additions.length > 1 ? additions.map(item => item.id) : []);
       const savedSlots = photoQueueLimit - items.length;
       const retained = savedSlots ? state.items.filter(item => item.saved).slice(-savedSlots) : [];
       await store(old => withActive({ ...old, items: [...retained, ...items] }, old.active ?? additions[0].id)).catch(() => {});
@@ -348,6 +351,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const savedCount = queue.items.length - unfinished;
   const failedCount = queue.items.filter(item => !item.saved && item.error).length;
   const locked = processing || writing;
+  const offer = freshPhotoGroup(queue, groupOffer);
   const queuePanel = <section className="photo-entry-panel" aria-label="Photo queue">
     <EntryPhotoPickers more disabled={processing || loading || !!loadError} onFiles={files => void addPhotos(files)}/>
     <p className="photo-queue-summary" role="status">{loading ? "Opening photo queue…" : processing ? "Preparing photos…" :
@@ -356,6 +360,18 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     {loadError && <p role="alert">The photo queue could not be opened. {loadError} Choose your photos again after reopening.</p>}
     {warning && <p role="status">{warning}</p>}
     {storageError && <div role="alert"><p>{storageError}</p><button className="secondary" type="button" disabled={writing} onClick={() => void store(state => state).catch(() => {})}>Retry local storage</button></div>}
+    {offer && <section className="photo-group-choice" aria-label="Photo grouping">
+      <strong>Use {groupOffer.length} photos as</strong>
+      <div className="photo-group-options">
+        <button className="secondary" type="button" disabled={locked} onClick={() => setGroupOffer([])}>
+          <Layers size={18} aria-hidden="true"/><span>{groupOffer.length} products<small>One photo each</small></span>
+        </button>
+        <button className="secondary" type="button" disabled={locked} onClick={() => {
+          void store(state => freshPhotoGroup(state, groupOffer) ?? state).catch(() => {});
+          setGroupOffer([]);
+        }}><Images size={18} aria-hidden="true"/><span>One product<small>{groupOffer.length} shared photos</small></span></button>
+      </div>
+    </section>}
     {queue.items.length > 1 && <div className="photo-thumb-strip" aria-label="Queued photo thumbnails">
       {queue.items.map(item => <button key={item.id} type="button" className="secondary"
         aria-label={item.name + ", " + photoStatus(item, activeId)} data-file-name={item.name}
@@ -365,7 +381,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
       </button>)}
     </div>}
     {!!queue.items.length && <details className="fold photo-queue-details">
-      <summary>Photo queue and assignments ({queue.items.length})</summary>
+      <summary>Manage photos ({queue.items.length})</summary>
       <p className="muted">Unfinished entries resume in this browser. Assign photos to the open product or a size.</p>
       <label className="check"><input type="checkbox" checked={queue.carry} disabled={locked}
         onChange={event => void store(state => ({ ...state, carry: event.target.checked, defaults: undefined })).catch(() => {})}/>
