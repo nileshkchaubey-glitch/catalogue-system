@@ -10,7 +10,7 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 90ab3f320745b121bcf902ce9581815cec2945e3, feat/global-ui-design-system (Quiet Workspace and paged Rates, local QA passed; deployment pending owner approval) |
+| Development source | 9af0421d755201a69671c9f04f58031c7121ed36, feat/global-ui-design-system (Quiet Workspace, paged Rates and clean entry field feedback; local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
@@ -22,6 +22,12 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 - With 3,000 synthetic variants at baseline 3bce115, 3,000 rate rows produced 99,107 page elements. The candidate rendered 30 rows and 1,104 elements. Three-sample median activation changed from 1,740 ms to 31 ms at 1366 × 900 and from 1,777 ms to 47 ms at 390 × 844. The timing run preceded the final Products and setup guide presentation corrections. These are local Chromium fixture measurements, with mobile viewport emulation on the Dell.
 - Node 24.22.0 strict TypeScript and hosted build passed. All 154 unit tests passed. The staged browser suite covered 59 checks, with final targeted retests for the applicable changes including desktop onboarding, packing, shared selection, variant summaries, Rates scale and desktop/touch axe. The setup guide overlap and accessible List/Cards names were corrected. For numeric fields in touch emulation the packing test now selects the field contents instead of sending a desktop shortcut. A final synthetic visual pass checked all five workspace destinations and Cards at 320, 390 and 1366 px, including Skip to content and horizontal overflow.
 - Evidence is under 02-QA-Evidence/20261205-quiet-workspace on Dell. See DESIGN_SYSTEM.md for the scope and measurement method. Physical-phone and hosted acceptance remain pending. This is a UI-only development checkpoint. Production deployment requires owner approval.
+
+## Entry field feedback
+
+- Fast Entry and Edit Product required name/size fields and inline taxonomy creation begin neutral; missing values are revealed on blur or action. Invalid nonempty values remain visible. Save & Next resets feedback; domain validation and named confirmation remain unchanged.
+- Node 24.16.0 strict TypeScript and hosted build PASS; 154/154 unit tests and 6/6 targeted browser checks PASS (entry, semantic colours, gallery, packing, names; desktop/touch). Browser fixture has unrelated local-only port changes; no production API, DB or auth change. Physical device and hosted acceptance pending. No new dependencies.
+- Removed seven ignored, untracked historical dist directories (32,246,674 bytes); active build, dependencies, source worktrees and rollback artifacts retained. Existing synthetic login experiment remains uncommitted by owner direction.
 
 ## P0 product-entry safety
 
