@@ -29,7 +29,7 @@ export function CustomerArchiveForm({ customer, action, workspace, save, close }
     }
   }
 
-  return <form className="fields" onSubmit={submit}>
+  return <form className="fields" data-working={busy} onSubmit={submit}>
     <p><strong>{customer.name}</strong></p>
     {archive ? <>
       <p>Move this customer to the archive and revoke their existing quotation links. Their contact, draft and confirmed quotations will remain in Catalogue Studio.</p>

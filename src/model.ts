@@ -106,37 +106,47 @@ export const digits = (s: string) => {
 };
 export const buyerLink = (collection: Collection) =>
   location.origin + "/buyer?collection=" + encodeURIComponent(collection);
-export async function photograph(file: File): Promise<string> {
-  if (
-    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-    file.size > 16 * 1024 * 1024
-  )
+export async function preparePhoto(file: File, queued = false): Promise<{ image: Blob; thumb?: Blob }> {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 16 * 1024 * 1024)
     throw Error("Choose a JPG, PNG or WebP image under 16 MB.");
-  const bmp = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file).catch(() => { throw Error("This photo could not be opened. Choose another image."); });
+  const canvas = document.createElement("canvas");
+  function encode(edge: number, quality: number): Promise<Blob> {
+    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw Error("Photo processing is unavailable.");
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) =>
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Photo compression failed.")), "image/jpeg", quality));
+  }
   try {
-    const scale = Math.min(1, 700 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bmp.width * scale));
-    canvas.height = Math.max(1, Math.round(bmp.height * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error("Photo processing is unavailable.");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.76);
+    let image = await encode(queued ? 1600 : 700, queued ? 0.86 : 0.76);
+    if (queued && image.size > 900 * 1024) image = await encode(1400, 0.8);
+    if (queued && image.size > 900 * 1024) image = await encode(1100, 0.76);
+    return { image, thumb: queued ? await encode(120, 0.76) : undefined };
   } finally {
-    bmp.close();
+    bitmap.close();
+    canvas.width = canvas.height = 0;
   }
 }
 
 export async function uploadImage(file: File, profileId: string) {
-  const photo = await photograph(file);
-  const bytes = await (await fetch(photo)).blob();
+  return uploadPreparedPhoto((await preparePhoto(file)).image, profileId);
+}
+
+export async function uploadPreparedPhoto(bytes: Blob, profileId: string): Promise<string> {
   const res = await fetch("/api/photos", {
     method: "POST",
     headers: { "Content-Type": "image/jpeg", "X-Owner-Profile": profileId },
     body: bytes,
   });
   if (!res.ok) throw Error("Photo upload failed. Retry the selected file.");
-  return (await res.json()).photo as string;
+  const { photo } = await res.json();
+  if (typeof photo !== "string" || !/^\/api\/photos\/[a-f0-9]{64}$/.test(photo))
+    throw Error("Photo upload did not return a valid reference.");
+  return photo;
 }

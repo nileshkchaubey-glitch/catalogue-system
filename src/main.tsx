@@ -54,6 +54,8 @@ import { QuotationForm } from "./quotations";
 import { BulkPricingForm } from "./bulk-pricing";
 import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
+import { EntryPhotoPickers } from "./features/product-entry/EntryPhotoPickers";
+import { PhotoFirstEntry } from "./features/product-entry/PhotoFirstEntry";
 import { RateGridForm } from "./features/pricing/RateGridForm";
 import { RateRegister } from "./features/pricing/RateRegister";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
@@ -87,7 +89,7 @@ type Modal =
   | { kind: "draft"; customerId: string }
   | { kind: "bulk"; variantIds: string[]; search: string }
   | { kind: "excel"; assisted?: boolean }
-  | { kind: "fast-entry" }
+  | { kind: "fast-entry"; photoFiles?: File[] }
   | { kind: "shares" }
   | { kind: "help" }
   | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" | "Extraction review" | "Archive and restore" }
@@ -328,7 +330,9 @@ function App({ profile, signOut, checkSession }: {
     const dirty = !!dlg.querySelector('[data-dirty="true"]');
     closePending.current=true;
     try {
-      if(dirty&&modal?.kind==="fast-entry"){
+      if(dirty && modal?.kind==="fast-entry" && modal.photoFiles){
+        if(!await confirmAction("This browser could not store the latest photo entry changes. Close and lose those unsaved changes?"))return;
+      }else if(dirty&&modal?.kind==="fast-entry"){
         const choice=await chooseEntryExit();
         if(choice==="keep"){dlg?.querySelector<HTMLButtonElement>("button[data-keep-entry]:enabled")?.click();return;}
         if(choice!=="discard")return;
@@ -597,6 +601,7 @@ function App({ profile, signOut, checkSession }: {
         {tab === "Dashboard" && latestAdditions}
         {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} noteSync={privateNotes} loaded={!!revision} records={recordTransport.current}
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
+          photoEntry={files => open({ kind: "fast-entry", photoFiles: files })}
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
           rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={quickEdit} productActions={productActions}
@@ -666,9 +671,11 @@ function App({ profile, signOut, checkSession }: {
                 <Plus size={18} aria-hidden="true" />
                 {tab === labels.customers ? labels.addCustomer : labels.newProduct}
               </button>
+              {tab === labels.products && <EntryPhotoPickers disabled={!revision} onFiles={files => open({ kind: "fast-entry", photoFiles: files })}/>}
               <MoreMenu actions={tab === labels.customers ? [{
                 label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
               }] : [
+                { label: "Resume photo entry", disabled: !revision, run: () => open({ kind: "fast-entry", photoFiles: [] }) },
                 { label: labels.catalogueExcel, disabled: !revision, run: () => open({ kind: "excel" }) },
                 ...(recordTransport.current ? [{ label: "Archive and restore", run: () => open({ kind: "tools", initialTool: "Archive and restore" }) }] : []),
                 ...(isLibrary && revision ? [{ label: "Catalogue tools and setup", run: () => document.getElementById("catalogue-support")?.focus() }] : []),
@@ -997,7 +1004,7 @@ function App({ profile, signOut, checkSession }: {
                         ? labels.bulkMarkup
                         : modal.kind === "excel"
                           ? modal.assisted ? "AI-assisted catalogue import" : labels.catalogueExcel
-                          : modal.kind === "fast-entry" ? "Fast Product Entry"
+                          : modal.kind === "fast-entry" ? modal.photoFiles ? "Photo Product Entry" : "Fast Product Entry"
                           : modal.kind === "help" ? labels.help.title
                           : modal.kind === "shares" ? labels.shareLinksTitle
                           : modal.kind === "taxonomy" ? "Manage organization"
@@ -1008,7 +1015,8 @@ function App({ profile, signOut, checkSession }: {
           dialogRef={editorDialog} close={() => void closeDialog()} back={() => void closeDialog("escape")}
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
-            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":"workspace-editor wide-entry-editor"
+            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":
+              modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor"
             : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "collection", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && (
@@ -1155,7 +1163,11 @@ function App({ profile, signOut, checkSession }: {
           )}
           {modal.kind === "rate-grid" && <RateGridForm workspace={data} variantIds={modal.variantIds} formRef={productForm}
             save={saveRates} close={()=>D(null)} cancel={()=>void closeDialog()}/>}
-          {modal.kind === "fast-entry" && (
+          {modal.kind === "fast-entry" && (modal.photoFiles ?
+            <PhotoFirstEntry formRef={productForm} workspace={data} profileId={profile.id}
+              seed={modal.photoFiles} consumeSeed={() => D(current => current?.kind === "fast-entry" ? { ...current, photoFiles: [] } : current)}
+              initialCategory={entryCategory} initialCollection={entryCollection}
+              onSave={save} close={() => D(null)} cancel={()=>void closeDialog()}/> :
             <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
               initialCategory={entryCategory}
               initialCollection={entryCollection}

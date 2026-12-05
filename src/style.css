@@ -2059,3 +2059,45 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .catalogue-bulk{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}.catalogue-bulk .board-bulk button{min-height:44px;max-width:100%;white-space:normal}.catalogue-bulk>small{line-height:1.4;color:#475569}.catalogue-selection{grid-column:1;display:flex;align-items:center;gap:6px;min-height:44px;justify-self:start;font-size:12px}.catalogue-selection input{width:20px;height:20px;flex:none;accent-color:var(--primary)}.catalogue-card[data-selected=true]{border-color:#818cf8;box-shadow:0 0 0 1px #a5b4fc}.archive-scope{display:grid;gap:6px;min-width:0}.archive-scope ul{max-height:230px;overflow:auto;overflow-wrap:anywhere;padding-inline-start:24px;margin:0}.archive-scope li{padding-block:4px}
 
 .fast-entry-row .fast-entry-sku { grid-column: 1 / -1; max-width: 20rem; }
+
+/* Photo-first entry uses the product editor and its private draft save. */
+.entry-photo-pickers { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.shell .entry-photo-pickers button { min-height:44px; white-space:nowrap; }
+.photo-first-dialog { scroll-padding-block-end:130px; }
+.photo-first-form .entry-top { grid-template-columns:minmax(0,1fr); }
+.photo-first-form .product-details .pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.photo-name-row { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:end; gap:8px; }
+.photo-name-row img, .photo-queue-list img, .photo-thumb-strip img, .photo-placeholder {
+  width:48px; height:48px; border-radius:6px; object-fit:cover; display:block; background:var(--workspace);
+}
+.photo-entry-panel { display:grid; gap:8px; min-width:0; }
+.photo-entry-empty { padding:0 14px 14px; }
+.photo-first-dialog .photo-entry-panel .photo-queue-summary { margin:0; color:var(--muted); font-size:13px; }
+.photo-thumb-strip { display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:4px; }
+.shell .photo-thumb-strip button { display:grid; justify-items:center; gap:4px; flex:none; min-width:80px; padding:5px; font-size:11px; }
+.photo-thumb-strip [aria-pressed=true] { background:var(--selected); border-color:var(--primary); }
+.photo-queue-list { display:grid; gap:8px; list-style:none; padding:0; margin:8px 0 0; }
+.photo-queue-list li { display:grid; grid-template-columns:48px minmax(0,1fr); gap:8px; align-items:start; padding:8px; background:var(--workspace); border-radius:8px; }
+.photo-queue-item { min-width:0; overflow-wrap:anywhere; }
+.photo-queue-item > div:first-child, .photo-queue-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.photo-queue-item details summary { width:fit-content; }
+.photo-queue-error, .photo-save-error { color:#991b1b; }
+.photo-save-error { flex:1 0 100%; margin:0; font-size:13px; overflow-wrap:anywhere; }
+.photo-queue-details .check { align-items:center; }
+.photo-queue-details input[type=checkbox] { flex:none; width:18px; height:18px; }
+.photo-queue-list select { width:100%; min-width:0; }
+@media (max-width:620px) {
+  .shell dialog.photo-first-dialog { margin-block:6px auto; max-height:calc(min(100dvh, var(--photo-viewport-height, 100dvh)) - 12px); }
+  .shell dialog.photo-first-dialog > :is(header, form) { padding-inline:10px; }
+  .shell .photo-first-form .entry-savebar { position:sticky; bottom:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:6px 0 max(6px,env(safe-area-inset-bottom)); gap:4px 6px; box-shadow:0 -4px 12px #0f172a0d; }
+  .photo-first-form .entry-savebar > small { display:none; }
+  .photo-first-form .photo-save-error { grid-column:1/-1; }
+  .photo-first-form .entry-savebar > button.secondary { grid-column:1; }
+  .photo-first-form .entry-savebar > button.primary { grid-column:2; }
+  .photo-first-form .entry-savebar > button { min-width:0; white-space:normal; }
+  .shell .photo-first-dialog .photo-queue-list { max-height:none; overflow:visible; }
+  .photo-first-form .entry-savebar > button.link { font-size:12px; }
+  .shell .photo-first-form .entry-pricing { padding:8px; }
+  .photo-first-form .entry-grid-tools { gap:4px; }
+  .photo-first-form .entry-key-tip { display:none; }
+}

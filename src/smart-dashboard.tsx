@@ -1,3 +1,4 @@
+import { EntryPhotoPickers } from "./features/product-entry/EntryPhotoPickers";
 import { useMemo, useState, useRef, useId } from "react";
 import { DndContext, KeyboardSensor, useSensor, useSensors, closestCenter } from "@dnd-kit/core";
 import type { CollisionDetection, DragEndEvent } from "@dnd-kit/core";
@@ -198,7 +199,7 @@ function PrivateNotes({ sync, dock, toggleDock, actions }: {
 }
 
 type Queue = "all"|"photos"|"rates"|"review"|"ready";
-export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,refresh,newProduct,importProducts,aiImport,evidence,photos,review,rates,edit,productActions,board,products,collections,customers,share,builder}:{workspace:Workspace;ownerId:string;noteSync:PrivateNoteSync;loaded:boolean;records:boolean;issue:string;refresh:()=>void;newProduct:()=>void;importProducts:()=>void;aiImport:()=>void;evidence:()=>void;photos:()=>void;review:()=>void;rates:(ids:string[])=>void;edit:(family:Family,variantId?:string)=>void;productActions:ProductActions;board:()=>void;products:()=>void;collections:()=>void;customers:()=>void;share:()=>void;builder:()=>void}) {
+export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,refresh,newProduct,photoEntry,importProducts,aiImport,evidence,photos,review,rates,edit,productActions,board,products,collections,customers,share,builder}:{workspace:Workspace;ownerId:string;noteSync:PrivateNoteSync;loaded:boolean;records:boolean;issue:string;refresh:()=>void;newProduct:()=>void;photoEntry:(files:File[])=>void;importProducts:()=>void;aiImport:()=>void;evidence:()=>void;photos:()=>void;review:()=>void;rates:(ids:string[])=>void;edit:(family:Family,variantId?:string)=>void;productActions:ProductActions;board:()=>void;products:()=>void;collections:()=>void;customers:()=>void;share:()=>void;builder:()=>void}) {
   const [queue,Q]=useState<Queue>("all");
   const [search,S]=useState("");
   const [limit,L]=useState(8);
@@ -261,7 +262,9 @@ export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,
   return <main className="workspace-page smart-dashboard" id="workspace-content" tabIndex={-1}>
     <header className="smart-dashboard-heading"><div><h1>Dashboard</h1><p>Prepare, review and share your catalogue.</p></div><div className="smart-dashboard-actions">
       {loaded && <button type="button" className="secondary" onClick={()=>{const heading=queueRef.current?.querySelector("h2");heading?.focus({preventScroll:true});queueRef.current?.scrollIntoView({block:"start",behavior:"instant"})}}><ListChecks size={16} aria-hidden="true"/> Work queue</button>}
+      {loaded && <EntryPhotoPickers onFiles={photoEntry}/>}
       {loaded && <MoreMenu name="Dashboard layout" actions={[
+        { label: "Resume photo entry", run: () => photoEntry([]) },
         { label: actionsFirst ? "Show readiness first" : "Show quick actions first", run: () => updatePanelOrder(!actionsFirst) },
         { label: stackPanels ? "Show panels side by side" : "Stack panels", run: () => updatePanelColumns(!stackPanels) },
         { label: minimizeReadiness ? "Expand readiness" : "Minimize readiness", run: () => updateMinimization("readiness", !minimizeReadiness) },

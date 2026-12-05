@@ -42,7 +42,7 @@ export function parseVariantPaste(source: string, defaultUnit: SellingUnit): Ent
 }
 // Pure domain service: all new records remain private until explicitly verified.
 // Preserve existing workspace fields and the current revision-protected save path.
-export function prepareNewProduct(workspace: Workspace, draft: ProductEntry, at: string): Workspace {
+export function prepareNewProduct(workspace: Workspace, draft: ProductEntry, at: string, familyId: string = crypto.randomUUID()): Workspace {
   if (!Object.values(workspace.departments).some(categories => categories.includes(draft.category))) throw Error("Select an existing category.");
   if (!draft.rows.length || draft.rows.length > 200) throw Error("Enter 1–200 variants.");
   if (draft.name.trim().length > 100 || draft.rows.some(r => r.variant.trim().length > 100)) throw Error("Product and size names must be up to 100 characters.");
@@ -51,8 +51,9 @@ export function prepareNewProduct(workspace: Workspace, draft: ProductEntry, at:
   if (workspace.families.some(f => f.category === draft.category && f.name.trim().toLowerCase() === draft.name.trim().toLowerCase())) throw Error("A product with this name already exists in this category. Edit the existing product.");
   const existingIds = new Set(workspace.families.flatMap(f => [f.id, ...f.variants.map(v => v.id)]));
   if (draft.rows.some(r => existingIds.has(r.id) || !sellingUnits.includes(r.unit))) throw Error("Invalid or existing variant ID or unit.");
+  if (existingIds.has(familyId) || draft.rows.some(row => row.id === familyId)) throw Error("This product entry was already saved. Reopen the photo queue.");
   const variants: Variant[] = draft.rows.map(r => ({ id: r.id, variant: r.variant, unit: r.unit, purchase: r.purchase, rate: r.rate, ...(r.mrp ? {mrp:r.mrp} : {}), ...(r.sku ? {sku:r.sku} : {}), ...(r.brand?{brand:r.brand}:{}), ...(r.itemsPerPack!==undefined?{itemsPerPack:r.itemsPerPack}:{}), ...(r.packsPerCarton!==undefined?{packsPerCarton:r.packsPerCarton}:{}), ready: false, history: [], overridePhoto: r.overridePhoto ?? "" }));
-  const family: Family = { id: crypto.randomUUID(), name: draft.name, category: draft.category, collections: [...new Set(draft.collections)], photo: draft.photo, gallery: [...draft.gallery], ...(draft.brandImages?.length?{brandImages:draft.brandImages}:{}), variants };
+  const family: Family = { id: familyId, name: draft.name, category: draft.category, collections: [...new Set(draft.collections)], photo: draft.photo, gallery: [...draft.gallery], ...(draft.brandImages?.length?{brandImages:draft.brandImages}:{}), variants };
   const prepared = prepareFamily(family, undefined, at);
   if ("error" in prepared) {
     const row = draft.rows.findIndex(r => r.id === prepared.variantId);

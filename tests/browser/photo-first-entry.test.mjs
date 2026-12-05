@@ -1,0 +1,274 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { join } from "node:path";
+import axe from "axe-core";
+import { createLocalFixture, owners } from "./local-fixture.mjs";
+import { launchChromium, waitFor } from "./chromium.mjs";
+
+const el = selector => "document.querySelector(" + JSON.stringify(selector) + ")";
+const button = (text, scope = "body") => "[...document.querySelectorAll(" + JSON.stringify(scope + " button") +
+  ")].find(e => e.textContent.trim() === " + JSON.stringify(text) + " && !e.disabled && e.getClientRects().length)";
+const editor = ".photo-first-dialog";
+const name = editor + ' input[placeholder="Enter product name"]';
+const row = (index, field) => editor + ' .fast-entry-row:nth-child(' + index + ') [data-field="' + field + '"]';
+const ready = page => page.evaluate("document.querySelector('.photo-first-form')?.dataset.working === 'false'");
+const selected = (page, selector, value) => page.evaluate("(" + el(selector) + ")?.value === " + JSON.stringify(value));
+
+async function fill(page, selector, value) {
+  await page.focus(el(selector));
+  await page.type(value);
+}
+async function setSelect(page, selector, value) {
+  await waitFor(() => page.evaluate("!"+el(selector)+"?.disabled && !!"+el(selector)), selector);
+  await page.evaluate("(() => { const input = " + el(selector) + "; input.value = " + JSON.stringify(value) +
+    "; input.dispatchEvent(new Event('change', { bubbles: true })); })()");
+}
+async function signIn(page, owner = owners.desktop) {
+  await page.navigate();
+  await waitFor(() => page.visible(button("Sign in")), "sign in");
+  await fill(page, "input[name=email]", owner.email);
+  await fill(page, "input[name=password]", owner.password);
+  await page.click(button("Sign in"));
+  await waitFor(() => page.visible(button("New product")), "products");
+}
+async function pick(page, input, trigger, files) {
+  await page.evaluate(el(input) + ".addEventListener('click', event => { window.pickerOpened = true; event.preventDefault(); }, { once: true })");
+  await page.click(trigger);
+  assert.equal(await page.evaluate("window.pickerOpened"), true, input + " picker opened");
+  await page.evaluate("window.pickerOpened = false");
+  await page.evaluate("(async () => { const transfer = new DataTransfer(); for (const { name, color, width = 80, height = 60 } of " +
+    JSON.stringify(files) + ") { let file; if (!color) file = new File(['damaged'], name, { type: 'image/jpeg' });" +
+    "else { const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;" +
+    "const ctx = canvas.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, width, height);" +
+    "ctx.fillStyle = '#fff'; ctx.fillRect(8, 8, 20, 18);" +
+    "const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .95));" +
+    "file = new File([blob], name, { type: 'image/jpeg' }); } transfer.items.add(file); } const picker = " + el(input) +
+    "; picker.files = transfer.files; picker.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await waitFor(() => page.visible(el(name)), "product details opened after picker");
+  await waitFor(() => ready(page), "photo preparation completed");
+}
+async function save(page, label) {
+  await page.click(button(label, editor));
+  await page.click(button("Confirm", "dialog[data-confirm]"));
+}
+async function resume(page) {
+  await page.click(el(".heading-actions > .more-menu button[aria-haspopup=menu]"));
+  await page.click(el('[role=menuitem][data-label="Resume photo entry"]') +
+    " || [...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim()==='Resume photo entry')");
+  await waitFor(() => page.visible(el(editor + " .entry-photo-pickers")), "resume entry");
+}
+async function manage(page, index) {
+  await page.evaluate("document.querySelector('.photo-queue-details').open = true");
+  await page.click(el('[aria-label="Manage Photo ' + index + '"]'));
+}
+async function snap(page, file) {
+  if (process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR, file + ".png"));
+}
+async function audit(page) {
+  await page.evaluate(axe.source);
+  const issues = await page.evaluate("(async () => (await axe.run('.photo-first-dialog', { runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa'] })).violations" +
+    ".map(rule => [rule.id, rule.nodes.map(node => node.target)]))()");
+  assert.deepEqual(issues, []);
+  assert.deepEqual(page.errors, []);
+  assert.deepEqual(page.outside, []);
+}
+
+test("Rear-camera handoff and single-photo draft on 390px touch", { timeout: 60000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 390, height: 844, mobile: true });
+  try {
+    await signIn(page);
+    assert.equal(await page.evaluate(el('[aria-label="Rear camera photo"]') + ".getAttribute('capture')"), "environment");
+    const input = ".heading-actions input[capture]";
+    await pick(page, input, button("Take photo", ".heading-actions"), [{ name: "synthetic-camera.jpg", color: "#4338ca", width: 2400, height: 1800 }]);
+    await waitFor(() => page.visible(el(".photo-name-row img")), "local preview");
+    await fill(page, name, "Synthetic camera-first tray");
+    await fill(page, row(1, "brand"), "Synthetic Brand");
+    await page.key("Enter");
+    assert.equal(await page.evaluate("document.activeElement.dataset.field"), "size");
+    await page.type("500 ml");
+    await setSelect(page, row(1, "unit"), "Pack");
+    await fill(page, row(1, "rate"), "45.50");
+    await page.click(button("Packing quantities", editor));
+    await fill(page, '[aria-label="Items per Pack for variant 1"]', "12");
+    await fill(page, '[aria-label="Packs per Carton for variant 1"]', "4");
+    await page.evaluate(el(name) + ".focus()");
+    await snap(page, "photo-entry-390-camera");
+    const layout = await page.evaluate("(() => { const dlg = document.querySelector('.photo-first-dialog');" +
+      "const footer = dlg.querySelector('.entry-savebar'); return { overflow:dlg.scrollWidth>dlg.clientWidth+1," +
+      "sticky:getComputedStyle(footer).position, target:footer.querySelector('.primary').offsetHeight," +
+      "visible:footer.getBoundingClientRect().bottom<=dlg.getBoundingClientRect().bottom }; })()");
+    assert.deepEqual(layout, { overflow: false, sticky: "sticky", target: 44, visible: true });
+    await audit(page);
+    await save(page, "Save Draft");
+    await waitFor(async () => !await page.visible(el(editor)), "saved camera draft");
+    const product = app.rows.get(owners.desktop.id).document.families.find(item => item.name === "Synthetic camera-first tray");
+    assert.match(product.photo, /^\/api\/photos\/[a-f0-9]{64}$/);
+    assert.deepEqual(product.variants.map(({ brand, variant, unit, rate, itemsPerPack, packsPerCarton, ready }) =>
+      [brand, variant, unit, rate, itemsPerPack, packsPerCarton, ready]), [["Synthetic Brand", "500 ml", "Pack", "45.50", 12, 4, false]]);
+    const dimensions = await page.evaluate("(async () => { const p = await fetch(" + JSON.stringify(product.photo) +
+      "); const image = await createImageBitmap(await p.blob()); const result = [image.width,image.height]; image.close(); return result; })()");
+    assert.deepEqual(dimensions, [1600, 1200]);
+  } finally { await page.close(); }
+});
+
+for (const viewport of [{ width: 1366, height: 900 }, { width: 320, height: 700, mobile: true }]) {
+  test("Bulk queue assignment, defaults, replace, retry, reorder and resume at " + viewport.width + "px", { timeout: 100000 }, async t => {
+    const app = await createLocalFixture(t, { relational: true });
+    const browser = await launchChromium();
+    t.after(() => browser.close());
+    const page = await browser.newPage(app.origin, viewport);
+    const productName = "Synthetic grouped trays";
+    try {
+      await signIn(page);
+      assert.equal(await page.evaluate(el(".heading-actions input[multiple]") + ".multiple"), true);
+      await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"), [
+        { name: "cover.jpg", color: "#7c3aed" }, { name: "side.jpg", color: "#15803d" },
+        { name: "large.jpg", color: "#a16207" }, { name: "separate.jpg", color: "#0284c7" }, { name: "damaged.jpg" },
+      ]);
+      assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-photo-status]')].map(e => e.dataset.photoStatus)"),
+        ["In Progress", "Pending", "Pending", "Pending", "Failed"]);
+      await fill(page, name, productName);
+      await fill(page, row(1, "brand"), "Test Brand");
+      await fill(page, row(1, "size"), "250 ml");
+      await setSelect(page, row(1, "unit"), "Box");
+      await fill(page, row(1, "rate"), "12");
+      await page.click(button("Add size", editor));
+      await fill(page, row(2, "size"), "500 ml");
+      await manage(page, 2);
+      await setSelect(page, '[aria-label="Assignment for Photo 2"]', "shared");
+      await manage(page, 3);
+      const size = await page.evaluate(el(editor + " .fast-entry-row:nth-child(2)") + ".dataset.rowId");
+      await setSelect(page, '[aria-label="Assignment for Photo 3"]', size);
+      await waitFor(() => page.visible(el(".fast-entry-row:nth-child(2) .entry-variant-photo img")), "variant thumbnail appears before saving");
+      await page.click(el('.photo-queue-details input[type="checkbox"]:enabled'));
+      await snap(page, "photo-entry-" + viewport.width + "-queue");
+      await audit(page);
+      await page.click(button("Skip for now", editor));
+      await waitFor(() => selected(page, name, ""), "skipped first entry");
+      await fill(page, name, "Synthetic separate tray");
+      await page.click(button("Pause photo entry", editor));
+      await waitFor(async () => !await page.visible(el(editor)), "paused");
+      await page.navigate();
+      await waitFor(() => page.visible(button("New product")), "products after reload");
+      await resume(page);
+      await waitFor(() => selected(page, name, "Synthetic separate tray"), "separate draft resumed");
+      await page.click(el('[data-file-name="cover.jpg"]'));
+      await waitFor(() => selected(page, name, productName), "group draft resumed");
+      assert.equal(await selected(page, row(1, "rate"), "12"), true);
+      await page.evaluate("(() => { const fetchOriginal = window.fetch; window.fetch = (...args) => {" +
+        "if (args[0] === '/api/photos' && args[1]?.method === 'POST') { window.fetch = fetchOriginal; return Promise.resolve(new Response(null, { status: 503 })); }" +
+        "return fetchOriginal(...args); }; })()");
+      await save(page, "Save & Next");
+      await waitFor(() => page.evaluate(el(".photo-first-form") + ".textContent.includes('Photo upload failed')"), "upload error");
+      assert.equal(app.rows.get(owners.desktop.id).document.families.filter(item => item.name === productName).length, 0);
+      await page.evaluate("document.querySelector('.photo-queue-details').open = true; document.querySelector('[data-photo-status=Failed] details')?.setAttribute('open','')");
+      await page.evaluate("[...document.querySelectorAll('.photo-queue-item')].find(e => e.textContent.includes('cover.jpg')).querySelector('details').open = true");
+      await page.click(button("Retry upload", editor));
+      await waitFor(async () => !await page.visible(button("Retry upload", editor)), "upload retry succeeds");
+      await save(page, "Save & Next");
+      await waitFor(() => selected(page, name, "Synthetic separate tray"), "next unfinished draft opened");
+      const group = app.rows.get(owners.desktop.id).document.families.find(item => item.name === productName);
+      assert.equal(group.gallery.length, 1);
+      assert.equal(group.variants[0].overridePhoto, "");
+      assert.match(group.variants[1].overridePhoto, /^\/api\/photos\//);
+      assert.equal(new Set([group.photo, group.gallery[0], group.variants[1].overridePhoto]).size, 3);
+      assert.equal(await selected(page, row(1, "brand"), ""), true, "stored draft is never overwritten by defaults");
+      await fill(page, row(1, "brand"), "Carry Brand");
+      await setSelect(page, row(1, "unit"), "Pack");
+      await fill(page, row(1, "rate"), "75");
+      await manage(page, 2);
+      await page.click(el('[aria-label="Move Photo 2 earlier"]:enabled'));
+      await waitFor(() => page.evaluate(el(".photo-queue-list li:first-child") + ".textContent.includes('damaged.jpg')"), "reordered pending photo");
+      await pick(page, '[aria-label="Replace queued photo"]', el('[aria-label="Replace Photo 1"]:enabled'),
+        [{ name: "replacement.jpg", color: "#be123c" }]);
+      await save(page, "Save & Next");
+      await waitFor(() => selected(page, name, ""), "replacement opened");
+      assert.equal(await page.evaluate(el(".photo-first-dialog") + ".scrollWidth <= " + el(".photo-first-dialog") + ".clientWidth+1"), true);
+      assert.equal(await selected(page, row(1, "unit"), "Pack"), true);
+      assert.equal(await selected(page, row(1, "brand"), "Carry Brand"), true);
+      assert.equal(await selected(page, row(1, "rate"), ""), true);
+      await fill(page, name, "Synthetic replacement tray");
+      await save(page, "Save & Next");
+      await waitFor(() => page.visible(button("Close", editor)), "queue completed");
+      assert.equal(app.rows.get(owners.desktop.id).document.families.filter(item => item.name.startsWith("Synthetic ")).length, 3);
+      assert.equal(await page.evaluate("document.querySelectorAll('[data-photo-status=Saved]').length"), 5);
+      await page.click(button("Close", editor));
+      await page.navigate();
+      await waitFor(() => page.visible(button("New product")), "products after save");
+      await resume(page);
+      await waitFor(() => page.evaluate("document.querySelectorAll('[data-photo-status=Saved]').length === 5"), "saved queue restored");
+      assert.deepEqual(page.errors, []);
+      assert.deepEqual(page.outside, []);
+    } finally { await page.close(); }
+  });
+}
+
+test("Reopening after a lost save response reconciles the saved product ID", { timeout: 60000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
+  const productName = "Synthetic response lost";
+  try {
+    await signIn(page);
+    await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"),
+      [{ name: "first.jpg", color: "#451a03" }, { name: "next.jpg", color: "#065f46" }]);
+    await fill(page, name, productName);
+    await fill(page, row(1, "brand"), "Carry Brand");
+    await setSelect(page, row(1, "unit"), "Box");
+    await page.evaluate("document.querySelector('.photo-queue-details').open = true");
+    await page.click(el('.photo-queue-details input[type="checkbox"]:enabled'));
+    await page.evaluate("(() => { const fetchOriginal = window.fetch; window.fetch = async (...args) => {" +
+      "const response = await fetchOriginal(...args); if (args[0] === '/api/workspace' && args[1]?.method === 'PATCH' && response.ok) {" +
+      "window.fetch=fetchOriginal; throw Error('Synthetic response lost after save'); } return response; }; })()");
+    await save(page, "Save & Next");
+    await waitFor(() => page.evaluate(el(".photo-first-form") + ".textContent.includes('Synthetic response lost after save')"), "lost response surfaced");
+    assert.equal(app.rows.get(owners.desktop.id).document.families.filter(item => item.name === productName).length, 1);
+    await page.click(button("Pause photo entry", editor));
+    await waitFor(async () => !await page.visible(el(editor)), "paused after response loss");
+    await page.navigate();
+    await waitFor(() => page.visible(button("New product")), "fresh workspace");
+    await resume(page);
+    await waitFor(() => selected(page, name, ""), "next item after reconciliation");
+    assert.equal(await page.evaluate("document.querySelectorAll('[data-photo-status=Saved]').length"), 1);
+    assert.equal(app.rows.get(owners.desktop.id).document.families.filter(item => item.name === productName).length, 1);
+    assert.deepEqual(page.errors, []);
+    assert.deepEqual(page.outside, []);
+  } finally { await page.close(); }
+});
+
+test("Single gallery photo from Dashboard and queue lock or failed replacement safety", { timeout: 60000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
+  try {
+    await signIn(page);
+    await page.evaluate("(async () => { const { profile } = await (await fetch('/api/session')).json();" +
+      "void navigator.locks.request('catalogue-photo-entry:' + profile.id, () => new Promise(resolve => {" +
+      "window.releasePhotoLock = resolve; })); })()");
+    await waitFor(() => page.evaluate("typeof window.releasePhotoLock === 'function'"), "other editor holds queue lock");
+    await resume(page);
+    await waitFor(() => page.evaluate(el(editor) + ".textContent.includes('already open in another tab')"), "existing session protected");
+    await page.click(button("Close", editor));
+    await page.evaluate("window.releasePhotoLock()");
+    await page.click(button("Dashboard", ".rail nav"));
+    await pick(page, ".smart-dashboard-actions input[multiple]", button("Choose photos", ".smart-dashboard-actions"),
+      [{ name: "original.jpg", color: "#0369a1" }]);
+    await fill(page, name, "Synthetic gallery-first tray");
+    await manage(page, 1);
+    await pick(page, '[aria-label="Replace queued photo"]', el('[aria-label="Replace Photo 1"]:enabled'),
+      [{ name: "broken-replacement.jpg" }]);
+    await waitFor(() => page.evaluate(el(editor) + ".textContent.includes('Replacement could not be used')"), "invalid replacement rejected");
+    assert.equal(await page.evaluate(el(".photo-queue-list li") + ".textContent.includes('original.jpg')"), true);
+    await save(page, "Save Draft");
+    await waitFor(async () => !await page.visible(el(editor)), "saved gallery draft");
+    const product = app.rows.get(owners.desktop.id).document.families.find(item => item.name === "Synthetic gallery-first tray");
+    assert.match(product.photo, /^\/api\/photos\/[a-f0-9]{64}$/);
+    assert.deepEqual(page.errors, []);
+    assert.deepEqual(page.outside, []);
+  } finally { await page.close(); }
+});

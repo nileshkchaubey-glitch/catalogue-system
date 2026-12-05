@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Image as ImageIcon } from "lucide-react";
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 import { validPrice } from "../../../shared/quote-pricing.mjs";
@@ -21,8 +22,19 @@ export function EntryPreview({product,variants,readyCount}:{
     </dl>
   </aside>;
 }
-export function VariantImage({product,variant}:{product:Pick<Family,"photo"|"gallery"|"brandImages">;variant:PreviewVariant}) {
-  const media=effectiveMedia(product,variant);
+export function useEntryThumbnail(blob?: Blob) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const next = blob ? URL.createObjectURL(blob) : "";
+    setUrl(next);
+    return () => { if (next) URL.revokeObjectURL(next); };
+  }, [blob]);
+  return url;
+}
+
+export function VariantImage({product,variant,pending}:{product:Pick<Family,"photo"|"gallery"|"brandImages">;variant:PreviewVariant;pending?:Blob}) {
+  const thumbnail = useEntryThumbnail(pending);
+  const media=effectiveMedia(product,thumbnail ? { ...variant, overridePhoto: thumbnail } : variant);
   const label=media.source==="brand"?"Brand photo":media.source==="variant"?"Size photo":media.source==="main"?"Main photo":"No photo";
   return <span className="entry-variant-photo" title={label} data-tone={media.photo?"neutral":"missing"}>
     {media.photo?<img src={media.photo} alt=""/>:<ImageIcon size={18} aria-hidden="true"/>}<small>{label}</small>
