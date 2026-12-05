@@ -10,10 +10,15 @@ Last verified: 2026-12-06 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 25f76fd11df26160a73f8ec3d3d27ab43cb1768e, feat/global-ui-design-system (simplified Rates and Send; local QA passed; deployment pending owner approval) |
+| Development source | 0ec64184c8c8711a15457f2fc97ac9efafe7ad76, feat/global-ui-design-system (reversible automatic photo framing; local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Automatic photo framing (2026-12-06 IST)
+
+- New camera/gallery photos in the resumable photo-first queue are centered on a white square without stretching. A bounded 256px sample detects near-white margins; ambiguous/full-bleed images retain full bounds, with conservative trimming limited to 25% per edge and a retained margin. A resized, uncropped alternative stays in the owner-scoped queue until save; Use original / Auto fit switches the selected photo without re-uploading the old content reference. Other queued photos have the same choice in Manage photos. Existing saved library images and standard non-queue uploads remain unchanged. This is heuristic framing, not AI segmentation or manual crop/rotate; review light-on-white subjects before saving. Original framing can be restored before save, not from the saved reference afterward. Additional local blobs consume more queue storage.
+- Dell Node 24.16.0 strict TypeScript, hosted-format build and 159/159 unit tests passed after correcting the explicit .ts import required by the Node tests. 10/11 related browser scenarios passed initially; the new Auto Fit scenario initially failed when fetching a transient blob URL, then passed with decoded image inspection and again on the final build. Verified synthetic white-margin crop, square output, original restore, resume, bulk queue, collection intake, size photo recovery and duplicate protection. 390px running screenshot inspected (02-QA-Evidence/20261206-auto-fit). Physical Android and varied real product-photo testing, broader premium visual acceptance, hosted acceptance and deployment pending. No new dependencies, paid services, database/API changes or deployment.
 
 ## Rates and Send usability (2026-12-06 IST)
 
