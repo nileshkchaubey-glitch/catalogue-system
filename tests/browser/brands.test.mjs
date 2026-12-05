@@ -104,6 +104,11 @@ for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:tru
   assert.ok(family);assert.deepEqual(family.variants.map(v=>[v.brand,v.variant,v.unit,v.rate]),[["Fixture brand","5 L","Pack","100.00"],["Fixture brand","10 L","Pack","190.00"]]);
   await page.click(element("[aria-label='Edit Synthetic workspace sample']"));
   await waitFor(()=>page.visible(element(".variant-picker")),"visual variant picker");
+  if(viewport.mobile){
+   await page.click(button("Variants","dialog .mobile-section-nav"));
+   assert.equal(await page.evaluate("document.activeElement.classList.contains('family-variants')"),true);
+   assert.ok(await page.evaluate("Math.abs(document.querySelector('dialog[open]').getBoundingClientRect().width-innerWidth)<2"));
+  }
   await page.click(element(".variant-picker button:nth-child(2)"));
   assert.equal(await page.evaluate(element(".variant-picker button[aria-pressed=true] b")+".textContent"),"Fixture brand · 10 L");
   assert.ok(await page.evaluate("document.querySelector('.active-variant-heading').innerText.includes('10 L')"));

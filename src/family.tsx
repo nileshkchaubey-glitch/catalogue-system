@@ -11,6 +11,7 @@ import { confirmAction } from "./confirm";
 import { prepareFamily, updateFamilyPhotos, validSku } from "./editor";
 import { duplicateVariant } from "./product-actions";
 import { MoreMenu } from "./ui";
+import { MobileSectionNav } from "./mobile-section-nav";
 import { markedUp, normalizeRate, validPrice } from "./pricing";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
@@ -245,10 +246,11 @@ export function FamilyForm({
         if (event.repeat || busy || document.querySelector("dialog[data-confirm][open]")) return;
         void submit();
       }}>
+      <MobileSectionNav label="Product sections" sections={[{label:"Basic info",target:".product-details"},{label:"Variants",target:".family-variants"},{label:"Photos & more",target:".family-media"}]} />
       <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":"success"}>{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
-        <div className="entry-top"><section className="sizebox product-details">
+        <div className="entry-top"><section className="sizebox product-details" tabIndex={-1} aria-label="Basic product information">
           <h3>Product details</h3>
           <label>
             Product name
@@ -323,6 +325,7 @@ export function FamilyForm({
             </section>
           )}
         </section><EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/></div>
+        <div className="fields family-media" tabIndex={-1} role="group" aria-label="Product photos and collections">
         <Gallery
           profileId={profileId}
           pictures={[f.photo, ...f.gallery].filter(Boolean)}
@@ -355,7 +358,8 @@ export function FamilyForm({
             ))}
           </div>
         </details>
-        <section className="sizebox">
+        </div>
+        <section className="sizebox family-variants" tabIndex={-1} aria-label="Product variants">
           <header>
             <h3>Brands, sizes and rates</h3>
             <button

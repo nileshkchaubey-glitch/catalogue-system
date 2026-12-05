@@ -1,0 +1,97 @@
+/* App-like mobile workspaces. Native dialogs, existing form and save contracts. */
+.mobile-section-nav { display: none; }
+.builder-product-actions button { display: flex; align-items: center; justify-content: center; gap: 4px; }
+@media (max-width: 620px) {
+  .shell dialog:is(.product-editor-dialog,.fast-editor-dialog,.collection-editor-dialog) {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: none;
+    scroll-padding-block-start: 116px;
+    scroll-padding-block-end: 124px;
+  }
+  .shell dialog:is(.product-editor-dialog,.fast-editor-dialog,.collection-editor-dialog) > header {
+    padding: 5px 14px;
+    min-height: 54px;
+    gap: 8px;
+  }
+  .shell dialog:is(.product-editor-dialog,.fast-editor-dialog,.collection-editor-dialog) > form {
+    padding: 8px 14px 0;
+    gap: 10px;
+  }
+  .mobile-section-nav {
+    position: sticky;
+    top: 54px;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 4px;
+    padding: 5px 0 7px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+  }
+  .shell .mobile-section-nav button { min-width: 0; min-height: 44px; padding: 4px; font-size: 12px; color: var(--primary-hover); background: var(--selected); white-space: normal; }
+  .mobile-section-nav small { display: inline-block; margin-inline-start: 4px; }
+  :is(.family-variants,.family-media,.family-entry-workspace .product-details,.builder-lane,.builder-preview):focus { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .family-entry-workspace > fieldset, .fast-entry-workspace:not(.photo-first-form) > fieldset { gap: 10px; }
+  .shell .family-entry-workspace :is(.product-details,.family-variants),
+  .shell .fast-entry-workspace:not(.photo-first-form) :is(.product-details,.entry-pricing) {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: 8px;
+    background: #fff;
+  }
+  .shell .family-entry-workspace .product-details .pair,
+  .shell .fast-entry-workspace:not(.photo-first-form) .product-details .pair { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .family-entry-workspace .entry-preview,
+  .fast-entry-workspace:not(.photo-first-form) .entry-preview { border-color: var(--line); background: #f8fafc; padding: 8px; }
+  .family-entry-workspace .variant-picker.pills {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    gap: 6px;
+    padding: 3px;
+    overscroll-behavior-x: contain;
+  }
+  .family-entry-workspace .variant-picker.pills button { flex: 0 0 min(76%,218px); grid-template-columns: 44px minmax(0,1fr); gap: 6px; padding: 6px; }
+  .family-entry-workspace .variant-picker.pills button[aria-pressed=true] { padding: 5px; }
+  .shell .family-entry-workspace .active-variant-heading { padding: 5px 8px; gap: 5px; }
+  .family-entry-workspace .active-variant-heading b { flex: 1 1 110px; min-width: 0; font-size: 13px; }
+  .family-entry-workspace .active-variant-heading .more-menu { flex: none; }
+  .shell .family-entry-workspace .entry-price-fields { grid-template-columns: repeat(2,minmax(0,1fr)); background: #fff; border: 0; padding: 0; gap: 8px; }
+  .shell dialog:is(.product-editor-dialog,.fast-editor-dialog) .entry-savebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 -14px;
+    padding: 6px 14px max(8px,env(safe-area-inset-bottom));
+    background: #fff;
+    box-shadow: 0 -4px 12px #0f172a0d;
+    gap: 6px;
+  }
+  .shell dialog:is(.product-editor-dialog,.fast-editor-dialog) .entry-savebar > button { flex: 1 1 40%; min-width: 0; min-height: 44px; white-space: normal; }
+  .collection-editor-dialog .builder-intro h2, .collection-editor-dialog .builder-intro .smart-eyebrow { display: none; }
+  .collection-editor-dialog .builder-intro { gap: 4px; }
+  .collection-editor-dialog .builder-intro p { font-size: 12px; margin: 0; }
+  .collection-editor-dialog .builder-lane { padding: 0; border: 0; border-radius: 0; background: #fff; gap: 8px; }
+  .collection-editor-dialog .builder-lane > header, .collection-editor-dialog .builder-preview > header { padding: 5px 0; }
+  .collection-editor-dialog .builder-list { max-height: 330px; padding: 2px; gap: 5px; }
+  .collection-editor-dialog .builder-product { padding: 6px; gap: 6px; align-items: center; }
+  .collection-editor-dialog .builder-product-info { font-size: 13px; gap: 3px; }
+  .collection-editor-dialog .builder-product-actions { grid-template-columns: repeat(2,44px); gap: 3px; }
+  .shell .collection-editor-dialog .builder-product-actions button { min-width: 44px; min-height: 44px; padding: 0; }
+  .collection-editor-dialog .builder-action-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .collection-editor-dialog .builder-order-buttons { grid-column: 1/-1; gap: 3px; }
+  .collection-editor-dialog .builder-preview { padding: 8px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  .shell .collection-editor-dialog .builder-footer { margin: 0 -14px; padding: 6px 14px max(8px,env(safe-area-inset-bottom)); gap: 6px; }
+  .shell .collection-editor-dialog .builder-footer button { min-width: 0; min-height: 44px; white-space: normal; padding: 6px; }
+}

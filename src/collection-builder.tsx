@@ -9,6 +9,8 @@ import {collectionCopyName,orderedCollectionFamilies} from "../shared/collection
 import {arrayMove} from "@dnd-kit/sortable";
 import {GripPointerSensor} from "./grip-pointer-sensor";
 import {confirmAction} from "./confirm";
+import { MobileSectionNav } from "./mobile-section-nav";
+import { GripVertical, Plus, Minus } from "lucide-react";
 
 const collision:CollisionDetection=args=>{const hits=args.pointerCoordinates?pointerWithin(args):rectIntersection(args);return [...hits].sort((a,b)=>Number(String(b.id).startsWith("order:"))-Number(String(a.id).startsWith("order:")))};
 function ProductCard({family,selected,departments,busy,move,position,earlier,later}:{family:Family;selected:boolean;departments:Workspace["departments"];busy:boolean;move:()=>void;position?:number;earlier?:()=>void;later?:()=>void}){
@@ -20,12 +22,12 @@ function ProductCard({family,selected,departments,busy,move,position,earlier,lat
   return <article ref={registerCard} className="builder-product" data-family-id={family.id} data-dragging={isDragging} data-order-over={selected&&isOver}>
     {variants.find(v=>v.photo)?.photo?<img loading="lazy" draggable={false} src={variants.find(v=>v.photo)!.photo} alt=""/>:<span className="builder-no-photo">No photo</span>}
     <div className="builder-product-info"><strong>{position!==undefined&&<span className="builder-position">{position}. </span>}{family.name}</strong><CategoryLabel category={family.category} departments={departments}/><small data-tone={ready===variants.length?"success":ready?"pending":"missing"}>{ready}/{variants.length} ready</small></div>
-    <div className="builder-product-actions"><button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} className="secondary builder-grip" aria-label={"Drag "+family.name} disabled={busy}>Drag</button><button type="button" className="secondary" disabled={busy} data-builder-membership aria-label={(selected?"Remove ":"Add ")+family.name} onClick={move}>{selected?"Remove":"Add"}</button>{selected&&<div className="builder-order-buttons"><button type="button" className="secondary" disabled={busy||!earlier} onClick={earlier} aria-label={"Move "+family.name+" earlier"}>↑</button><button type="button" className="secondary" disabled={busy||!later} onClick={later} aria-label={"Move "+family.name+" later"}>↓</button></div>}</div>
+    <div className="builder-product-actions"><button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} className="secondary builder-grip" aria-label={"Drag "+family.name} disabled={busy}><GripVertical size={17} aria-hidden="true"/><span className="builder-action-text">Drag</span></button><button type="button" className="secondary" disabled={busy} data-builder-membership aria-label={(selected?"Remove ":"Add ")+family.name} onClick={move}>{selected?<Minus size={18} aria-hidden="true"/>:<Plus size={18} aria-hidden="true"/>}<span className="builder-action-text">{selected?"Remove":"Add"}</span></button>{selected&&<div className="builder-order-buttons"><button type="button" className="secondary" disabled={busy||!earlier} onClick={earlier} aria-label={"Move "+family.name+" earlier"}>↑</button><button type="button" className="secondary" disabled={busy||!later} onClick={later} aria-label={"Move "+family.name+" later"}>↓</button></div>}</div>
   </article>;
 }
 function Lane({id,title,count,children,busy}:{id:string;title:string;count:number;children:React.ReactNode;busy:boolean}){
  const {setNodeRef,isOver}=useDroppable({id,disabled:busy});
- return <section className="builder-lane" data-over={isOver} ref={setNodeRef}><header><h3>{title}</h3><span>{count}</span></header>{children}</section>;
+ return <section className="builder-lane" data-over={isOver} ref={setNodeRef} data-builder-lane={id} tabIndex={-1} aria-label={title}><header><h3>{title}</h3><span>{count}</span></header>{children}</section>;
 }
 
 type DraftIntent = "save" | "publish" | "remove";
@@ -124,6 +126,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFam
  }
  const activeFamily=workspace.families.find(f=>f.id===active);
  return <form className="collection-builder fields" ref={formRef} noValidate onSubmit={e=>{e.preventDefault();void submit()}} data-dirty={dirty} data-working={busy}>
+   <MobileSectionNav label="Collection sections" sections={[{label:"Library",target:"[data-builder-lane=builder-library]"},{label:"My collection",target:"[data-builder-lane=builder-selected]",count:selected.length},{label:"Preview",target:".builder-preview"}]} />
    <div className="builder-intro"><div><p className="smart-eyebrow">VISUAL CATALOGUE BUILDER</p><h2>Assemble your collection</h2><p>Drag products into or out of your collection, or use Add and Remove. Only verified sizes appear in buyer links.</p></div><div className="builder-counts"><span>{selected.length} products</span><span data-tone="success">{buyerItems.length} ready sizes</span></div></div>
    {!!initialFamilyIds?.length && <p>The selection adds whole products. Review their Ready sizes before preparing a buyer link.</p>}
    {isDraft && <p data-tone="pending">Private draft. Buyers can view Ready products in this collection after you publish it.</p>}
@@ -154,7 +157,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFam
     </div>
     <DragOverlay dropAnimation={null}>{activeFamily?<div className="builder-drag-preview">{activeFamily.name}{destination && <small>{destination}</small>}</div>:null}</DragOverlay>
    </DndContext>
-   <section className="builder-preview"><header><div><h3>{isDraft ? "Preview after publishing" : "Buyer link preview"}</h3><small>Verified sizes only. Buyer links are text-only by default. To add product photos, select Include product photos in Send.</small></div><button type="button" className="secondary" aria-expanded={preview} onClick={()=>P(v=>!v)}>{preview?"Hide preview":"Show preview"}</button></header>
+   <section className="builder-preview" tabIndex={-1} aria-label="Buyer preview"><header><div><h3>{isDraft ? "Preview after publishing" : "Buyer link preview"}</h3><small>Verified sizes only. Buyer links are text-only by default. To add product photos, select Include product photos in Send.</small></div><button type="button" className="secondary" aria-expanded={preview} onClick={()=>P(v=>!v)}>{preview?"Hide preview":"Show preview"}</button></header>
    {preview&&<><div className="builder-preview-items">{buyerItems.slice(0,100).map(v=><div key={v.id}><b>{v.name}</b><small>{[v.category,v.brand,v.variant,v.unit].filter(Boolean).join(" / ")}</small></div>)}</div>{!buyerItems.length&&<p>No verified sizes yet.</p>}{buyerItems.length>100&&<small>First 100 of {buyerItems.length} verified sizes shown.</small>}</>}
    </section>
    {issue&&<p role="alert">{issue}</p>}

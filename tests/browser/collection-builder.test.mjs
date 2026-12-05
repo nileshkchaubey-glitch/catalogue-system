@@ -24,6 +24,11 @@ test("collection builder drag, touch fallback, ready-only preview and saved shar
      await page.click(button("Create collection from selection"));
    } else await page.click(button("Catalogue builder"));
    await waitFor(()=>page.visible(el(".collection-builder")),"builder");
+   if(mobile){
+    assert.equal(await page.evaluate("Math.abs(document.querySelector('dialog[open]').getBoundingClientRect().width-innerWidth)<2"),true);
+    await page.click(button("Library","dialog .mobile-section-nav"));
+    assert.equal(await page.evaluate("document.activeElement.dataset.builderLane"),"builder-library");
+   }
    const name="Builder "+(mobile?"mobile":"desktop");
    await page.focus(el(".collection-builder input[placeholder='Enter collection name']"));await page.type(name);
    const readyDrag='button[aria-label='+JSON.stringify("Drag "+base.name)+']';

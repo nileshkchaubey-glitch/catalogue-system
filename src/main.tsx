@@ -77,6 +77,7 @@ import "./styles/tokens.css";
 import "./styles/dashboard.css";
 import "./styles/workspace.css";
 import "./styles/photo-entry.css";
+import "./styles/mobile-workspace.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }
@@ -1016,9 +1017,9 @@ function App({ profile, signOut, checkSession }: {
           dialogRef={editorDialog} close={() => void closeDialog()} back={() => void closeDialog("escape")}
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
-            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"&&modal.drawer?"workspace-editor wide-entry-editor smart-edit-drawer":
-              modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor"
-            : ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "collection", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
+            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"?"workspace-editor wide-entry-editor product-editor-dialog"+(modal.drawer?" smart-edit-drawer":""):
+              modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor fast-editor-dialog"
+            : modal.kind==="collection"?"workspace-dialog wide-tool-dialog collection-editor-dialog": ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && (
             <FamilyForm
