@@ -10,10 +10,16 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 9af0421d755201a69671c9f04f58031c7121ed36, feat/global-ui-design-system (Quiet Workspace, paged Rates and clean entry field feedback; local QA passed; deployment pending owner approval) |
+| Development source | 0b5959df7e1d2e6ccbb80a819ab739111df04bfc, feat/global-ui-design-system (business readiness candidate; local QA passed; production approval pending) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Business readiness candidate
+
+- Excel round-trips existing identifiers and verified packing quantities, with a changed-row review for larger workbooks. Fast Entry paste supports SKU and both packing quantities. Rates can correct pending MRP and clear a selling rate after confirmation. Collection drafting from Products and Ready-filtered customer buying lists use the existing review and sharing flows.
+- Dell Node 24.22.0 hosted-format build and strict TypeScript passed. The final build passed 159/159 unit tests, 60/60 browser checks, and an additional desktop and touch smoke of Customer Import and priced PNG Snapshot. Scaled evidence includes a 2,501-row Excel round-trip, 3,000-variant Rates and 10,000-product navigation.
+- See [business readiness](business-readiness-20261205.md) for the audit and local QA. Existing local synthetic launcher work remains separate. Production and hosted or physical-device verification remain release steps. No AWS resources or paid services were used.
 
 ## Quiet Workspace and Rates candidate
 
@@ -44,8 +50,8 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. P0 is released. Quiet Workspace and paged Rates are locally verified on the development branch. Owner release review and explicit deployment approval are the next release gates. See DESIGN_SYSTEM.md.
-2. Issue #8: Quiet Workspace visual and Rates changes are implemented. Record physical-device or owner review findings against this checkpoint. Configurable business branding is a separate feature with its own data and historical snapshot requirements. Owner design brief: issue #8 comment 7416835231.
+1. The business readiness candidate is locally verified on the development branch. Owner release review and explicit production deployment approval are the next release gates.
+2. Issue #8: the core entry, editing, packing, photo and Rates workflows were audited and verified on the local candidate. Record physical-device and owner review findings against the same source. Configurable business branding is a separate feature. Owner design brief: issue #8 comment 7416835231.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
 
