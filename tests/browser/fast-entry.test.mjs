@@ -33,6 +33,8 @@ test("Fast Entry saves consecutive drafts, preserving category, units and price 
   await page.click(button("Confirm"));
   await waitFor(async()=>await page.evaluate('document.body.innerText.includes("Saved. Enter the next product.")'),"save and next");
   assert.equal(await page.evaluate('(' + name + ').value'),"");
+  assert.equal(await page.evaluate('(' + name + ').dataset.fieldState'),"required","Save & Next starts a clean form.");
+  assert.equal(await page.evaluate('(' + name + ').getAttribute("aria-invalid")'),null);
   await page.focus(name);
   await page.type("Synthetic second tray");
   await page.click(button("Save Draft"));

@@ -1789,7 +1789,7 @@ dialog .share-workflow { padding: 0; border: 0; }
 .shell .primary:disabled {opacity:.6;cursor:not-allowed;}
 .shell :is(input,select,textarea):not([type="checkbox"]):not([type="file"]):not([readonly]):not(:disabled),.session-page input:not(:disabled) {border-color:#9baabd;}
 .shell :is(input,select,textarea):not([type="checkbox"]):not([type="file"]):not([readonly]):not(:disabled):focus,.session-page input:focus {border-color:#4f46e5;box-shadow:0 0 0 2px #c7d2fe;}
-:is(input,select,textarea)[data-field-state="missing"]:not(:disabled),:is(input,select,textarea)[data-field-state="invalid"]:not(:disabled),:is(input,select,textarea)[aria-invalid="true"]:not(:disabled),:is(input,select,textarea):user-invalid:not(:disabled),select:required:invalid:not(:disabled) {border-color:var(--status-missing)!important;background:var(--status-missing-bg);color:var(--status-missing);}
+:is(input,select,textarea)[data-field-state="missing"]:not(:disabled),:is(input,select,textarea)[data-field-state="invalid"]:not(:disabled),:is(input,select,textarea)[aria-invalid="true"]:not(:disabled),:is(input,select,textarea):user-invalid:not([data-field-state="required"]):not(:disabled),select:required:invalid:not(:disabled) {border-color:var(--status-missing)!important;background:var(--status-missing-bg);color:var(--status-missing);}
 :is(input,textarea)[data-field-state="missing"]::placeholder {color:var(--status-missing);opacity:1;}
 :is(input,select,textarea)[data-field-state="filled"]:not(:disabled) {border-color:#81b598;}
 :is(input,select,textarea)[data-field-state="optional"]:not(:disabled) {background:#f8fafc;}

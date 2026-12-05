@@ -3,6 +3,7 @@ import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
 import { PackingFields } from "./features/product-entry/PackingFields";
 import { NameSuggestion } from "./features/product-entry/NameSuggestion";
+import { useEntryFieldFeedback } from "./features/product-entry/field-feedback";
 import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
@@ -120,6 +121,8 @@ export function FamilyForm({
     [error, E] = useState(""),
     [active, select] = useState(readyVariantId ?? variantId ?? f.variants[0].id),
     [markup, setMarkup] = useState("");
+  const feedback = useEntryFieldFeedback();
+  const taxonomyFeedback = useEntryFieldFeedback();
   const v = f.variants.find((x) => x.id === active) || f.variants[0];
   const [copiedVariantIds, setCopiedVariantIds] = useState<string[]>([]);
   const variantIndex = f.variants.findIndex(item => item.id === v.id);
@@ -133,6 +136,7 @@ export function FamilyForm({
     JSON.stringify(f) !== JSON.stringify(original.family);
 
   function create() {
+    taxonomyFeedback.revealAll();
     const value = newName.trim(), category = firstCategory.trim();
     const safe = (text: string) => text.length > 0 && text.length <= 100 &&
       english(text) && !["__proto__", "constructor", "prototype"].includes(text.toLowerCase());
@@ -205,6 +209,7 @@ export function FamilyForm({
   const saving = useRef(false);
   async function submit() {
     if (busy || saving.current) return;
+    feedback.revealAll();
     if (adding) return E("Finish adding the department, category or collection before saving.");
     if (!department) return E("Choose a department and category.");
     const result = prepareFamily(f, original.family, new Date().toISOString());
@@ -245,7 +250,7 @@ export function FamilyForm({
             <input
               maxLength={100}
               data-dialog-focus={readyVariantId || variantId ? undefined : ""}
-              required data-field-state={!f.name.trim()?"missing":english(f.name)?"filled":"invalid"} placeholder="Enter product name"
+              required {...feedback.field("name", f.name, true)} placeholder="Enter product name"
               value={f.name}
               onChange={(e) => set({ ...f, name: e.target.value })}
             />
@@ -284,6 +289,7 @@ export function FamilyForm({
                 type="button"
                 onClick={() => {
                   add(kind);
+                  taxonomyFeedback.reset();
                   N("");
                   K("");
                   E("");
@@ -297,12 +303,12 @@ export function FamilyForm({
             <section className="sizebox">
               <label>
                 New {adding.toLowerCase()} name
-                <input autoFocus maxLength={100} value={newName} data-field-state={!newName.trim()?"missing":english(newName)?"filled":"invalid"} placeholder="Enter name" onChange={(e) => N(e.target.value)} />
+                <input autoFocus maxLength={100} value={newName} {...taxonomyFeedback.field("name", newName, true)} placeholder="Enter name" onChange={(e) => N(e.target.value)} />
               </label>
               {adding === "Department" && (
                 <label>
                   First category
-                  <input maxLength={100} value={firstCategory} data-field-state={!firstCategory.trim()?"missing":english(firstCategory)?"filled":"invalid"} placeholder="Enter category" onChange={(e) => K(e.target.value)} />
+                  <input maxLength={100} value={firstCategory} {...taxonomyFeedback.field("category", firstCategory, true)} placeholder="Enter category" onChange={(e) => K(e.target.value)} />
                 </label>
               )}
               <div className="pills">
@@ -398,7 +404,7 @@ export function FamilyForm({
               <input
                 maxLength={100}
                 data-dialog-focus={variantId && !readyVariantId ? "" : undefined}
-                data-field-state={!english(v.variant)?"invalid":v.variant.trim()?"filled":f.variants.length>1?"missing":"optional"}
+                {...feedback.field(v.id, v.variant, f.variants.length>1)}
                 value={v.variant}
                 placeholder={f.variants.length>1?"Enter size":"Optional for a single size"}
                 onChange={(e) =>

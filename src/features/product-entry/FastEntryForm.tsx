@@ -11,7 +11,8 @@ import { EntryPreview, VariantImage } from "./EntryPreview";
 import { Copy, Trash2, Plus } from "lucide-react";
 import { BrandGallery } from "./BrandGallery";
 import { confirmAction } from "../../confirm";
-import { departmentNames, departmentOf, english, uploadImage } from "../../model";
+import { departmentNames, departmentOf, uploadImage } from "../../model";
+import { useEntryFieldFeedback } from "./field-feedback";
 import type { Workspace } from "../../model";
 import { copyRowSetup, duplicateEntry, newEntry, newRow, parseVariantPaste, prepareNewProduct, sellingUnits } from "./entry";
 import type { EntryRow, ProductEntry, SellingUnit } from "./entry";
@@ -27,6 +28,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   const [source, setSource] = useState(""), [reuse, setReuse] = useState(false);
   const [recoveryStamp, setRecoveryStamp] = useState<string>();
   const [remember, setRemember] = useState(false);
+  const feedback = useEntryFieldFeedback();
   const nameRef = useRef<HTMLInputElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -92,6 +94,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   }
   async function save(next: boolean) {
     if (busy || saving.current) return;
+    feedback.revealAll();
     setIssue(""); setNotice("");
     if (paste.trim()) { setIssue("Apply or clear the pasted rows before saving."); return; }
     saving.current = true;
@@ -106,6 +109,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       setBusy(true);
       await onSave(result, "Product saved as draft.");
       if (!next) { close(); return; }
+      feedback.reset();
       setDraft(newEntry(draft.category, draft.collections, unit));
       setPaste(""); setSource(""); setReuse(false); setRecoveryStamp(undefined); setDirty(false);setPhotoStatus(null);retryFile.current=null;
       setNotice("Saved. Enter the next product.");
@@ -118,6 +122,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     if (!family || busy) return;
     if ((dirty || paste.trim()) && !await confirmAction("Replace the current entry with a product template?")) return;
     const copy = duplicateEntry(family, reuse);
+    feedback.reset();
     setPhotoStatus(null);retryFile.current=null;setDraft(copy); setRecoveryStamp(undefined); setUnit(copy.rows[0]?.unit ?? "Piece"); setPaste(""); setDirty(true); setIssue("");
     nameRef.current?.focus();
   }
@@ -146,11 +151,12 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         const recovered = recovery?.entry;
         if (!recovered || ((dirty || !!paste.trim()) && !await confirmAction("Replace the current entry with the saved private entry?"))) return;
         if (!departmentOf(workspace.departments, recovered.category)) { setIssue("The saved category is unavailable."); return; }
+        feedback.reset();
         setPhotoStatus(null);retryFile.current=null;setDraft(recovered); setRecoveryStamp(recovery.savedAt); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
       <div className="entry-top"><section className="sizebox product-details">
         <h3>Product details</h3>
-        <label>Product name<input required data-field-state={!draft.name.trim()?"missing":english(draft.name)?"filled":"invalid"} placeholder="Enter product name" ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
+        <label>Product name<input required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
         <NameSuggestion name={draft.name} brands={draft.rows.map(r=>r.brand??"")} apply={name=>patch({name})} disabled={busy}/>
         <div className="pair">
           <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
@@ -196,7 +202,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
               {photoStatus?.id===r.id&&photoStatus.failed&&<button type="button" className="secondary entry-size-photo-button" aria-label={"Retry photo for variant "+(i+1)} onClick={()=>{const retry=retryFile.current;if(retry?.id===r.id)void uploadSizePhoto(r.id,retry.file)}}>Retry</button>}
             </div>
             <label><span className="entry-cell-label">Brand <small>Optional</small></span><input aria-label={"Brand"+" for variant "+(i+1)} data-field="brand" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
-            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" data-field-state={!english(r.variant)?"invalid":r.variant.trim()?"filled":draft.rows.length>1?"missing":"optional"} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
             <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
             <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Rate pending" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>

@@ -21,7 +21,14 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    await page.click(button("New product"));await waitFor(()=>page.visible(element('[data-field="rate"]')),"entry");
    const getState=s=>page.evaluate(element(s)+".dataset.fieldState");
    const colour=s=>page.evaluate("getComputedStyle("+element(s)+").borderTopColor");
-   assert.equal(await getState('input[placeholder="Enter product name"]'),"missing");
+   const productName='input[placeholder="Enter product name"]';
+   assert.equal(await getState(productName),"required","An untouched required field is neutral.");
+   assert.notEqual(await colour(productName),"rgb(180, 35, 24)");
+   assert.equal(await page.evaluate(element(productName)+'.getAttribute("aria-invalid")'),null);
+   await page.click(button("Save Draft"));
+   assert.equal(await getState(productName),"missing","A save attempt reveals required fields.");
+   assert.equal(await page.evaluate(element(productName)+'.getAttribute("aria-invalid")'),"true");
+   assert.match(await page.evaluate("document.querySelector('.fast-entry-workspace [role=alert]').innerText"),/Product name is required/);
    assert.equal(await getState('[data-field="rate"]'),"optional","A draft may have an unknown selling rate.");
    assert.equal(await getState('[data-field="mrp"]'),"optional");
    assert.notEqual(await colour('[data-field="rate"]'),"rgb(180, 35, 24)","Optional blank draft rate is not an error.");
