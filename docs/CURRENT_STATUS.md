@@ -10,10 +10,18 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | b303cbb2375570826e37691b7e7efdbd52d6f459, feat/global-ui-design-system (local QA passed; not deployed) |
+| Development source | 90ab3f320745b121bcf902ce9581815cec2945e3, feat/global-ui-design-system (Quiet Workspace and paged Rates, local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Quiet Workspace and Rates candidate
+
+- Products opens in List with search first, a Filters disclosure, and Cards and Board on the same data and selection scope. Compact mobile header and five-destination bottom navigation use the existing XL Traders identity. Setup tools and recent additions remain available beside the list on large screens and through More on smaller screens.
+- Rates renders up to 30 matching variants at a time, with Pending rates, SKU search and explicit selection scope. Desktop aligns cost, rate and MRP. Mobile retains all three values and the existing rate, product and Snapshot actions. Rate entry, markup and their previews page through large scopes. Existing confirmations, pricing validation and revision-protected writes still apply.
+- With 3,000 synthetic variants at baseline 3bce115, 3,000 rate rows produced 99,107 page elements. The candidate rendered 30 rows and 1,104 elements. Three-sample median activation changed from 1,740 ms to 31 ms at 1366 × 900 and from 1,777 ms to 47 ms at 390 × 844. The timing run preceded the final Products and setup guide presentation corrections. These are local Chromium fixture measurements, with mobile viewport emulation on the Dell.
+- Node 24.22.0 strict TypeScript and hosted build passed. All 154 unit tests passed. The staged browser suite covered 59 checks, with final targeted retests for the applicable changes including desktop onboarding, packing, shared selection, variant summaries, Rates scale and desktop/touch axe. The setup guide overlap and accessible List/Cards names were corrected. For numeric fields in touch emulation the packing test now selects the field contents instead of sending a desktop shortcut. A final synthetic visual pass checked all five workspace destinations and Cards at 320, 390 and 1366 px, including Skip to content and horizontal overflow.
+- Evidence is under 02-QA-Evidence/20261205-quiet-workspace on Dell. See DESIGN_SYSTEM.md for the scope and measurement method. Physical-phone and hosted acceptance remain pending. This is a UI-only development checkpoint. Production deployment requires owner approval.
 
 ## P0 product-entry safety
 
@@ -30,8 +38,8 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. P0 released. Dashboard design pilot implemented and locally tested; see DESIGN_SYSTEM.md. Next: review pilot, consolidate and expand shared design tokens/components, navigation and scoped branding. OpenDesign paused: unsigned verified installer, no successful installation; upstream Windows runtime uses unrestricted Codex access. No paid or unrestricted tools.
-2. Issue #8: application-wide UX redesign. Continue shared tokens/components and navigation, then configurable app/business branding; cover all pages, dialogs and guest views. English only, compact accessible design, desktop/mobile/keyboard. Preserve existing logic, pricing and permissions. Owner design brief: issue #8 comment 7416835231.
+1. P0 is released. Quiet Workspace and paged Rates are locally verified on the development branch. Owner release review and explicit deployment approval are the next release gates. See DESIGN_SYSTEM.md.
+2. Issue #8: Quiet Workspace visual and Rates changes are implemented. Record physical-device or owner review findings against this checkpoint. Configurable business branding is a separate feature with its own data and historical snapshot requirements. Owner design brief: issue #8 comment 7416835231.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
 
