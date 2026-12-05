@@ -1,4 +1,5 @@
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
+import { catalogueBounds, drawCataloguePhoto } from "./features/product-entry/photo-framing.ts";
 import { effectiveMedia } from "../shared/brands.mjs";
 import type { QuoteDraft, QuoteDraftCopy, QuoteSnapshot } from "../shared/quote-pricing.mjs";
 import type { ExtractionJob } from "./features/product-entry/extraction-contract";
@@ -106,28 +107,30 @@ export const digits = (s: string) => {
 };
 export const buyerLink = (collection: Collection) =>
   location.origin + "/buyer?collection=" + encodeURIComponent(collection);
-export async function preparePhoto(file: File, queued = false): Promise<{ image: Blob; thumb?: Blob }> {
+export async function preparePhoto(file: File, queued = false): Promise<{ image: Blob; thumb?: Blob; alternateImage?: Blob; alternateThumb?: Blob; autoFit?: boolean }> {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 16 * 1024 * 1024)
     throw Error("Choose a JPG, PNG or WebP image under 16 MB.");
   const bitmap = await createImageBitmap(file).catch(() => { throw Error("This photo could not be opened. Choose another image."); });
   const canvas = document.createElement("canvas");
-  function encode(edge: number, quality: number): Promise<Blob> {
-    const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const context = canvas.getContext("2d", { alpha: false });
-    if (!context) throw Error("Photo processing is unavailable.");
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  function encode(edge: number, quality: number, bounds?: ReturnType<typeof catalogueBounds>): Promise<Blob> {
+    drawCataloguePhoto(bitmap,canvas,edge,bounds);
     return new Promise((resolve, reject) =>
       canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Photo compression failed.")), "image/jpeg", quality));
   }
   try {
-    let image = await encode(queued ? 1600 : 700, queued ? 0.86 : 0.76);
-    if (queued && image.size > 900 * 1024) image = await encode(1400, 0.8);
-    if (queued && image.size > 900 * 1024) image = await encode(1100, 0.76);
-    return { image, thumb: queued ? await encode(120, 0.76) : undefined };
+    if (!queued) return { image: await encode(700,0.76) };
+    async function bounded(bounds?: ReturnType<typeof catalogueBounds>) {
+      let image = await encode(1600,0.86,bounds);
+      if(image.size>900*1024)image=await encode(1400,0.8,bounds);
+      if(image.size>900*1024)image=await encode(1100,0.76,bounds);
+      return image;
+    }
+    const bounds = catalogueBounds(bitmap);
+    const image = await bounded(bounds);
+    const thumb = await encode(120,0.76,bounds);
+    const alternateImage = await bounded();
+    const alternateThumb = await encode(120,0.76);
+    return {image,thumb,alternateImage,alternateThumb,autoFit:true};
   } finally {
     bitmap.close();
     canvas.width = canvas.height = 0;

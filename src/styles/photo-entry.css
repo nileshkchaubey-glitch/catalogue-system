@@ -22,6 +22,10 @@
 .photo-group-options button svg { flex: none; color: var(--primary); }
 .photo-group-options button span { min-width: 0; }
 .photo-group-options small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.photo-fit-control { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:2px 0; }
+.photo-fit-control span { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; }
+.photo-fit-control svg { color:var(--primary); }
+.shell .photo-fit-control button { min-height:44px; padding:5px 10px; font-size:13px; }
 @media (max-width: 620px) {
   .shell dialog.photo-first-dialog {
     position: fixed;

@@ -9,7 +9,7 @@ import { useEntryThumbnail } from "./EntryPreview";
 import { newEntry } from "./entry";
 import type { ProductEntry } from "./entry";
 import { emptyQueue, finishProduct, freshPhotoGroup, nextProduct, photoQueueLimit, readPhotoQueue, writePhotoQueue } from "./photo-queue";
-import { Images, Layers } from "lucide-react";
+import { Images, Layers, ScanLine } from "lucide-react";
 import type { PhotoDraft, PhotoQueue, PhotoSeed, QueuedPhoto } from "./photo-queue";
 
 export type PhotoEntryControls = {
@@ -296,6 +296,14 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     }));
   }
 
+  function changeFit(item: QueuedPhoto) {
+    // Only unsaved local images can change. Keep the alternate until saved,
+    // and invalidate any previously uploaded content-addressed reference.
+    if (processing || writing || item.saved || !item.image || !item.alternateImage) return;
+    void updatePhoto(item.id, { image:item.alternateImage,thumb:item.alternateThumb,
+      alternateImage:item.image,alternateThumb:item.thumb,autoFit:!item.autoFit,ref:undefined,error:undefined }).catch(()=>{});
+  }
+
   async function upload(draft: ProductEntry): Promise<ProductEntry> {
     const items = current.current.items.filter(item => item.productId === activeId);
     const ready = new Map<string, string>();
@@ -383,6 +391,10 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     {loadError && <p role="alert">The photo queue could not be opened. {loadError} Choose your photos again after reopening.</p>}
     {warning && <p role="status">{warning}</p>}
     {storageError && <div role="alert"><p>{storageError}</p><button className="secondary" type="button" disabled={writing} onClick={() => void store(state => state).catch(() => {})}>Retry local storage</button></div>}
+    {cover?.alternateImage && <div className="photo-fit-control">
+      <span><ScanLine size={16} aria-hidden="true"/>{cover.autoFit?"Auto fit":"Original frame"}</span>
+      <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(cover)}>{cover.autoFit?"Use original":"Auto fit"}</button>
+    </div>}
     {offer && <section className="photo-group-choice" aria-label="Photo grouping">
       <strong>Use {groupOffer.length} photos as</strong>
       <div className="photo-group-options">
@@ -440,6 +452,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
                 </option>)}
               </select></label>}
               <div className="photo-queue-actions">
+                {item.alternateImage && item.id!==cover?.id && <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(item)}>{item.autoFit?"Use original":"Auto fit"}</button>}
                 {!active && <button type="button" className="secondary" disabled={locked}
                   onClick={() => void store(state => withActive(state, item.productId)).catch(() => {})}>Open entry</button>}
                 <button type="button" className="secondary" aria-label={"Move " + label + " earlier"} disabled={locked || !queue.items[index - 1] || queue.items[index - 1].saved} onClick={() => move(item.id, -1)}>Earlier</button>

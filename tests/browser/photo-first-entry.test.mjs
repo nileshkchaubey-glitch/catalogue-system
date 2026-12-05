@@ -36,11 +36,11 @@ async function pick(page, input, trigger, files) {
   await page.click(trigger);
   assert.equal(await page.evaluate("window.pickerOpened"), true, input + " picker opened");
   await page.evaluate("window.pickerOpened = false");
-  await page.evaluate("(async () => { const transfer = new DataTransfer(); for (const { name, color, width = 80, height = 60 } of " +
+  await page.evaluate("(async () => { const transfer = new DataTransfer(); for (const { name, color, width = 80, height = 60, margin = false } of " +
     JSON.stringify(files) + ") { let file; if (!color) file = new File(['damaged'], name, { type: 'image/jpeg' });" +
     "else { const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;" +
-    "const ctx = canvas.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, width, height);" +
-    "ctx.fillStyle = '#fff'; ctx.fillRect(8, 8, 20, 18);" +
+    "const ctx = canvas.getContext('2d'); ctx.fillStyle = margin ? '#fff' : color; ctx.fillRect(0, 0, width, height); if(margin){ctx.fillStyle=color;ctx.fillRect(width*.3,height*.25,width*.4,height*.5);}" +
+    "if(!margin){ctx.fillStyle = '#fff'; ctx.fillRect(8, 8, 20, 18);}" +
     "const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .95));" +
     "file = new File([blob], name, { type: 'image/jpeg' }); } transfer.items.add(file); } const picker = " + el(input) +
     "; picker.files = transfer.files; picker.dispatchEvent(new Event('change', { bubbles: true })); })()");
@@ -111,7 +111,7 @@ test("Rear-camera handoff and single-photo draft on 390px touch", { timeout: 600
       [brand, variant, unit, rate, itemsPerPack, packsPerCarton, ready]), [["Synthetic Brand", "500 ml", "Pack", "45.50", 12, 4, false]]);
     const dimensions = await page.evaluate("(async () => { const p = await fetch(" + JSON.stringify(product.photo) +
       "); const image = await createImageBitmap(await p.blob()); const result = [image.width,image.height]; image.close(); return result; })()");
-    assert.deepEqual(dimensions, [1600, 1200]);
+    assert.deepEqual(dimensions, [1600, 1600]);
   } finally { await page.close(); }
 });
 
@@ -306,4 +306,59 @@ test("Single gallery photo from Dashboard and queue lock or failed replacement s
     assert.deepEqual(page.errors, []);
     assert.deepEqual(page.outside, []);
   } finally { await page.close(); }
+});
+
+
+test("Auto Fit trims blank white margins, preserves content and restores the uncropped frame after resume", { timeout:60000 }, async t => {
+  const app=await createLocalFixture(t,{relational:true});
+  const browser=await launchChromium();
+  t.after(()=>browser.close());
+  const page=await browser.newPage(app.origin,{width:390,height:844,mobile:true});
+  try {
+    await signIn(page);
+    await pick(page, ".heading-actions input[multiple]",button("Choose photos",".heading-actions"),[
+      {name:"white-margin-tray.png",color:"#7c2d12",width:400,height:200,margin:true},
+      {name:"full-frame-tray.png",color:"#14532d",width:400,height:200}
+    ]);
+    await page.click(el(".photo-group-options button:first-child:enabled"));
+    const info=()=>page.evaluate("(async()=>{const img=document.querySelector('.photo-name-row img');await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let l=c.width,r=-1;for(let i=0;i<d.length;i+=4){if(d[i]<200&&d[i+1]<150&&d[i+2]<150){const p=i/4%c.width;l=Math.min(l,p);r=Math.max(r,p)}}return {w:c.width,h:c.height,content:r-l+1}})()");
+    await waitFor(()=>page.visible(button("Use original",editor)),"auto fit available");
+    await waitFor(()=>page.evaluate("document.querySelector('.photo-name-row img')?.naturalHeight===120"),"square preview decoded");
+    const fitted=await info();
+    assert.equal(fitted.w,fitted.h);
+    await page.click(button("Use original",editor));
+    await waitFor(()=>page.visible(button("Auto fit",editor)),"original frame");
+    await waitFor(()=>page.evaluate("document.querySelector('.photo-name-row img')?.naturalHeight===60"),"original preview decoded");
+    const original=await info();
+    assert.ok(original.w>original.h);
+    assert.ok(fitted.content>original.content,"blank margins are reduced");
+    await fill(page,name,"Synthetic fitted tray");
+    await page.click(button("Pause photo entry",editor));
+    await waitFor(async()=>!await page.visible(el(editor)),"paused");
+    await page.navigate();
+    await waitFor(()=>page.visible(button("New product")),"workspace reloaded");
+    await resume(page);
+    await waitFor(()=>page.visible(button("Auto fit",editor)),"original choice restored");
+    assert.equal(await selected(page,name,"Synthetic fitted tray"),true);
+    await page.click(button("Auto fit",editor));
+    await waitFor(()=>page.visible(button("Use original",editor)),"auto fit restored");
+    await snap(page,"photo-entry-auto-fit");
+    await save(page,"Save & Next");
+    await waitFor(()=>selected(page,name,""),"next photo");
+    const product=app.rows.get(owners.desktop.id).document.families.find(f=>f.name==="Synthetic fitted tray");
+    assert.ok(product?.photo);
+    const dims=await page.evaluate("(async()=>{const b=await createImageBitmap(await fetch("+JSON.stringify(product.photo)+").then(r=>r.blob()));const d=[b.width,b.height];b.close();return d})()");
+    assert.equal(dims[0],dims[1]);
+    assert.ok(dims[0]<400,"safe blank margins trimmed");
+    assert.ok(dims[0]>=200,"trim bound");
+    await page.click(button("Use original",editor));
+    await waitFor(()=>page.visible(button("Auto fit",editor)),"full frame preserved");
+    await fill(page,name,"Synthetic original tray");
+    await save(page,"Save Draft");
+    await waitFor(async()=>!await page.visible(el(editor)),"saved original");
+    const second=app.rows.get(owners.desktop.id).document.families.find(f=>f.name==="Synthetic original tray");
+    const raw=await page.evaluate("(async()=>{const b=await createImageBitmap(await fetch("+JSON.stringify(second.photo)+").then(r=>r.blob()));const d=[b.width,b.height];b.close();return d})()");
+    assert.deepEqual(raw,[400,200]);
+    assert.deepEqual(page.errors,[]);
+  } finally {await page.close();}
 });

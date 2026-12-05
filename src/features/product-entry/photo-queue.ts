@@ -10,6 +10,9 @@ export type QueuedPhoto = {
   name: string;
   image?: Blob;
   thumb?: Blob;
+  alternateImage?: Blob;
+  alternateThumb?: Blob;
+  autoFit?: boolean;
   ref?: string;
   error?: string;
   saved?: boolean;
