@@ -17,10 +17,10 @@ test("shared Grid, Row and Board selection scopes rates by brand and previews wh
   try{
    await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");await page.focus(el("input[name=email]"));await page.type(owner.email);await page.focus(el("input[name=password]"));await page.type(owner.password);await page.click(button("Sign in"));await waitFor(()=>page.visible(el(".catalogue-card")),"catalogue");
    const before=JSON.stringify(app.rows.get(owner.id).document);
-   await page.click(el('[aria-label="Grid view"]'));
+   await page.click(el('[aria-label="Cards view"]'));
    await page.click(selected("Synthetic selection alpha"));
    await waitFor(()=>page.visible(button("Update selected rates (1)")),"grid selected");
-   await page.click(el('[aria-label="Row view"]'));assert.equal(await page.evaluate(selected("Synthetic selection alpha")+".checked"),true);
+   await page.click(el('[aria-label="List view"]'));assert.equal(await page.evaluate(selected("Synthetic selection alpha")+".checked"),true);
    await page.click(button("Board"));await waitFor(()=>page.visible(el(".production-board")),"board");
    assert.equal(await page.evaluate(selected("Synthetic selection alpha")+".checked"),true);
    await page.evaluate("(()=>{const s=document.querySelector('[aria-label=\"Filter by brand\"]');s.value='brand:brand b';s.dispatchEvent(new Event('change',{bubbles:true}))})()");
@@ -32,7 +32,7 @@ test("shared Grid, Row and Board selection scopes rates by brand and previews wh
    assert.equal(await page.evaluate("document.querySelectorAll('dialog [aria-label^=\"New rate for\"]').length"),2);
    assert.equal(await page.evaluate("document.querySelector('dialog').innerText.includes('Brand A')"),false);
    await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"close rates");
-   await page.click(el('[aria-label="Row view"]'));
+   await page.click(el('[aria-label="List view"]'));
    await page.click(button("Archive selected products (2)"));
    await waitFor(()=>page.visible(el(".archive-scope")),"archive preview");
    assert.equal(await page.evaluate("document.querySelector('.archive-scope strong').textContent"),"2 products · 3 variants");

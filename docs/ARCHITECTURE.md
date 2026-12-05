@@ -15,7 +15,7 @@ React workspace (src/main.tsx, session.tsx) -> same-origin Worker gateway (serve
 | Product entry and import | src/features/product-entry/, src/catalogue-excel-dialog.tsx, src/catalogue-excel.ts, src/catalogue-excel.worker.ts |
 | Product browse/selection and board | src/features/catalogue-browser/, src/product-actions.ts, src/readiness-progress.tsx |
 | Taxonomy and collections | src/features/taxonomy/, src/collection-builder.tsx, shared/taxonomy.json, shared/collection-order.mjs |
-| Pricing, MRP and packing | src/pricing.ts, src/bulk-pricing.tsx, src/features/pricing/, shared/mrp.mjs, shared/packing.mjs, shared/quote-pricing.mjs |
+| Pricing, MRP and packing | src/features/pricing/RateRegister.tsx (paged variant directory), RateGridForm.tsx, src/pricing.ts, src/bulk-pricing.tsx, shared/mrp.mjs, shared/packing.mjs, shared/quote-pricing.mjs |
 | Gallery and per-size photos | src/gallery.tsx, src/visual-photo-assignment.tsx, src/photo-assignments.ts, shared/workspace-media.mjs |
 | Dashboard and private notes | src/smart-dashboard.tsx, src/use-private-notes.ts, server/private-notes.mjs, shared/private-notes.mjs |
 | Customer actions and quotations | src/customer-actions.tsx, src/quotations.tsx, shared/customer-archive.mjs, shared/quote-pricing.mjs |
@@ -23,7 +23,7 @@ React workspace (src/main.tsx, session.tsx) -> same-origin Worker gateway (serve
 | Designated synthetic TEST (pending feature) | src/test-catalogue-handoff.tsx, server/test-catalogue.mjs, pending test-handoff migration, docs/test-catalogue-handoff.md |
 | Manual AI Exchange | src/features/product-entry/AIProposalReview.tsx, server/ai-exchange.mjs, shared/ai-exchange.mjs, docs/ai-exchange.md |
 | Optional provider extraction | server/ai-extract-route.mjs, ai-provider-* and aws-ai-pilot.mjs; disabled until separately authorized |
-| Styles | src/style.css, src/organization.css; src/styles/tokens.css and dashboard.css (scoped design pilot) |
+| Styles | src/style.css, src/organization.css; src/styles/tokens.css, workspace.css and dashboard.css |
 | Worker packaging | scripts/bundle.mjs, vite.config.mjs, wrangler.json |
 | Schema and data contracts | supabase/migrations/, shared/workspace-records.mjs, server/supabase.mjs |
 | QA | tests/*.test.mjs, tests/browser/, tests/integration/, scripts/run-supabase-acceptance.mjs |

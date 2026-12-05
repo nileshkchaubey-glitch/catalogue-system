@@ -55,7 +55,7 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    assert.equal(await page.evaluate("document.querySelectorAll('dialog [aria-label^=\"New rate for\"]').length"),1);
    assert.equal(await page.evaluate("document.querySelector('dialog').innerText.includes('Brand B')"),true);
    await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"closed");
-   await page.click(button("Grid view","body").replace("e.textContent.trim()","e.getAttribute('aria-label')"));await waitFor(()=>page.visible(el(".catalogue-products")),"grid restored");
+   await page.click(button("Cards view","body").replace("e.textContent.trim()","e.getAttribute('aria-label')"));await waitFor(()=>page.visible(el(".catalogue-products")),"grid restored");
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   } finally {await page.close()}
  }

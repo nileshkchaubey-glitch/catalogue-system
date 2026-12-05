@@ -74,7 +74,7 @@ test("bulk markup confirms only selected matches and keeps selling-rate history"
   await waitFor(() => page.visible(button("New product")), "workspace loaded");
   await page.click(button("Rates"));
   await replace(".search input", "no matches");
-  assert.equal(await page.visible(contains("No products match this search.")), true);
+  assert.equal(await page.visible(contains("No variants match this search.")), true);
   assert.equal(await page.visible(button("Update rates")), false);
   assert.equal(await page.visible(button("More")), false);
   await page.click(button("Clear search"));

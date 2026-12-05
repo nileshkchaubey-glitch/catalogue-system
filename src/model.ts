@@ -94,13 +94,8 @@ export const empty: Workspace = {
   customers: [],
   collections: Object.keys(taxonomy.legacyCollections),
 };
-export const money = (rate: string) =>
-  rate
-    ? new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
-      }).format(Number(rate))
-    : "Rate pending";
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+export const money = (rate: string) => rate ? rupees.format(Number(rate)) : "Rate pending";
 export const english = (s: string) =>
   !Array.from(s).some(
     (ch) => /\p{L}/u.test(ch) && !/[\p{Script=Latin}]/u.test(ch),

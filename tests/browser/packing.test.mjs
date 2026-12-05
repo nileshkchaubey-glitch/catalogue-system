@@ -5,7 +5,19 @@ import {launchChromium,waitFor} from "./chromium.mjs";
 const el=s=>"document.querySelector("+JSON.stringify(s)+")";
 const button=label=>'[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==='+JSON.stringify(label)+'&&!e.disabled&&e.getClientRects().length)';
 const dialog=el("dialog[open]");
-async function fill(page,selector,value){await page.click(el(selector));await page.focus(el(selector));await page.key("KeyA",2);await page.key("Backspace");await waitFor(async()=>await page.evaluate(el(selector)+".value")==="","clear input "+selector);if(value)await page.type(value);await waitFor(async()=>await page.evaluate(el(selector)+".value")===value,"updated input "+selector)}
+async function fill(page,selector,value){
+ await page.click(el(selector));
+ await page.focus(el(selector));
+ const touchNumber=await page.evaluate("matchMedia('(pointer: coarse)').matches && "+el(selector)+".type==='number'");
+ // Touch number fields use field selection, without sending a desktop Ctrl+A shortcut.
+ if(touchNumber)await page.evaluate(el(selector)+".select()");
+ else await page.key("KeyA",2);
+ await page.key("Backspace");
+ await waitFor(async()=>await page.evaluate(el(selector)+".value")==="","clear input "+selector);
+ if(value)await page.type(value);
+ await waitFor(async()=>await page.evaluate(el(selector)+".value")===value,"updated input "+selector);
+}
+
 test("packing counts can be saved, restored and independently edited on desktop and mobile",{timeout:60000},async t=>{
  const app=await createLocalFixture(t,{relational:true}),browser=await launchChromium(),owner=owners.desktop;
  t.after(()=>browser.close());

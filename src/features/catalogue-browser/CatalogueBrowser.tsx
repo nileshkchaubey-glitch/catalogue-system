@@ -1,7 +1,7 @@
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
-import { useState, useRef, useLayoutEffect, useMemo, useEffect } from "react";
+import { useState, useRef, useLayoutEffect, useMemo, useEffect, useId } from "react";
 import type { Ref } from "react";
-import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon } from "lucide-react";
+import { LayoutGrid, List, Search, Package, Pencil, Image as ImageIcon, SlidersHorizontal } from "lucide-react";
 import type { Family, Workspace } from "../../model";
 import { departmentNames, money } from "../../model";
 import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
@@ -39,7 +39,9 @@ function Rates({family}: {family: Family}) {
   </div>;
 }
 export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, review, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection, duplicateCollection, editCollectionDraft}: Props) {
-  const [view, setView] = useState<"auto" | "grid" | "list" | "board">(initialBoard?"board":"auto");
+  const [view, setView] = useState<"grid" | "list" | "board">(initialBoard ? "board" : "list");
+  const [showFilters, setShowFilters] = useState(false);
+  const filterPanel = useId();
   const boardRef=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{if(view==="board"&&loaded&&mode==="products") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"})},[view,loaded,mode]);
   const families = useMemo(() => mode === "products" ? catalogueView(workspace, {...filters, query}) : [], [mode, workspace, filters, query]);
@@ -78,15 +80,21 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
   const categories = filters.department ? workspace.departments[filters.department] ?? [] : departments.flatMap(name => workspace.departments[name] ?? []);
   const brands = useMemo(() => new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const))), [workspace.families]);
-  const filtered = !!(query.trim() || filters.brand || filters.department || filters.category || filters.collection || filters.readiness);
+  const filterCount = [filters.department, filters.category, filters.brand, filters.collection, filters.readiness,
+    filters.sort && filters.sort !== "name-asc"].filter(Boolean).length;
+  const filtered = !!(query.trim() || filterCount);
   const clear = () => {changeFilters({}); setQuery("");};
   return <section ref={boardRef} className="catalogue-browser" aria-label={mode === "products" ? "Product catalogue" : "Collections"}>
     <div className="catalogue-toolbar">
-      <div className="searchpad">
-        <div className="search"><Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Search products, brands, sizes, SKU..." : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
+      <div className="catalogue-search-row">
+        <div className="searchpad">
+          <div className="search"><Search size={17} aria-hidden="true" /><input type="search" ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Name, brand, size or SKU" : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
+        </div>
+        {mode === "products" && <button type="button" className="secondary" aria-expanded={showFilters} aria-controls={filterPanel}
+          onClick={() => setShowFilters(open => !open)}><SlidersHorizontal size={16} aria-hidden="true" /> Filters{filterCount ? " (" + filterCount + ")" : ""}</button>}
       </div>
       {mode === "products" ? <>
-        <div className="catalogue-filters">
+        <div className="catalogue-filters" id={filterPanel} hidden={!showFilters}>
           <label>Department<select aria-label="Filter by department" value={filters.department ?? ""} onChange={event => changeFilters({...filters, department:event.target.value, category:""})}><option value="">All departments</option>{departments.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Category<select aria-label="Filter by category" value={filters.category ?? ""} onChange={event => changeFilters({...filters,category:event.target.value})}><option value="">All categories</option>{categories.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Brand<select aria-label="Filter by brand" value={filters.brand??""} onChange={event=>changeFilters({...filters,brand:event.target.value})}><option value="">All brands</option><option value=":unbranded">Unbranded</option>{[...brands].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=><option key={key} value={"brand:"+key}>{name}</option>)}</select></label>
@@ -96,26 +104,26 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
         </div>
         <div className="catalogue-toolbar-end">
           <small aria-live="polite">{families.length} of {workspace.families.length} products</small>
-          <button className="link" type="button" disabled={!filtered} onClick={clear}>Clear filters</button>
+          {filtered && <button className="link" type="button" onClick={clear}>Clear filters</button>}
           <div className="catalogue-view-toggle" aria-label="Product view">
             <button className="secondary" type="button" aria-pressed={view==="board"} onClick={()=>setView("board")}>Board</button>
-            <button className="secondary" type="button" aria-label="Row view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} aria-hidden="true" /></button>
-            <button className="secondary" type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /></button>
+            <button className="secondary" type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17} aria-hidden="true" /> List</button>
+            <button className="secondary" type="button" aria-label="Cards view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /> Cards</button>
           </div>
         </div>
       </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections{draftTiles.length > 0 && ` · ${draftTiles.length} private drafts`}</small><button type="button" className="secondary" disabled={!loaded} onClick={createCollection}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
-      {!!families.length&&<section className="catalogue-bulk" aria-label="Product selection actions">
+      {!!families.length&&<section className="catalogue-bulk" data-has-selection={active.length>0} aria-label="Product selection actions">
         <div className="board-bulk">
           <strong aria-live="polite">{active.length} selected</strong>
-          <button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:families.map(f=>f.id)})} disabled={active.length===families.length}>Select filtered</button>
-          <button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:[]})} disabled={!active.length}>Clear selection</button>
+          <button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:families.map(f=>f.id)})} disabled={active.length===families.length} title="Select all matching products, including products further down the list">Select filtered</button>
+          {active.length > 0 && <><button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:[]})}>Clear selection</button>
           <button type="button" className="primary" disabled={!selectedVariantIds.length} onClick={()=>bulkRates(selectedVariantIds)}>Update selected rates ({active.length})</button>
-          {productActions.archive&&<button type="button" className="secondary" disabled={!active.length} onClick={()=>productActions.archive?.(active.map(f=>f.id))}>Archive selected products ({active.length})</button>}
+          {productActions.archive&&<button type="button" className="secondary" onClick={()=>productActions.archive?.(active.map(f=>f.id))}>Archive selected products ({active.length})</button>}</>}
         </div>
-        <small>Select filtered includes all matching products, including those not yet displayed. Rate updates include {selectedVariantIds.length} matching variants.{filters.brand&&productActions.archive?" Archiving applies to entire products, including other brands.":""}</small>
+        {active.length > 0 && <small>Selection includes {active.length} of {families.length} matching products. Rate updates include {selectedVariantIds.length} matching variants.{filters.brand&&productActions.archive?" Archiving applies to entire products, including other brands.":""}</small>}
       </section>}
       {view==="board" ? <ProductBoard key={filterKey} families={families} workspace={workspace} brand={filters.brand} edit={edit} review={review} productActions={productActions} bulkRates={bulkRates} selected={selected} toggleSelection={toggleSelection}/> : families.length ? <><div className="rows catalogue-products" data-view={view}>
         {families.slice(0, limit).map(family => {
@@ -123,15 +131,22 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
           const state = productReadiness(shown), photo = filters.brand ? shown.variants.map(v=>effectiveMedia(family,v).photo).find(Boolean)||"" : productPhoto(family);
           const draft = shown.variants.find(variant => !variant.ready);
           return <article className="product-row catalogue-card" key={family.id} data-product-id={family.id} data-catalogue-state={state} data-selected={selected.has(family.id)}>
+            <label className="catalogue-selection">
+              <input type="checkbox" checked={selected.has(family.id)}
+                onChange={e=>toggleSelection(family.id,e.target.checked)} aria-label={"Select "+family.name}/>
+            </label>
             <button type="button" className="catalogue-photo-button" aria-label={"Open " + family.name} onClick={() => edit(family, filters.brand ? shown.variants[0]?.id : undefined)}>
               {photo ? <img className="thumb" src={photo} alt="" loading="lazy" /> : <CategoryIcon category={family.category} />}
             </button>
             <div className="catalogue-card-body">
-              <label className="catalogue-selection"><input type="checkbox" checked={selected.has(family.id)} onChange={e=>toggleSelection(family.id,e.target.checked)} aria-label={"Select "+family.name}/>Select</label>
-              <span className="readiness" data-state={state} data-ready={state === "ready"}>{states[state]}</span>
-              <h3>{family.name}</h3>
-              <small><CategoryLabel category={family.category} departments={workspace.departments}/> · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
-              {shown.variants.some(v=>!effectiveMedia(family,v).photo)&&<small className="product-missing" data-tone="missing">! Photo missing</small>}
+              <div className="catalogue-card-heading">
+                <h3>{family.name}</h3>
+                <span className="readiness" data-state={state} data-ready={state === "ready"}>{states[state]}</span>
+              </div>
+              <div className="catalogue-card-meta">
+                <small><CategoryLabel category={family.category} departments={workspace.departments}/> · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
+                {shown.variants.some(v=>!effectiveMedia(family,v).photo)&&<small className="product-missing" data-tone="missing">! Photo missing</small>}
+              </div>
               <VariantSummary name={family.name} variants={shown.variants} />
               <Rates family={shown} />
               <div className="catalogue-card-actions">

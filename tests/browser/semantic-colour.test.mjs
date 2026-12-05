@@ -14,7 +14,10 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    await page.focus(element("input[name=email]"));await page.type(owner.email);
    await page.focus(element("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product")),"workspace");
-   assert.equal(await page.evaluate("document.querySelectorAll('.status-legend span').length"),4);
+   assert.equal(await page.evaluate("document.querySelectorAll('.status-legend').length"),0);
+   await page.click(button("Help"));await waitFor(()=>page.visible(element("dialog .status-legend")),"status key in Help");
+   assert.equal(await page.evaluate("document.querySelectorAll('dialog .status-legend span').length"),4);
+   await page.key("Escape");await waitFor(()=>page.evaluate("!document.querySelector('dialog[open]')"),"help closed");
    await page.click(button("New product"));await waitFor(()=>page.visible(element('[data-field="rate"]')),"entry");
    const getState=s=>page.evaluate(element(s)+".dataset.fieldState");
    const colour=s=>page.evaluate("getComputedStyle("+element(s)+").borderTopColor");
@@ -36,10 +39,10 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric[data-tone=missing]').length"),2);
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric[data-tone=pending]').length"),1);
    await page.key("Escape");await waitFor(async()=>!await page.visible(element("dialog[open]")),"closed");
-   await page.click(button("Rates"));await waitFor(()=>page.visible(element('.rate-values [data-tone=missing]')),"missing rates");
+   await page.click(button("Rates"));await waitFor(()=>page.visible(element('.rate-table [data-tone=missing]')),"missing rates");
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
-   await page.click(button("Customers"));await waitFor(()=>page.visible(element(".status-legend")),"customers");
-   await page.click(button("Send"));await waitFor(()=>page.visible(element(".send-page .status-legend")),"send");
+   await page.click(button("Customers"));await waitFor(()=>page.visible(element(".customer-status-filter")),"customers");
+   await page.click(button("Send"));await waitFor(()=>page.visible(element(".send-page")),"send");
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    assert.deepEqual(page.outside,[]);assert.deepEqual(page.errors,[]);
   } finally {await page.close();}

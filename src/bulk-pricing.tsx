@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent, RefObject } from "react";
 import { applyBulkMarkup, buildBulkPreview } from "../shared/quote-pricing.mjs";
 import type { BulkPreview } from "../shared/quote-pricing.mjs";
 import { money, variantsOf } from "./model";
 import type { Workspace } from "./model";
+
+const pageSize = 30;
 
 export function BulkPricingForm({ workspace, variantIds, search, save, close, cancel }: {
   workspace: Workspace;
@@ -15,14 +17,18 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [percent, setPercent] = useState("");
+  const [selectionPage, setSelectionPage] = useState(0);
+  const [previewPage, setPreviewPage] = useState(0);
   const [preview, setPreview] = useState<BulkPreview | null>(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const markupInput = useRef<HTMLInputElement>(null);
   const returningToSelection = useRef(false);
-  const candidateIds = new Set(variantIds);
-  const candidates = workspace.families.flatMap(variantsOf).filter(product => candidateIds.has(product.id));
+  const candidates = useMemo(() => {
+    const candidateIds = new Set(variantIds);
+    return workspace.families.flatMap(variantsOf).filter(product => candidateIds.has(product.id));
+  }, [workspace.families, variantIds]);
   const scopeMessage = search ? <>Rates matching <strong>“{search}”</strong></> : "All catalogue rates";
   const selectedIds = new Set(selected);
   const changeCount = preview?.rows.filter((row) => row.status === "change").length ?? 0;
@@ -41,6 +47,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
     setIssue("");
     try {
       setPreview(buildBulkPreview(workspace, selected, percent));
+      setPreviewPage(0);
     } catch (error) {
       setIssue((error as Error).message);
     }
@@ -61,12 +68,26 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
     }
   }
 
+  function pages(label: string, count: number, page: number, change: (page: number) => void, heading: RefObject<HTMLElement | null>) {
+    const total = Math.ceil(count / pageSize);
+    if (total < 2) return null;
+    function go(next: number) {
+      change(next);
+      heading.current?.focus();
+    }
+    return <nav className="card-actions rate-pagination" aria-label={label}>
+      <button type="button" className="secondary" disabled={page === 0} onClick={() => go(page - 1)}>Previous</button>
+      <span role="status">Page {page + 1} of {total}</span>
+      <button type="button" className="secondary" disabled={page + 1 >= total} onClick={() => go(page + 1)}>Next</button>
+    </nav>;
+  }
+
   if (preview) return (
     <form data-dirty="true" data-working={busy} onSubmit={confirmMarkup}>
       <h3 ref={previewHeading} tabIndex={-1}>Preview {preview.percent}% markup</h3>
       <p className="scope-note">{scopeMessage}. {changeCount} of {preview.rows.length} selected {preview.rows.length === 1 ? "rate" : "rates"} will change.</p>
       <div className="checks">
-        {preview.rows.map((row) => (
+        {preview.rows.slice(previewPage * pageSize, (previewPage + 1) * pageSize).map((row) => (
           <div className="sizebox" key={row.id} data-tone={row.status==="missing-cost"||row.status==="out-of-range"?"missing":row.status==="change"?"action":"neutral"}>
             <strong>{[row.name,row.brand, row.variant].filter(Boolean).join(" · ")}</strong>
             {row.status === "missing-cost" && <small>Skipped. Enter a purchase cost to calculate a rate.</small>}
@@ -78,6 +99,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
           </div>
         ))}
       </div>
+      {pages("Markup review pages", preview.rows.length, previewPage, setPreviewPage, previewHeading)}
       {issue && <p role="alert">{issue}</p>}
       <footer>
         <button type="button" className="secondary" data-dialog-back disabled={busy} onClick={() => {
@@ -107,7 +129,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
       </div>
       {candidates.length ? (
         <div className="checks" role="group" aria-label="Items to mark up">
-          {candidates.map((product) => (
+          {candidates.slice(selectionPage * pageSize, (selectionPage + 1) * pageSize).map((product) => (
             <label className="check" key={product.id}>
               <input type="checkbox" checked={selectedIds.has(product.id)} onChange={(event) => {
                 const checked = event.target.checked;
@@ -122,6 +144,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
           ))}
         </div>
       ) : <p>No items match this selection.</p>}
+      {pages("Markup selection pages", candidates.length, selectionPage, setSelectionPage, markupInput)}
       <p className="muted" role="status">{selected.length} selected</p>
       {issue && <p role="alert">{issue}</p>}
       <footer>

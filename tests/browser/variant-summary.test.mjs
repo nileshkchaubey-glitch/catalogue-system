@@ -21,7 +21,7 @@ test("owner grid, row and board show exact brand-size pairs, expand and filter o
    await page.focus(el("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));await waitFor(()=>page.visible(el(".catalogue-card")),"products");
    const filter=async value=>page.evaluate("(()=>{const s=document.querySelector('[aria-label=\"Filter by brand\"]');s.value="+JSON.stringify(value)+";s.dispatchEvent(new Event('change',{bubbles:true}))})()");
-   for(const view of ["Grid view","Row view","Board"]){
+   for(const view of ["Cards view","List view","Board"]){
     await page.click(view==="Board"?button("Board"):el("button[aria-label="+JSON.stringify(view)+"]"));
     await waitFor(()=>page.visible(el(".variant-summary")),"variant summary");
     const pairs=()=>page.evaluate("[...document.querySelectorAll('.variant-summary-group')].map(g=>[g.querySelector('strong').textContent,g.querySelector('span').textContent])");
