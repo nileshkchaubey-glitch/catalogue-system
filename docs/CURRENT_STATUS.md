@@ -1,6 +1,6 @@
 # Current project status
 
-Last verified: 2026-12-05 IST. This is the current checkpoint.
+Last verified: 2026-12-06 IST. This is the current checkpoint.
 
 ## Release and development
 
@@ -10,10 +10,15 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 6422c5aa250039e3da0d6b74eea75b03d7904383, feat/global-ui-design-system (mobile photo-first visual refinement and fresh batch grouping; local QA passed; deployment pending owner approval) |
+| Development source | 0c492208a25f1767eec50f05213dd232134c0639, feat/global-ui-design-system (mobile product and collection workspace polish; local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Mobile product and collection workspace polish (2026-12-06 IST)
+
+- Full-screen phone layout and sticky save actions for normal Fast Entry, Edit Product and Collection Builder. Product editor provides in-page Basic info, Variants and Photos & more shortcuts with focus movement; all fields remain mounted in their original form. Horizontal size picker, compact pricing, collection library/selected/preview shortcuts and 44px icon actions preserve existing data, drag, ordering, Ready eligibility and share review contracts. Existing photo-first workflow remains separate and unchanged.
+- Dell Node 24.16.0 strict TypeScript and hosted-format build PASS; 159/159 unit and 9/9 focused browser checks passed (brands, entry, collection drag/share/private drafts, gallery, packing, workspace accessibility on desktop and 390px touch). A final CSS-only no-wrap correction after visual inspection rebuilt and passed the targeted 390px entry check. Before/after synthetic screenshots reviewed; current evidence 02-QA-Evidence/20261206-mobile-workspace. Physical Android and hosted acceptance pending. No new packages, DB/API changes, AWS or deployment. Local launcher experiment remains uncommitted.
 
 ## Mobile photo-entry visual refinement (2026-12-06 IST)
 
