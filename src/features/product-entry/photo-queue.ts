@@ -1,6 +1,8 @@
 import type { ProductEntry, SellingUnit } from "./entry";
 
 export const photoQueueLimit = 24;
+export type SavedPhotoSeed = { ref: string; name: string };
+export type PhotoSeed = File | SavedPhotoSeed;
 export type QueuedPhoto = {
   id: string;
   productId: string;
@@ -50,7 +52,7 @@ export function finishProduct(queue: PhotoQueue, id: string): PhotoQueue {
     drafts,
     active: nextProduct(queue.items, id),
     items: queue.items.map(item => item.productId === id
-      ? { id: item.id, productId: id, name: item.name, thumb: item.thumb, saved: true }
+      ? { id: item.id, productId: id, name: item.name, thumb: item.thumb, ref: item.thumb ? undefined : item.ref, saved: true }
       : item),
   };
 }

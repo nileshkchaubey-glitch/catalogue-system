@@ -10,7 +10,7 @@ import { newEntry } from "./entry";
 import type { ProductEntry } from "./entry";
 import { emptyQueue, finishProduct, freshPhotoGroup, nextProduct, photoQueueLimit, readPhotoQueue, writePhotoQueue } from "./photo-queue";
 import { Images, Layers } from "lucide-react";
-import type { PhotoDraft, PhotoQueue, QueuedPhoto } from "./photo-queue";
+import type { PhotoDraft, PhotoQueue, PhotoSeed, QueuedPhoto } from "./photo-queue";
 
 export type PhotoEntryControls = {
   id: string;
@@ -26,7 +26,7 @@ export type PhotoEntryControls = {
   completed: (draft: PhotoDraft) => Promise<void>;
   preview: (draft: ProductEntry) => ProductEntry;
   assignedVariant: (id: string) => boolean;
-  variantThumbnail: (id: string) => Blob | undefined;
+  variantThumbnail: (id: string) => Blob | string | undefined;
 };
 
 function message(error: unknown) {
@@ -37,14 +37,16 @@ function photoStatus(item: QueuedPhoto, active?: string) {
   return item.saved ? "Saved" : item.error ? "Failed" : item.productId === active ? "In Progress" : "Pending";
 }
 
-function Thumbnail({ blob }: { blob?: Blob }) {
-  const url = useEntryThumbnail(blob);
-  return url ? <img src={url} alt="" width="48" height="48" decoding="async"/> : <span className="photo-placeholder" aria-hidden="true"/>;
+function Thumbnail({ item }: { item: QueuedPhoto }) {
+  const localUrl = useEntryThumbnail(item.thumb);
+  const url = localUrl || item.ref;
+  return url ? <img src={url} alt="" width="48" height="48" decoding="async" loading="lazy"/> : <span className="photo-placeholder" aria-hidden="true"/>;
 }
 
-export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel }: {
-  seed: File[];
+export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel, fromCollection = false }: {
+  seed: PhotoSeed[];
   consumeSeed: () => void;
+  fromCollection?: boolean;
   formRef: Ref<HTMLFormElement>;
   workspace: Workspace;
   profileId: string;
@@ -81,7 +83,9 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const activeId = queue.active;
   const activeDraft = activeId ? queue.drafts[activeId] : undefined;
   const activePhotos = activeId ? queue.items.filter(item => item.productId === activeId) : [];
-  const activeThumb = useEntryThumbnail(activePhotos.find(item => !item.target && item.thumb)?.thumb);
+  const cover = activePhotos.find(item => !item.target && (item.thumb || item.ref));
+  const localCover = useEntryThumbnail(cover?.thumb);
+  const activeThumb = localCover || cover?.ref;
 
   function withActive(state: PhotoQueue, id?: string): PhotoQueue {
     if (!id || state.drafts[id]) return { ...state, active: id };
@@ -137,24 +141,35 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         await updatePhoto(replace, { ...replacement, name: files[0].name, ref: undefined, error: undefined }).catch(() => {});
         return;
       }
-      const state = current.current;
-      const pending = state.items.filter(item => !item.saved);
-      const selected = files.slice(0, photoQueueLimit - pending.length);
-      if (selected.length < files.length) setWarning("The queue holds up to 24 unfinished photos. Finish some entries before adding the remaining photos.");
-      if (!selected.length) return;
-      const additions = selected.map(file => {
-        const id = crypto.randomUUID();
-        return { id, productId: id, name: file.name };
-      });
-      const items = [...pending, ...additions];
-      setGroupOffer(!pending.length && additions.length > 1 ? additions.map(item => item.id) : []);
-      const savedSlots = photoQueueLimit - items.length;
-      const retained = savedSlots ? state.items.filter(item => item.saved).slice(-savedSlots) : [];
-      await store(old => withActive({ ...old, items: [...retained, ...items] }, old.active ?? additions[0].id)).catch(() => {});
-      for (const [index, file] of selected.entries()) await prepare(file, additions[index].id);
+      await addSeeds(files, false);
     } finally {
       preparing.current = false;
       setProcessing(false);
+    }
+  }
+
+  async function addSeeds(seeds: PhotoSeed[], preferNewSelection: boolean) {
+    const pending = current.current.items.filter(item => !item.saved);
+    const duplicate = seeds.length === 1 && !(seeds[0] instanceof File) ? seeds[0].ref : undefined;
+    const existing = duplicate ? pending.find(item => item.ref === duplicate) : undefined;
+    if (existing) {
+      await store(state => withActive(state, existing.productId)).catch(() => {});
+      return;
+    }
+    const selected = seeds.slice(0, photoQueueLimit - pending.length);
+    if (selected.length < seeds.length) setWarning("The queue holds up to 24 unfinished photos. Finish some entries before adding the remaining photos.");
+    if (!selected.length) return;
+    const additions = selected.map(seed => {
+      const id = crypto.randomUUID();
+      return { id, productId: id, name: seed.name, ref: seed instanceof File ? undefined : seed.ref };
+    });
+    const items = [...pending, ...additions];
+    setGroupOffer(!pending.length && additions.length > 1 ? additions.map(item => item.id) : []);
+    const savedSlots = photoQueueLimit - items.length;
+    const retained = savedSlots ? current.current.items.filter(item => item.saved).slice(-savedSlots) : [];
+    await store(old => withActive({ ...old, items: [...retained, ...items] }, preferNewSelection ? additions[0].id : old.active ?? additions[0].id)).catch(() => {});
+    for (const [index, seed] of selected.entries()) {
+      if (seed instanceof File) await prepare(seed, additions[index].id);
     }
   }
 
@@ -186,8 +201,13 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         setLoading(false);
         const files = start.seed;
         start.seed = [];
-        if (files.length) consumeSeed();
-        await addPhotos(files);
+        if (files.length) {
+          consumeSeed();
+          preparing.current = true;
+          setProcessing(true);
+          try { await addSeeds(files, fromCollection); }
+          finally { preparing.current = false; setProcessing(false); }
+        }
       } catch (error) {
         if (!cancelled) { setLoading(false); setLoadError(message(error)); }
       }
@@ -334,7 +354,10 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     },
     preview(draft) { return { ...draft, photo: activeThumb || draft.photo }; },
     assignedVariant(id) { return activePhotos.some(item => item.target === id); },
-    variantThumbnail(id) { return activePhotos.find(item => item.target === id)?.thumb; },
+    variantThumbnail(id) {
+      const item = activePhotos.find(photo => photo.target === id);
+      return item?.thumb || item?.ref;
+    },
   } : undefined;
 
   function retry(item: QueuedPhoto) {
@@ -377,7 +400,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         aria-label={item.name + ", " + photoStatus(item, activeId)} data-file-name={item.name}
         aria-pressed={item.productId === activeId} disabled={locked || item.saved}
         onClick={() => void store(state => withActive(state, item.productId)).catch(() => {})}>
-        <Thumbnail blob={item.thumb}/><span>{photoStatus(item, activeId)}</span>
+        <Thumbnail item={item}/><span>{photoStatus(item, activeId)}</span>
       </button>)}
     </div>}
     {!!queue.items.length && <details className="fold photo-queue-details">
@@ -401,7 +424,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         const canAssign = !!activeDraft && (active || (leader && !hasDraft && !hasAttachments));
         const label = "Photo " + (index + 1);
         return <li key={item.id} data-photo-status={status}>
-          <Thumbnail blob={item.thumb}/>
+          <Thumbnail item={item}/>
           <div className="photo-queue-item">
             <div><strong>{item.name}</strong> <small className="state-pill">{status}</small></div>
             {item.error && <small className="photo-queue-error">{item.error}</small>}
@@ -437,7 +460,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
 
   if (!controls) return <div className="fields photo-entry-empty" data-working={loading || processing || writing} data-dirty={!!storageError}>
     {queuePanel}
-    <footer><button type="button" className="secondary" onClick={cancel} disabled={loading || processing || writing}>Close</button></footer>
+    <footer><button type="button" className="secondary" onClick={cancel} disabled={loading || processing || writing}>{fromCollection ? "Back to collection" : "Close"}</button></footer>
   </div>;
   return <FastEntryForm key={controls.id} {...{ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel }}
     photo={controls} photoPanel={queuePanel} skipPhoto={nextProduct(queue.items, activeId) ? skip : undefined}/>;

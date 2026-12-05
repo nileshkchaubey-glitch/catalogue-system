@@ -1,6 +1,7 @@
 /* App-like mobile workspaces. Native dialogs, existing form and save contracts. */
 .mobile-section-nav { display: none; }
 .builder-product-actions button { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.collection-editor-dialog .builder-preview > header { padding: 0 0 8px; }
 @media (max-width: 620px) {
   .shell dialog:is(.product-editor-dialog,.fast-editor-dialog,.collection-editor-dialog) {
     position: fixed;
@@ -79,7 +80,7 @@
     gap: 6px;
   }
   .shell dialog:is(.product-editor-dialog,.fast-editor-dialog) .entry-savebar > button { flex: 1 1 40%; min-width: 0; min-height: 44px; white-space: normal; }
-  .collection-editor-dialog .builder-intro h2, .collection-editor-dialog .builder-intro .smart-eyebrow { display: none; }
+  .collection-editor-dialog .mobile-section-nav { grid-template-columns: 1fr 1.24fr 1fr; }
   .collection-editor-dialog .builder-intro { gap: 4px; }
   .collection-editor-dialog .builder-intro p { font-size: 12px; margin: 0; }
   .collection-editor-dialog .builder-lane { padding: 0; border: 0; border-radius: 0; background: #fff; gap: 8px; }
@@ -89,9 +90,70 @@
   .collection-editor-dialog .builder-product-info { font-size: 13px; gap: 3px; }
   .collection-editor-dialog .builder-product-actions { grid-template-columns: repeat(2,44px); gap: 3px; }
   .shell .collection-editor-dialog .builder-product-actions button { min-width: 44px; min-height: 44px; padding: 0; }
-  .collection-editor-dialog .builder-action-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .collection-editor-dialog .builder-order-buttons { grid-column: 1/-1; gap: 3px; }
   .collection-editor-dialog .builder-preview { padding: 8px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
   .shell .collection-editor-dialog .builder-footer { margin: 0 -14px; padding: 6px 14px max(8px,env(safe-area-inset-bottom)); gap: 6px; }
   .shell .collection-editor-dialog .builder-footer button { min-width: 0; min-height: 44px; white-space: normal; padding: 6px; }
+  .shell .collection-editor-dialog .builder-footer:not([data-publish-actions=true]) {
+    display: grid;
+    grid-template-columns: auto repeat(2,minmax(0,1fr));
+    align-items: stretch;
+  }
+  .shell .collection-editor-dialog .builder-footer:not([data-publish-actions=true]) > button {
+    font-size: clamp(12px,3.5vw,14px);
+    white-space: nowrap;
+  }
+  .collection-editor-dialog .builder-footer small { grid-column: 1/-1; }
+  .collection-editor-dialog .builder-footer:not([data-publish-actions=true]) > button:nth-child(3):last-child { grid-column: span 2; }
 }
+
+.collection-intake {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px;
+  background: var(--workspace);
+  border: 1px solid var(--line);
+  border-radius: var(--studio-panel-radius);
+}
+.collection-intake-heading h3 { font-size: 15px; }
+.collection-intake-heading p { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.collection-intake-actions, .collection-intake-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.shell .collection-intake-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--studio-touch-target,44px);
+  min-width: 0;
+  white-space: normal;
+}
+.collection-intake-actions svg { flex: none; color: var(--primary-hover); }
+.collection-intake #collection-saved-photo-panel { grid-column: 1/-1; min-width: 0; }
+.collection-saved-photos { display: grid; justify-items: start; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.collection-saved-photos p { margin: 0; }
+.collection-intake .collection-photo-library {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+  list-style: none;
+}
+.shell .collection-photo-library button { display: grid; justify-items: center; gap: 4px; padding: 5px 8px; font-size: 12px; min-height: 44px; }
+.collection-photo-library img { object-fit: contain; background: #fff; border-radius: 4px; }
+@media (max-width: 760px) {
+  .collection-intake { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 620px) {
+  .collection-intake { padding: 9px; }
+  .collection-intake-actions { display: grid; gap: 6px; }
+  .collection-intake-actions .entry-photo-pickers,
+  .collection-intake-links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shell .collection-intake-actions button { font-size: 12px; line-height: 1.25; padding: 5px; }
+  .collection-intake-actions .link { width: 100%; }
+}
+
+.send-save-status { margin-bottom: 12px; }
+.share-collection-name { overflow-wrap: anywhere; }

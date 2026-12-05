@@ -32,8 +32,9 @@ export function useEntryThumbnail(blob?: Blob) {
   return url;
 }
 
-export function VariantImage({product,variant,pending}:{product:Pick<Family,"photo"|"gallery"|"brandImages">;variant:PreviewVariant;pending?:Blob}) {
-  const thumbnail = useEntryThumbnail(pending);
+export function VariantImage({product,variant,pending}:{product:Pick<Family,"photo"|"gallery"|"brandImages">;variant:PreviewVariant;pending?:Blob|string}) {
+  const localThumbnail = useEntryThumbnail(typeof pending === "string" ? undefined : pending);
+  const thumbnail = typeof pending === "string" ? pending : localThumbnail;
   const media=effectiveMedia(product,thumbnail ? { ...variant, overridePhoto: thumbnail } : variant);
   const label=media.source==="brand"?"Brand photo":media.source==="variant"?"Size photo":media.source==="main"?"Main photo":"No photo";
   return <span className="entry-variant-photo" title={label} data-tone={media.photo?"neutral":"missing"}>

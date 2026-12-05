@@ -111,7 +111,8 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
             <button className="secondary" type="button" aria-label="Cards view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /> Cards</button>
           </div>
         </div>
-      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections{draftTiles.length > 0 && ` · ${draftTiles.length} private drafts`}</small><button type="button" className="secondary" disabled={!loaded} onClick={() => createCollection()}>Create collection</button></div>}
+      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} {tiles.length === 1 ? "collection" : "collections"}
+          {draftTiles.length > 0 && " · " + draftTiles.length + (draftTiles.length === 1 ? " private draft" : " private drafts")}</small><button type="button" className="secondary" disabled={!loaded} onClick={() => createCollection()}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
@@ -162,7 +163,10 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
         <button type="button" className="secondary" onClick={workspace.families.length ? clear : newProduct}>{workspace.families.length ? "Clear filters" : labels.empty.addProduct}</button></div>}
     </> : tiles.length || draftTiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
       <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name}>
-        <div className="collection-mosaic" aria-hidden="true">{Array.from({length:4}, (_, index) => tile.photos[index] ? <img key={index} src={tile.photos[index]} alt="" loading="lazy" /> : <span key={index}><ImageIcon size={20}/></span>)}</div>
+        <div className="collection-mosaic" data-photo-count={tile.photos.length} aria-hidden="true">
+          {tile.photos.length ? tile.photos.map(photo => <img key={photo} src={photo} alt="" loading="lazy"/>) :
+            <span><ImageIcon size={20}/>{tile.count > 0 && "No photos"}</span>}
+        </div>
         <b>{tile.name}</b><small data-tone={tile.count?"neutral":"pending"}>{tile.count} {tile.count === 1 ? "product" : "products"}</small>
       </button>
       <div className="collection-tile-actions">

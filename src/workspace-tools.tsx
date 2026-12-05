@@ -1,3 +1,4 @@
+import { privatePhotoPage } from "./private-photo-page";
 import { effectiveMedia, restoreArchivedVariant } from "../shared/brands.mjs";
 import { useEffect, useState, useRef } from "react";
 import type {RefObject} from "react";
@@ -157,10 +158,8 @@ function ImageManager({ workspace, profileId, save, formRef }: { workspace: Work
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
-    void fetch(`/api/media?offset=${offset}`, { headers: { "X-Owner-Profile": profileId }, signal: abort.signal }).then(async response => {
-      if (!response.ok) throw Error("Could not list private images.");
-      const page = await response.json();
-      setPhotos(page.photos); setNext(page.nextOffset);
+    void privatePhotoPage(profileId, offset, abort.signal).then(page => {
+      if (!abort.signal.aborted) { setPhotos(page.photos); setNext(page.nextOffset); }
     }).catch(error => { if (!abort.signal.aborted) setIssue(message(error)); })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();

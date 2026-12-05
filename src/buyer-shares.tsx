@@ -431,6 +431,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             Copies buyers receive or save cannot be recalled.</p>}
         </>}
         {eligibility && <div className="fields sizebox" aria-label="Selected collection eligibility">
+          <strong className="share-collection-name">{selectionId}</strong>
           <p role="status"><strong>{eligibility.ready} eligible sizes</strong> · {eligibility.members} member {eligibility.members === 1 ? "product" : "products"}</p>
           {!eligibility.members ? <p>{selectionId === fullCatalog ? "The catalogue is empty." : "This collection has no member products. Add products in the collection builder."}</p> :
             eligibility.draft > 0 && <p>{eligibility.draft} Draft · {eligibility.missingPhoto} missing a photo · {eligibility.photoReview} awaiting Ready review</p>}

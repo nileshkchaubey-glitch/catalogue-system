@@ -617,6 +617,8 @@ function App({ profile, signOut, checkSession }: {
               </div>
             </div>
             <div className="send-panel">
+              {status && !status.startsWith("Product saved: ") &&
+                <p className="status-message send-save-status" role="status" data-tone="success">{status}</p>}
               {revision && recordTransport.current
                 ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} initialCustomer={shareCustomer} edit={quickEdit} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
@@ -677,8 +679,8 @@ function App({ profile, signOut, checkSession }: {
               <MoreMenu actions={tab === labels.customers ? [{
                 label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
               }] : [
-                { label: "Resume photo entry", disabled: !revision, run: () => open({ kind: "fast-entry", photoFiles: [] }) },
                 { label: labels.catalogueExcel, disabled: !revision, run: () => open({ kind: "excel" }) },
+                { label: "Resume photo entry", disabled: !revision, run: () => open({ kind: "fast-entry", photoFiles: [] }) },
                 ...(recordTransport.current ? [{ label: "Archive and restore", run: () => open({ kind: "tools", initialTool: "Archive and restore" }) }] : []),
                 ...(isLibrary && revision ? [{ label: "Catalogue tools and setup", run: () => document.getElementById("catalogue-support")?.focus() }] : []),
                 { label: labels.tools, disabled: !revision, run: () => open({ kind: "tools" }) },
@@ -972,7 +974,7 @@ function App({ profile, signOut, checkSession }: {
           </div>}
         </main>}
       </div>
-      {status && (
+      {status && (tab !== labels.send || status.startsWith("Product saved: ")) && (
         <div role="status" className="toast">
           {status}
           {status.startsWith("Product saved: ") && data.families.some(family => family.id === lastAddedId) &&
@@ -1068,6 +1070,8 @@ function App({ profile, signOut, checkSession }: {
               current={modal.current}
               copyFrom={modal.copyFrom} draftId={modal.draftId} initialFamilyIds={modal.familyIds}
               workspace={data}
+              profileId={profile.id} initialCategory={entryCategory} hasPhotoLibrary={recordTransport.current}
+              saveProduct={save}
               formRef={productForm}
               close={()=>D(null)} cancel={()=>void closeDialog()}
               onShare={recordTransport.current?(name)=>{shareActivity.setPrepared(null);D(null);navigate(labels.send);setShareGroup(name)}:undefined}
