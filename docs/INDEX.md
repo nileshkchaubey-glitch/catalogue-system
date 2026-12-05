@@ -21,6 +21,7 @@
 
 ## Historical plans and evidence (do not treat as live instructions)
 
+- [Owner quality gate and visual acceptance](owner-quality-gate-20261206.md)
 - [Photo entry and form usability audit](photo-entry-form-audit-20261205.md)
 - [issue8-9-entry-checkpoint.md](issue8-9-entry-checkpoint.md): cumulative development/release evidence, including Worker 11.
 - [consolidated-release-plan.md](consolidated-release-plan.md), [core-release-20261203.md](core-release-20261203.md), [smart-workspace-v021-release.md](smart-workspace-v021-release.md).

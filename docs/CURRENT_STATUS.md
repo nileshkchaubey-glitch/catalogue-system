@@ -10,10 +10,16 @@ Last verified: 2026-12-06 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 0c492208a25f1767eec50f05213dd232134c0639, feat/global-ui-design-system (mobile product and collection workspace polish; local QA passed; deployment pending owner approval) |
+| Development source | 406a8167fa36285c6a816202f0233df92b69a75a, feat/global-ui-design-system (owner quality-gate candidate; Dell verification passed; physical Android and hosted acceptance pending) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Owner quality-gate candidate (2026-12-06 IST)
+
+- Collection Builder accepts camera, gallery and private photo-library intake through the existing Fast Product Entry form. Product drafts are added to the current selection while the collection name, filters and order stay open. Collection membership saves separately. Ready-only buyer preview and existing consent and pricing boundaries apply.
+- Cleaned up collection covers, the 320px sticky action row, desktop preview alignment and Send selection feedback. Matched intake controls and spacing to rendered references at 320px, 390px and 1366px. Reviewed 21 running-app captures on the final bundle.
+- Dell Node 24.22.0 strict TypeScript and hosted build passed. 159/159 unit checks, 30/30 focused browser checks before the last visual corrections, and 5/5 scoped collection checks on the final build. See [owner quality gate](owner-quality-gate-20261206.md) for the matrix, exact bundle hash and Dell screenshot index. Physical Android and hosted acceptance remain pending. Production requires owner approval.
 
 ## Mobile product and collection workspace polish (2026-12-06 IST)
 
@@ -66,7 +72,7 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. The photo-first entry candidate is locally verified on the development branch. Record physical Android checks on this source and obtain explicit production deployment approval.
+1. The owner quality-gate candidate is locally verified. Record physical Android and hosted acceptance on this source before owner-approved production deployment.
 2. Issue #8: the core entry, editing, packing, photo and Rates workflows were audited and verified on the local candidate. Record physical-device and owner review findings against the same source. Configurable business branding is a separate feature. Owner design brief: issue #8 comment 7416835231.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
