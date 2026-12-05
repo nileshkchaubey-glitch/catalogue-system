@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent, Ref } from "react";
 import { english, digits, money, featuredCollection, fullCatalog } from "./model";
 import type { Product, Customer, Collection } from "./model";
 import { normalizeRate, validPrice } from "./pricing";
+import { confirmAction } from "./confirm";
 import { aboveMrp } from "../shared/mrp.mjs";
 import { BUSINESS_TYPES, CUSTOMER_STATUSES, validCustomerBusiness, validCustomerLocation } from "../shared/customer-business.mjs";
 type Submit<T> = (value: T) => Promise<void>;
@@ -165,40 +166,51 @@ export function RateForm({
     [mrp, M] = useState(p.mrp ?? ""),
     [busy, B] = useState(false),
     [error, E] = useState("");
+  const [clearRate, setClearRate] = useState(false);
+  const saving = useRef(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!validPrice(value))
-      return E("Enter a positive rate with up to two decimal places.");
+    if (saving.current) return;
+    const nextRate = clearRate ? "" : value.trim();
+    if (!clearRate && ((!nextRate && p.rate) || (nextRate && !validPrice(nextRate))))
+      return E("Enter a positive selling rate or select Clear selling rate.");
     if (mrp.trim() && !validPrice(mrp.trim())) return E("Enter a positive MRP with up to two decimal places.");
-    B(true);
+    saving.current = true;
+    E("");
     try {
-      await onSave({rate:normalizeRate(value, p.rate),mrp:mrp.trim()});
+      if (clearRate && !await confirmAction("Clear the current selling rate for " + p.name + "? It will be pending for new quotations. Existing history is kept.")) return;
+      B(true);
+      await onSave({ rate: normalizeRate(nextRate, p.rate), mrp: mrp.trim() });
       close();
     } catch (e) {
       E((e as Error).message);
     } finally {
       B(false);
+      saving.current = false;
     }
   }
   return (
-    <form data-dirty={value!==p.rate||mrp!==(p.mrp??"")} data-working={busy} noValidate onSubmit={submit}>
+    <form data-dirty={clearRate||value!==p.rate||mrp!==(p.mrp??"")} data-working={busy} noValidate onSubmit={submit}>
       <strong>{p.name}</strong>
       <p>
         {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · Current rate: {money(p.rate)} per{" "}
         {p.unit.toLowerCase()}
       </p>
       <label>
-        New rate per {p.unit.toLowerCase()} (INR)
+        New rate per {p.unit.toLowerCase()} (INR) {!p.rate && <small>Optional while the rate is pending</small>}
         <input
-          required
+          required={!!p.rate && !clearRate}
+          disabled={busy || clearRate}
           inputMode="decimal"
-          data-field-state={!value.trim()?"missing":validPrice(value)?"filled":"invalid"} placeholder="Enter selling rate"
+          data-field-state={clearRate || !value.trim() && !p.rate ? "optional" : !value.trim() ? "missing" : validPrice(value.trim()) ? "filled" : "invalid"} placeholder="Enter selling rate"
           value={value}
           onChange={(e) => V(e.target.value)}
         />
       </label>
-      <label>MRP per {p.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={mrp.trim()?(validPrice(mrp.trim())?"filled":"invalid"):"optional"} value={mrp} onChange={event=>M(event.target.value)}/></label>
-      {aboveMrp(value,mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
+      {!!p.rate && <label className="check"><input type="checkbox" checked={clearRate} disabled={busy}
+        onChange={event => { setClearRate(event.target.checked); E(""); }} /> Clear selling rate</label>}
+      <label>MRP per {p.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" disabled={busy} data-field-state={mrp.trim()?(validPrice(mrp.trim())?"filled":"invalid"):"optional"} value={mrp} onChange={event=>M(event.target.value)}/></label>
+      {!clearRate && aboveMrp(value,mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
       {!!p.mrpHistory?.length&&<details><summary>MRP history</summary>{p.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
       {p.history.length > 0 && (
         <details>

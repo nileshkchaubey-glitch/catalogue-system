@@ -216,7 +216,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>
         <label className="check"><input type="checkbox" checked={remember} onChange={event => {setRemember(event.target.checked);setDirty(true)}} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
-          <label>Size, Unit, Purchase, Selling, optional MRP, optional Brand (tab-separated)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
+          <label>Size, Unit, Purchase, Selling, MRP, Brand, SKU, Items per Pack, Packs per Carton (tab-separated; trailing fields optional)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={async () => { if (await confirmAction("Clear the unapplied pasted variant rows?")) setPaste(""); }}>Clear pasted rows</button>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
         </details>

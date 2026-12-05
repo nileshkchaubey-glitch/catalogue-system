@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readSheet } from "read-excel-file/node";
 import writeExcelFile from "write-excel-file/node";
-import { excelColumns, productsSheet } from "../../src/catalogue-excel.ts";
+import { fullExcelColumns, productsSheet } from "../../src/catalogue-excel.ts";
 import { createLocalFixture, owners } from "./local-fixture.mjs";
 import { launchChromium, waitFor } from "./chromium.mjs";
 
@@ -42,8 +42,8 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   await page.click(button("Catalogue Excel"));
   await waitFor(() => page.visible(dialog), "Excel dialog");
   const data = [
-    excelColumns,
-    [null, null, "Imported test tray", "Silver foil containers", "250 ml", "Pack", 4, 8.99],
+    fullExcelColumns,
+    [null, null, "Imported test tray", "Silver foil containers", "250 ml", "Pack", 4, 8.99, null, null, 25, 12, "0005"],
     [null, null, "Imported test tray", "Silver foil containers", "500 ml", "Pack", null, 12],
   ].map(row => row.map(value => value == null ? null : { value, type: typeof value === "number" ? Number : String }));
   const file = await writeExcelFile(data, { sheet: productsSheet }).toBuffer();
@@ -64,6 +64,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   const imported = app.rows.get(owner.id).document.families[0];
   assert.equal(imported.name, "Imported test tray");
   assert.deepEqual(imported.variants.map(v => v.rate), ["8.99", "12.00"]);
+  assert.deepEqual([imported.variants[0].sku, imported.variants[0].itemsPerPack, imported.variants[0].packsPerCarton], ["0005", 25, 12]);
 
   await page.click(button("More"));
   await page.click(button("Catalogue Excel"));
@@ -77,6 +78,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
   assert.equal(exported[1][0], imported.id);
   assert.equal(exported[1][1], imported.variants[0].id);
   assert.equal(exported[1][7], 8.99);
+  assert.equal(exported[1][12], "0005");
   await page.key("Escape");
   await waitFor(async () => !(await page.visible(dialog)), "Excel dialog closed");
 

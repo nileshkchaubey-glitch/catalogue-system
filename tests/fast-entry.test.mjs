@@ -56,3 +56,12 @@ test("private entry distinguishes required names and optional SKU, rates and MRP
     rows: [{ ...newRow(), sku: "qa-001" }],
   }, at), /SKU is already used/);
 });
+
+test("variant paste carries SKU and verified packing quantities without conversion", () => {
+  const rows = parseVariantPaste("Large\tPack\t\t18\t20\tSample Brand\t0005\t12\t9", "Piece");
+  const result = prepareNewProduct(workspace, { ...newEntry("Trays"), name: "Sample carton", rows }, at);
+  const [variant] = result.families[0].variants;
+  assert.deepEqual([variant.sku, variant.itemsPerPack, variant.packsPerCarton, variant.rate, variant.ready],
+    ["0005", 12, 9, "18.00", false]);
+  assert.throws(() => parseVariantPaste("Large\tPack\t\t\t\t\t0005\t0", "Piece"), /Row 1: Items per Pack/);
+});

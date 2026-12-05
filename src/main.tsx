@@ -66,6 +66,7 @@ import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
 import { mrpFields } from "../shared/mrp.mjs";
 import { SmartDashboard } from "./smart-dashboard";
 import { usePrivateNotes } from "./use-private-notes";
+import { conflictingSku } from "./editor";
 import { duplicateProduct } from "./product-actions";
 import { ProductMenu } from "./features/catalogue-browser/ProductActions";
 import { ArchiveProducts } from "./features/catalogue-browser/ArchiveProducts";
@@ -76,7 +77,7 @@ import "./styles/workspace.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }
-  | { kind: "collection"; current?: string; copyFrom?: string; draftId?: string }
+  | { kind: "collection"; current?: string; copyFrom?: string; draftId?: string; familyIds?: string[] }
   | { kind: "snapshot"; id?: string }
   | { kind: "customer"; c?: Customer }
   | { kind: "customer-history"; customerId: string }
@@ -701,7 +702,7 @@ function App({ profile, signOut, checkSession }: {
             review={(family,readyVariantId) => open({kind:"product",family,readyVariantId,drawer:true})}
             bulkRates={ids=>open({kind:"rate-grid",variantIds:ids})}
             rates={family => open({kind:"rate-grid",variantIds:family.variants.map(v=>v.id)})}
-            newProduct={() => open({kind:"fast-entry"})} createCollection={() => open({kind:"collection"})}
+            newProduct={() => open({kind:"fast-entry"})} createCollection={familyIds => open({kind:"collection",familyIds})}
             manageCollection={name => open({kind:"collection",current:name})}
             duplicateCollection={name=>open({kind:"collection",copyFrom:name})}
             editCollectionDraft={draftId=>open({kind:"collection",draftId})}
@@ -1026,14 +1027,8 @@ function App({ profile, signOut, checkSession }: {
               selectedCollection={entryCollection}
               cancel={() => void closeDialog()}
               onSave={async (family, nextDepartments, collections, departmentOrder) => {
-                const usedSkus = new Set(data.families.filter(item => item.id !== family.id)
-                  .flatMap(item => item.variants).flatMap(item => item.sku ? [item.sku.toLowerCase()] : []));
-                for (const variant of family.variants) {
-                  if (!variant.sku) continue;
-                  const key = variant.sku.toLowerCase();
-                  if (usedSkus.has(key)) throw Error(`The SKU ${variant.sku} is already in use.`);
-                  usedSkus.add(key);
-                }
+                const conflict = conflictingSku(data.families, [family]);
+                if (conflict) throw Error("The SKU " + conflict.sku + " is already in use.");
                 await save(
                   {
                     ...data,
@@ -1061,7 +1056,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "collection" && (
             <CollectionBuilder
               current={modal.current}
-              copyFrom={modal.copyFrom} draftId={modal.draftId}
+              copyFrom={modal.copyFrom} draftId={modal.draftId} initialFamilyIds={modal.familyIds}
               workspace={data}
               formRef={productForm}
               close={()=>D(null)} cancel={()=>void closeDialog()}

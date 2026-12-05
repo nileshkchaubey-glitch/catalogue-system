@@ -10,7 +10,7 @@ checks off steps as you work. After completion, **Show guide** brings it back.
 2. **Set a selling rate.** Open **Rates** and choose **Update rates**. Enter
    a positive selling rate for each size you sell. Review and confirm the
    changes. For purchase-cost markup, use **More → Apply markup to rates**.
-   It lists only the sizes in the current search. Check the scope and preview,
+   It uses the current filter and the selected variants, when applicable. Check the scope and preview,
    then choose **Confirm markup** to apply it.
 3. **Add a customer.** Open **Customers** and choose **Add customer**. Enter
    the name and WhatsApp number. Tick the permission box if the customer
@@ -29,7 +29,7 @@ Use **Mark sent** after you send the message. The guide counts the first
 recorded preparation, even after the link expires or is revoked. Link activity
 shows the latest 100 prepared links.
 
-## Advanced workspace (released in Worker 11)
+## Existing workspace tools
 
 - **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Use Device notes for notes stored in this browser. Open Synced notes and choose Save to access notes on another signed-in device. Copy existing device notes manually. Dashboard layout preferences stay on the browser where you set them.
 - **Visual product board:** derived readiness stages reflect actual product records. Use Quick Edit or the product editor to complete missing details; moving a card cannot make a size Ready.
@@ -38,4 +38,10 @@ shows the latest 100 prepared links.
 - **AI-assisted import:** guided TSV supports reviewed product rows, including brand and MRP. Source evidence review uses the original file checksum and a matching JSON proposal. For PDF files the manual prompt asks for actual page references. Review every locator and unknown field; the checksum is file identity, not accuracy. Approve private drafts explicitly.
 - **AI Provider Manager:** select a preferred profile and inspect configuration/usage status. A preference is not activation. The AWS synthetic-image pilot is disabled by default and requires verified temporary credentials, an approved synthetic source, an active Free Plan and a quota reservation. Gemini and OpenAI are not activated. No API keys belong in the browser. Automatic PDF extraction is not implemented.
 
-These workspace improvements are included in the last verified live release. The designated TEST contact and guest link feature is a separate local candidate, not live. See [current status](CURRENT_STATUS.md) before making deployment decisions.
+## Development candidate
+
+- **Excel and bulk entry:** use Catalogue Excel to download or upload the Products workbook. Keep both IDs when updating existing rows. SKU cells use text to retain leading zeros. The workbook can contain up to 20,000 rows and an import can review up to 2,000 changed variants. Existing optional values are preserved when their cells are blank. Fast Entry can paste SKU and both verified packing quantities with the variant rows.
+- **Rates and photos:** edit MRP for a variant with a pending selling rate. To clear a saved selling rate, select **Clear selling rate** and confirm. The previous rate history is retained. A size that loses its last effective photo returns to Draft.
+- **Collection and customer selection:** select products and choose **Create collection from selection** to open the existing builder. The collection uses whole products and its buyer link includes Ready sizes. To select exact sizes for one customer, open their buying list, filter Ready variants or add the matching Ready variants, then save and preview before preparing a link.
+
+See [current status](CURRENT_STATUS.md) for the deployed version and the release candidate.

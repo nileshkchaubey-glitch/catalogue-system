@@ -585,7 +585,8 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
       await waitFor(() => page.visible(element(list)), "buying list dialog");
       if (!index) {
         const boxes = list + " label.sizebox input";
-        await page.click(element(boxes));
+        await page.click(button("Add 1 Ready variant", list));
+        assert.deepEqual(await page.evaluate("Array.from(document.querySelectorAll(" + JSON.stringify(boxes) + ")).map(item=>item.checked)"), [true,false]);
         await page.click("document.querySelectorAll(" + JSON.stringify(boxes) + ")[1]");
         await page.click(button("Save buying list", list));
         await page.click(button("Confirm", "dialog[data-confirm]"));

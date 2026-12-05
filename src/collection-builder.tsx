@@ -29,11 +29,12 @@ function Lane({id,title,count,children,busy}:{id:string;title:string;count:numbe
 }
 
 type DraftIntent = "save" | "publish" | "remove";
-export function CollectionBuilder({workspace,current,copyFrom,draftId,onSave,onDraftAction,onShare,close,cancel,formRef}: {
+export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFamilyIds,onSave,onDraftAction,onShare,close,cancel,formRef}: {
   workspace: Workspace;
   current?: string;
   copyFrom?: string;
   draftId?: string;
+  initialFamilyIds?: string[];
   onSave: (name:string,ids:string[])=>Promise<void>;
   onDraftAction: (intent:DraftIntent,name:string,ids:string[])=>Promise<void>;
   onShare?: (name:string)=>void;
@@ -45,7 +46,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,onSave,onD
  const isDraft = !!(copyFrom || draftId);
  const [initialName] = useState(() => item?.name ?? (copyFrom ? collectionCopyName(workspace,copyFrom) : current || ""));
  const [initial] = useState(() => item?.familyIds ??
-   ((current || copyFrom) ? orderedCollectionFamilies(workspace,(current || copyFrom)!).map(f => f.id) : []));
+   ((current || copyFrom) ? orderedCollectionFamilies(workspace,(current || copyFrom)!).map(f => f.id) : initialFamilyIds ?? []));
  const [name,N] = useState(initialName);
  const [ids,I] = useState(initial);
  const [find,F]=useState("");const [category,C]=useState("");const [readyOnly,R]=useState(false);
@@ -57,10 +58,10 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,onSave,onD
  const byId=new Map(workspace.families.map(f=>[f.id,f]));
  const selected=ids.flatMap(id=>{const family=byId.get(id);return family?[family]:[]});
  const selectedIds = new Set(ids);
- const available=workspace.families.filter(f=>!selectedIds.has(f.id)&&(!category||f.category===category)&&(!readyOnly||f.variants.some(v=>v.ready))&&[f.name,f.category,...f.variants.flatMap(v=>[v.brand||"",v.variant])].join(" ").toLowerCase().includes(find.trim().toLowerCase()));
+ const available=workspace.families.filter(f=>!selectedIds.has(f.id)&&(!category||f.category===category)&&(!readyOnly||f.variants.some(v=>v.ready))&&[f.name,f.category,...f.variants.flatMap(v=>[v.brand||"",v.variant,v.sku||""])].join(" ").toLowerCase().includes(find.trim().toLowerCase()));
  const buyerItems=selected.flatMap(variantsOf).filter(v=>v.ready);
  const unavailable = ids.length - selected.length;
- const dirty = !!copyFrom || name !== initialName || ids.length !== initial.length || ids.some((id,index)=>id!==initial[index]);
+ const dirty = !!copyFrom || !!initialFamilyIds?.length || name !== initialName || ids.length !== initial.length || ids.some((id,index)=>id!==initial[index]);
  function move(id: string, to: string, restoreFocus = false) {
   const adding = to === "builder-selected";
   if (adding === selectedIds.has(id)) return;
@@ -124,6 +125,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,onSave,onD
  const activeFamily=workspace.families.find(f=>f.id===active);
  return <form className="collection-builder fields" ref={formRef} noValidate onSubmit={e=>{e.preventDefault();void submit()}} data-dirty={dirty} data-working={busy}>
    <div className="builder-intro"><div><p className="smart-eyebrow">VISUAL CATALOGUE BUILDER</p><h2>Assemble your collection</h2><p>Drag products into or out of your collection, or use Add and Remove. Only verified sizes appear in buyer links.</p></div><div className="builder-counts"><span>{selected.length} products</span><span data-tone="success">{buyerItems.length} ready sizes</span></div></div>
+   {!!initialFamilyIds?.length && <p>The selection adds whole products. Review their Ready sizes before preparing a buyer link.</p>}
    {isDraft && <p data-tone="pending">Private draft. Buyers can view Ready products in this collection after you publish it.</p>}
    {!!unavailable && <div className="top-actions"><p role="status">{unavailable} unavailable {unavailable === 1 ? "product" : "products"} in this draft.</p>
      <button type="button" className="secondary" disabled={busy} onClick={()=>I(ids.filter(id=>byId.has(id)))}>Remove unavailable products</button></div>}
@@ -138,7 +140,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,onSave,onD
      onDragEnd={end} onDragCancel={stopDrag}>
     <div className="builder-layout">
      <Lane id="builder-library" title="Product library" count={available.length} busy={busy}>
-      <div className="builder-filter"><input aria-label="Find products" placeholder="Search product, brand or size" value={find} onChange={e=>{F(e.target.value);L(24)}}/><select aria-label="Filter builder category" value={category} onChange={e=>{C(e.target.value);L(24)}}><option value="">All categories</option>{Object.values(workspace.departments).flat().map(c=><option key={c}>{c}</option>)}</select><label className="check"><input type="checkbox" checked={readyOnly} onChange={e=>{R(e.target.checked);L(24)}}/>Ready products only</label></div>
+      <div className="builder-filter"><input aria-label="Find products" placeholder="Search product, brand, size or SKU" value={find} onChange={e=>{F(e.target.value);L(24)}}/><select aria-label="Filter builder category" value={category} onChange={e=>{C(e.target.value);L(24)}}><option value="">All categories</option>{Object.values(workspace.departments).flat().map(c=><option key={c}>{c}</option>)}</select><label className="check"><input type="checkbox" checked={readyOnly} onChange={e=>{R(e.target.checked);L(24)}}/>Ready products only</label></div>
       <div className="builder-list">{available.slice(0,limit).map(f=><ProductCard key={f.id} family={f} selected={false} departments={workspace.departments} busy={busy} move={()=>move(f.id,"builder-selected",true)}/>)}
       {!available.length&&<div className="smart-empty">No matching products. Drop selected products here to remove them.</div>}</div>
       <div className="top-actions"><button type="button" className="secondary" disabled={busy||!available.length} onClick={()=>I(old=>[...new Set([...old,...available.map(f=>f.id)])])}>Add all matches</button>{available.length>limit&&<button type="button" className="secondary" onClick={()=>L(x=>x+24)}>Show more</button>}</div>

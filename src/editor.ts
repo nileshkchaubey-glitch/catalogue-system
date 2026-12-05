@@ -9,12 +9,52 @@ type PreparedFamily = { family: Family } | { error: string; variantId?: string }
 
 export const validSku = (value: string) => /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(value);
 
+// Validate new assignments against the final catalogue, allowing an unchanged
+// legacy SKU and edits that move a SKU between variants in one transaction.
+export function conflictingSku(current: Family[], updates: Family[]) {
+  const revised = new Map(updates.map(family => [family.id, family]));
+  const prior = new Map<string, string>();
+  const counts = new Map<string, number>();
+  const count = (family: Family) => {
+    for (const variant of family.variants) {
+      const sku = variant.sku?.toLowerCase();
+      if (sku) counts.set(sku, (counts.get(sku) ?? 0) + 1);
+    }
+  };
+  for (const family of current) {
+    if (!revised.has(family.id)) count(family);
+    else for (const variant of family.variants) {
+      if (variant.sku) prior.set(variant.id, variant.sku.toLowerCase());
+    }
+  }
+  for (const family of updates) count(family);
+  for (const family of updates) for (const variant of family.variants) {
+    const sku = variant.sku;
+    if (!sku) continue;
+    const key = sku.toLowerCase();
+    if (prior.get(variant.id) !== key && (counts.get(key) ?? 0) > 1) {
+      return { variantId: variant.id, sku };
+    }
+  }
+}
+
+export function updateFamilyPhotos(family: Family, next: Family): Family {
+  const before = new Map(family.variants.map(variant => [variant.id, variant]));
+  return {
+    ...next,
+    variants: next.variants.map(variant =>
+      variant.ready && (!effectiveMedia(next, variant).photo ||
+        brandNeedsReview(family, before.get(variant.id), next, variant)) ? { ...variant, ready: false } : variant),
+  };
+}
+
 export function prepareFamily(family: Family, original: Family | undefined, at: string): PreparedFamily {
   const name = family.name.trim();
   if (!name) return { error: "Product name is required." };
   if (!english(name)) return { error: "Enter the product name in English." };
 
   const sizes = new Set<string>();
+  const skus = new Set<string>();
   for (const item of family.variants) {
     const size = item.variant.trim().toLowerCase();
     const key = variantKey(item);
@@ -39,8 +79,11 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
     if (error) return { error, variantId: item.id };
     if (item.sku && !validSku(item.sku))
       return { error: "Use up to 64 letters, numbers, dots, slashes, dashes or underscores for the SKU.", variantId: item.id };
-    if (item.sku && family.variants.some(other => other.id !== item.id && other.sku?.toLowerCase() === item.sku?.toLowerCase()))
-      return { error: "This SKU is already used by another variant.", variantId: item.id };
+    if (item.sku) {
+      const key = item.sku.toLowerCase();
+      if (skus.has(key)) return { error: "This SKU is already used by another variant.", variantId: item.id };
+      skus.add(key);
+    }
     if (item.piecesPerUnit !== undefined && (item.unit === "Piece" || !Number.isInteger(item.piecesPerUnit) ||
         item.piecesPerUnit < 1 || item.piecesPerUnit > 999999))
       return { error: "Enter the verified number of pieces per selling unit, from 1 to 999999.", variantId: item.id };
@@ -49,12 +92,13 @@ export function prepareFamily(family: Family, original: Family | undefined, at: 
     sizes.add(key);
   }
 
+  const originals = new Map(original?.variants.map(variant => [variant.id, variant]));
   return {
     family: {
       ...family,
       name,
       variants: family.variants.map((item) => {
-        const prior = original?.variants.find(({ id }) => id === item.id);
+        const prior = originals.get(item.id);
         const previous = prior?.rate ?? "";
         const rate = normalizeRate(item.rate, previous);
         const { mrp, mrpHistory: _history, brand, ...details } = item;

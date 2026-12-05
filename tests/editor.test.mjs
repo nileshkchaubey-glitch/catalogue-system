@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { prepareFamily } from "../src/editor.ts";
+import { conflictingSku, prepareFamily, updateFamilyPhotos } from "../src/editor.ts";
 import { markedUp } from "../src/pricing.ts";
 
 const at = "2026-02-01T00:00:00.000Z";
@@ -64,4 +64,23 @@ test("Markup rounds to paise and rejects invalid or oversized selling prices", (
   assert.equal(markedUp("", "10"), "");
   assert.equal(markedUp("6", "-1"), "");
   assert.equal(markedUp("99999999.99", "10"), "");
+});
+
+test("photo removal demotes only variants without an effective photo", () => {
+  const independent = { ...size, id: "size-with-photo", variant: "Medium", overridePhoto: photo };
+  const family = { ...sample, variants: [size, independent] };
+  const next = updateFamilyPhotos(family, { ...family, photo: "" });
+  assert.equal(next.variants[0].ready, false);
+  assert.strictEqual(next.variants[1], independent);
+  assert.ok(prepareFamily(next, family, at).family);
+});
+
+test("SKU conflicts apply to new assignments and permit an atomic SKU exchange", () => {
+  const first = { ...sample, variants: [{ ...size, sku: "0012" }] };
+  const second = { ...sample, id: "second", variants: [{ ...size, id: "second-small", sku: "0034" }] };
+  const assign = (family, sku) => ({ ...family, variants: [{ ...family.variants[0], sku }] });
+  assert.deepEqual(conflictingSku([first, second], [assign(first, "0034")]), { variantId: size.id, sku: "0034" });
+  assert.equal(conflictingSku([first, second], [assign(first, "0034"), assign(second, "0012")]), undefined);
+  const legacy = assign(second, "0012");
+  assert.equal(conflictingSku([first, legacy], [{ ...first, name: "Updated title" }]), undefined);
 });

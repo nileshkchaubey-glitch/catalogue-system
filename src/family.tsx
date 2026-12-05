@@ -6,9 +6,9 @@ import { NameSuggestion } from "./features/product-entry/NameSuggestion";
 import { useEntryFieldFeedback } from "./features/product-entry/field-feedback";
 import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
-import { effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
+import { effectiveMedia } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
-import { prepareFamily, validSku } from "./editor";
+import { prepareFamily, updateFamilyPhotos, validSku } from "./editor";
 import { duplicateVariant } from "./product-actions";
 import { MoreMenu } from "./ui";
 import { markedUp, normalizeRate, validPrice } from "./pricing";
@@ -194,12 +194,17 @@ export function FamilyForm({
     set({ ...f, variants });
     select(variants[Math.min(variantIndex, variants.length - 1)].id);
   }
+  function setSizePhoto(variantId: string, overridePhoto: string) {
+    set(old => updateFamilyPhotos(old, {
+      ...old, variants: old.variants.map(item => item.id === variantId ? { ...item, overridePhoto } : item),
+    }));
+  }
   async function upload(file: File | undefined, variantId: string) {
     if (!file || busy) return;
     B(true);
     E("");
     try {
-      patchVariant(variantId, { overridePhoto: await uploadImage(file, profileId), ...(f.variants.find(item=>item.id===variantId)?.brand?{ready:false}:{}) });
+      setSizePhoto(variantId, await uploadImage(file, profileId));
     } catch (e) {
       E((e as Error).message);
     } finally {
@@ -321,15 +326,11 @@ export function FamilyForm({
         <Gallery
           profileId={profileId}
           pictures={[f.photo, ...f.gallery].filter(Boolean)}
-          change={([photo = "", ...gallery]) => set(old=>{
-            const next={...old,photo,gallery};return {...next,variants:next.variants.map(item=>brandNeedsReview(old,item,next,item)?{...item,ready:false}:item)};
-          })}
+          change={([photo = "", ...gallery]) => set(old => updateFamilyPhotos(old, { ...old, photo, gallery }))}
           busy={busy}
           setBusy={B}
         />
-        <BrandGallery brands={f.variants.map(item=>item.brand??"")} sets={f.brandImages} profileId={profileId} busy={busy} setBusy={B} change={brandImages=>set(old=>{
-          const next={...old,brandImages};return {...next,variants:next.variants.map(item=>brandNeedsReview(old,item,next,item)?{...item,ready:false}:item)};
-        })}/>
+        <BrandGallery brands={f.variants.map(item=>item.brand??"")} sets={f.brandImages} profileId={profileId} busy={busy} setBusy={B} change={brandImages => set(old => updateFamilyPhotos(old, { ...old, brandImages }))}/>
         <details className="fold">
           <summary>
             Buyer collections <small>{f.collections.length} selected</small>
@@ -408,7 +409,7 @@ export function FamilyForm({
                 value={v.variant}
                 placeholder={f.variants.length>1?"Enter size":"Optional for a single size"}
                 onChange={(e) =>
-                  patchVariant(v.id, { variant: e.target.value, ...(v.brand?{ready:false}:{}) })
+                  patchVariant(v.id, { variant: e.target.value, ready: false })
                 }
               />
             </label>
@@ -487,8 +488,8 @@ export function FamilyForm({
                 className="link"
                 type="button"
                 onClick={async () => {
-                  if (await confirmAction("Replace this size photo with the shared cover?"))
-                    patchVariant(v.id, { overridePhoto: "", ...(v.brand?{ready:false}:{}) });
+                  if (await confirmAction("Use the inherited photo for this size? A size without a photo returns to Draft."))
+                    setSizePhoto(v.id, "");
                 }}
               >
                 Use shared photo

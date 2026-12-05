@@ -19,7 +19,11 @@ test("collection builder drag, touch fallback, ready-only preview and saved shar
    await page.focus(el("input[name=email]"));await page.type(owner.email);
    await page.focus(el("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));await waitFor(()=>page.visible(button("Catalogue builder")),"workspace");
-   await page.click(button("Catalogue builder"));await waitFor(()=>page.visible(el(".collection-builder")),"builder");
+   if (mobile) {
+     await page.click(el('label.catalogue-selection:has(input[aria-label='+JSON.stringify("Select "+base.name)+'])'));
+     await page.click(button("Create collection from selection"));
+   } else await page.click(button("Catalogue builder"));
+   await waitFor(()=>page.visible(el(".collection-builder")),"builder");
    const name="Builder "+(mobile?"mobile":"desktop");
    await page.focus(el(".collection-builder input[placeholder='Enter collection name']"));await page.type(name);
    const readyDrag='button[aria-label='+JSON.stringify("Drag "+base.name)+']';
@@ -28,7 +32,7 @@ test("collection builder drag, touch fallback, ready-only preview and saved shar
      await page.drag(el(readyDrag),el(".builder-lane:nth-child(2)"));
      await waitFor(()=>page.evaluate("document.querySelectorAll('.builder-lane:nth-child(2) .builder-product').length===1"),"drag staged");
    }else{
-     await page.click(el('button[aria-label='+JSON.stringify("Add "+base.name)+']'));
+     assert.equal(await page.evaluate("document.querySelector('.builder-lane:nth-child(2) .builder-product').dataset.familyId"),base.id);
    }
    assert.equal(app.rows.get(owner.id).document.collections.includes(name),false);
    await page.click(el('button[aria-label="Add Second verified product"]'));

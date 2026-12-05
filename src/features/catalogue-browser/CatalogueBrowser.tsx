@@ -21,7 +21,7 @@ type Props = {
   review: (family: Family, readyVariantId: string) => void;
   productActions: ProductActions;
   rates: (family: Family) => void; bulkRates:(ids:string[])=>void; newProduct: () => void;
-  createCollection: () => void; manageCollection: (name: string) => void;
+  createCollection: (familyIds?: string[]) => void; manageCollection: (name: string) => void;
   openCollection: (name: string) => void;
   duplicateCollection: (name: string) => void;
   editCollectionDraft: (id: string) => void;
@@ -111,7 +111,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
             <button className="secondary" type="button" aria-label="Cards view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={17} aria-hidden="true" /> Cards</button>
           </div>
         </div>
-      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections{draftTiles.length > 0 && ` · ${draftTiles.length} private drafts`}</small><button type="button" className="secondary" disabled={!loaded} onClick={createCollection}>Create collection</button></div>}
+      </> : <div className="catalogue-toolbar-end"><small aria-live="polite">{tiles.length} collections{draftTiles.length > 0 && ` · ${draftTiles.length} private drafts`}</small><button type="button" className="secondary" disabled={!loaded} onClick={() => createCollection()}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
       {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
@@ -121,6 +121,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
           <button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:families.map(f=>f.id)})} disabled={active.length===families.length} title="Select all matching products, including products further down the list">Select filtered</button>
           {active.length > 0 && <><button type="button" className="secondary" onClick={()=>setSelectionState({key:scopeKey,ids:[]})}>Clear selection</button>
           <button type="button" className="primary" disabled={!selectedVariantIds.length} onClick={()=>bulkRates(selectedVariantIds)}>Update selected rates ({active.length})</button>
+          <button type="button" className="secondary" onClick={() => createCollection(active.map(family => family.id))}>Create collection from selection</button>
           {productActions.archive&&<button type="button" className="secondary" onClick={()=>productActions.archive?.(active.map(f=>f.id))}>Archive selected products ({active.length})</button>}</>}
         </div>
         {active.length > 0 && <small>Selection includes {active.length} of {families.length} matching products. Rate updates include {selectedVariantIds.length} matching variants.{filters.brand&&productActions.archive?" Archiving applies to entire products, including other brands.":""}</small>}
@@ -175,6 +176,6 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
       <b>{draft.name}</b>
       <small data-tone="pending">Private draft · {draft.familyIds.length} selected {draft.familyIds.length === 1 ? "product" : "products"}</small>
       <button type="button" className="link" aria-label={`Edit private draft ${draft.name}`} onClick={() => editCollectionDraft(draft.id)}>Edit private draft</button>
-    </article>)}</div> : <div className="empty panel"><Package size={32} aria-hidden="true" /><p>{query.trim() ? "No collections match this search." : "No collections yet."}</p><button type="button" className="secondary" onClick={query.trim() ? () => setQuery("") : createCollection}>{query.trim() ? "Clear search" : "Create collection"}</button></div>}
+    </article>)}</div> : <div className="empty panel"><Package size={32} aria-hidden="true" /><p>{query.trim() ? "No collections match this search." : "No collections yet."}</p><button type="button" className="secondary" onClick={query.trim() ? () => setQuery("") : () => createCollection()}>{query.trim() ? "Clear search" : "Create collection"}</button></div>}
   </section>;
 }
