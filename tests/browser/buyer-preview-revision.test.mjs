@@ -32,7 +32,7 @@ test("fresh buyer preview requires a new snapshot after a Ready product edit on 
       const originalName = row().document.families[0].name;
       const originalRevision = row().revision;
       await ownerView.click(button("Send"));
-      await ownerView.click(button("Preview buyer view"));
+      await ownerView.click(button("Preview"));
       await waitFor(() => ownerView.evaluate(includes(preview, originalName)), "original buyer preview");
       await ownerView.click(button("Prepare link"));
       await waitFor(() => ownerView.visible(button("Copy link")), "original handoff");
@@ -55,7 +55,7 @@ test("fresh buyer preview requires a new snapshot after a Ready product edit on 
       await waitFor(() => ownerView.evaluate(includes(query(".share-workflow"), "The earlier prepared snapshot is in Link activity")), "earlier snapshot separated from handoff");
       assert.equal(await ownerView.evaluate(includes(query(".link-activity"), "Earlier prepared snapshot")), true);
       assert.equal(await ownerView.visible(preview), false);
-      await ownerView.click(button("Preview buyer view"));
+      await ownerView.click(button("Preview"));
       await waitFor(() => ownerView.evaluate(includes(preview, updatedName)), "fresh buyer preview shows updated Ready product");
       assert.equal(await ownerView.visible(query(".prepared-link")), false);
       assert.equal(await ownerView.visible(query(".share-whatsapp")), false);

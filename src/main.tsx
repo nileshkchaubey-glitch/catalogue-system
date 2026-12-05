@@ -78,6 +78,7 @@ import "./styles/dashboard.css";
 import "./styles/workspace.css";
 import "./styles/photo-entry.css";
 import "./styles/mobile-workspace.css";
+import "./styles/rates-send.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }
@@ -613,7 +614,7 @@ function App({ profile, signOut, checkSession }: {
             <div className="heading">
               <div>
                 <h1 ref={workspaceHeading} tabIndex={-1}>{labels.send}</h1>
-                <p>Prepare a catalogue or quotation link for a buyer.</p>
+                <p>Share a catalogue or quotation.</p>
               </div>
             </div>
             <div className="send-panel">

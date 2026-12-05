@@ -1,4 +1,5 @@
 import { labels } from "./labels";
+import { Eye, Link2, Info } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fullCatalog, money } from "./model";
 import type { Family, Workspace } from "./model";
@@ -415,28 +416,26 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             {[1, 3, 7, 30].map(day => <option key={day} value={day}>{day} {day === 1 ? labels.shares.day : labels.shares.days}</option>)}
           </select></label>
         </div>
-        <p className="muted">{isCustomerList
-          ? "This rate-free link is associated with the chosen customer. Anyone holding the link can open it while valid; it does not authenticate the recipient."
-          : isQuote ? labels.shares.quoteAccess : labels.shares.collectionAccess}</p>
+        <p className="muted share-access-note"><Info size={16} aria-hidden="true"/><span>{isCustomerList
+          ? "No rates. Anyone with the active link can open it. The link does not verify identity."
+          : isQuote ? labels.shares.quoteAccess : labels.shares.collectionAccess}</span></p>
         {recipient && <div className="fields sizebox"><strong>{recipient.name} · number ending {recipient.phone.slice(-4)}</strong>
           <p>{eligibleCount} Ready variants · {savedCount - eligibleCount} excluded (Draft or unavailable)</p>
           <small>Preview the exact saved selection before preparing. Photos and rates are not included in this mode.</small></div>}
         {!isQuote && !isCustomerList && <>
           <label className="check share-photo-option">
             <input type="checkbox" checked={withPhotos} disabled={busy} onChange={event => changePhotoMode(event.target.checked)} />
-            Include product photos
+            Include photos
           </label>
-          {withPhotos && <p className="muted">Every verified size needs a saved product photo. Up to {maxBuyerPhotos} unique
-            thumbnails and {maxBuyerPhotoChars.toLocaleString("en-IN")} encoded characters fit in a link.
-            Copies buyers receive or save cannot be recalled.</p>}
+          {withPhotos && <p className="muted share-photo-note">Each Ready size needs a saved photo. Up to {maxBuyerPhotos} different photos. Buyers may keep copies even after you revoke the link.</p>}
         </>}
-        {eligibility && <div className="fields sizebox" aria-label="Selected collection eligibility">
+        {eligibility && <div className="fields share-selection-summary" aria-label="Selected collection eligibility">
           <strong className="share-collection-name">{selectionId}</strong>
-          <p role="status"><strong>{eligibility.ready} eligible sizes</strong> · {eligibility.members} member {eligibility.members === 1 ? "product" : "products"}</p>
-          {!eligibility.members ? <p>{selectionId === fullCatalog ? "The catalogue is empty." : "This collection has no member products. Add products in the collection builder."}</p> :
-            eligibility.draft > 0 && <p>{eligibility.draft} Draft · {eligibility.missingPhoto} missing a photo · {eligibility.photoReview} awaiting Ready review</p>}
+          <p role="status" className="share-counts"><strong data-tone={eligibility.ready?"success":"missing"}>{eligibility.ready} Ready {eligibility.ready===1?"size":"sizes"}</strong><span>{eligibility.members} {eligibility.members===1?"product":"products"}</span></p>
+          {!eligibility.members ? <p>{selectionId === fullCatalog ? "The catalogue is empty." : "No products in this collection. Add products in the builder."}</p> :
+            eligibility.draft > 0 && <p className="share-draft-summary">{eligibility.draft} {eligibility.draft===1?"draft":"drafts"} not shared{eligibility.missingPhoto>0?` · ${eligibility.missingPhoto} missing a photo`:""}{eligibility.photoReview>0?` · ${eligibility.photoReview} need review`:""}</p>}
           {eligibility.draft > 0 && <details className="fold">
-            <summary>Review matching Draft sizes</summary>
+            <summary>Review drafts</summary>
             <ul>{eligibility.review.slice(reviewPageIndex * reviewPageSize, (reviewPageIndex + 1) * reviewPageSize)
               .map(({ family, variant, reason }) => <li key={variant.id}>
                 {[family.name, variant.brand, variant.variant || variant.unit].filter(Boolean).join(" · ")} · {reason}
@@ -450,10 +449,10 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
           </details>}
         </div>}
         {content.issue && <p role="status" className="status-message" data-tone="missing">{content.issue}</p>}
-        <div className="top-actions">
-          <button type="button" className="secondary" disabled={busy || !!content.issue} onClick={() => void previewBuyer()}>Preview buyer view</button>
+        <div className="top-actions share-actions">
+          <button type="button" className="secondary" aria-label="Preview buyer view" disabled={busy || !!content.issue} onClick={() => void previewBuyer()}><Eye size={16} aria-hidden="true"/>Preview</button>
           <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue || (isCustomerList && !viewed)}>
-            {currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
+            <Link2 size={16} aria-hidden="true"/>{currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
           </button>
         </div>
       </form>

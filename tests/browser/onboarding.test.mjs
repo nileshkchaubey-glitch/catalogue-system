@@ -254,7 +254,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Send", ".rail"));
   const [quote] = app.rows.get(fixtureOwner.id).document.quoteSnapshots;
   await select(page, ".send-page select", "quote:" + quote.id);
-  assert.equal(await page.visible(text("The recipient comes from the confirmed quotation.")), true);
+  assert.equal(await page.visible(text("For the quoted customer.")), true);
   await page.click(button("Prepare link", ".send-page"));
   await waitFor(() => page.visible(button("Copy link", ".send-page")), "quotation link prepared");
   const quoteShare = app.shares.get(fixtureOwner.id)[0];
@@ -597,7 +597,7 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
       await waitFor(() => page.visible(element(".send-page")), "selected send view");
       assert.equal(await page.evaluate(element(".share-workflow select") + ".value"), "customer:" + customer.id);
       assert.equal(await page.evaluate("(" + button("Prepare link", ".share-workflow", false) + ").disabled"), true);
-      await page.click(button("Preview buyer view", ".share-workflow"));
+      await page.click(button("Preview", ".share-workflow"));
       await waitFor(() => page.visible(element('[aria-label="Buyer preview"]')), "preview ready");
       await page.click(button("Prepare link", ".share-workflow"));
       await page.click(button("Confirm", "dialog[data-confirm]"));
@@ -651,7 +651,7 @@ test("saved customer buying list prepares a selected catalogue on desktop and to
         assert.ok(share.revokedAt);
         await page.click(button("Buying list (2)",".customer-row"));
         await page.click(button("Prepare customer catalogue",list));
-        await page.click(button("Preview buyer view",".share-workflow"));
+        await page.click(button("Preview",".share-workflow"));
         await page.click(button("Prepare link",".share-workflow"));
         await page.click(button("Confirm","dialog[data-confirm]"));
         await waitFor(()=>page.visible(button("Copy link",".share-workflow")),"fresh selected link");

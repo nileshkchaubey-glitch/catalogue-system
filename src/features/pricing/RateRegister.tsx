@@ -123,7 +123,7 @@ export function RateRegister({
       <div className="rate-register-toolbar">
         <div role="group" aria-label="Rate views" className="rate-presets">
           <button type="button" aria-pressed={!pendingOnly} onClick={() => { if (pendingOnly) { setPendingOnly(false); resetScope(); } }}>
-            All variants <span>{products.length}</span>
+            All sizes <span>{products.length}</span>
           </button>
           <button type="button" aria-pressed={pendingOnly} onClick={() => { if (!pendingOnly) { setPendingOnly(true); resetScope(); } }}>
             Pending rates <span>{pendingCount}</span>
@@ -131,7 +131,7 @@ export function RateRegister({
         </div>
         <div className="search">
           <Search size={17} aria-hidden="true" />
-          <input type="search" ref={search} aria-label="Search variants" placeholder="Search name, brand, size or SKU"
+          <input type="search" ref={search} aria-label="Search variants" placeholder="Search name, size, brand, SKU"
             value={query} onChange={event => { setQuery(event.target.value); resetScope(); }} />
         </div>
         <div className="rate-register-summary">
@@ -142,11 +142,11 @@ export function RateRegister({
         {rows.length > 0 && <div className="rate-scope">
           <label className="rate-page-select">
             <input type="checkbox" checked={pageSelected} onChange={event => select(rows.map(product => product.id), event.target.checked)} />
-            Select this page
+            Select page
           </label>
           {selectedIds.length > 0
             ? <button type="button" className="link" onClick={() => setSelected(new Set())}>Clear selection</button>
-            : <small>Update rates covers all matching variants. Select rows to limit it.</small>}
+            : <small>Updates all {filtered.length} matches unless you select sizes.</small>}
         </div>}
       </div>
       {!loaded ? <p className="rate-register-empty" role="status">Loading rates…</p>
@@ -186,9 +186,9 @@ export function RateRegister({
                   <small className="rate-mobile-size" aria-hidden="true">{size}</small>
                 </th>
                 <td className="rate-size">{size}</td>
-                <RateAmount title="Purchase cost" value={product.purchase} empty="Pending" />
-                <RateAmount title="Selling rate" value={product.rate} empty="Pending" />
-                <RateAmount title="MRP" value={product.mrp} empty="Unknown" />
+                <RateAmount title="Cost" value={product.purchase} empty="Pending" />
+                <RateAmount title="Sell rate" value={product.rate} empty="Pending" />
+                <RateAmount title="MRP" value={product.mrp} empty="Not set" />
                 <td className="rate-status">
                   <span className="readiness" data-ready={product.ready}>{product.ready ? "Buyer ready" : labels.readiness.draft}</span>
                 </td>

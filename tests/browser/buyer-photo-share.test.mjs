@@ -20,7 +20,7 @@ test("opt-in photo snapshot opens anonymously, excludes private fields and is re
   assert.equal(await page.evaluate(photos+".checked"),false);
   await page.click(photos);
   assert.equal(await page.evaluate(photos+".checked"),true);
-  await page.click(button("Preview buyer view"));
+  await page.click(button("Preview"));
   const preview = el('section[aria-label="Buyer preview"]');
   await waitFor(() => page.evaluate("Boolean((" + preview + ")?.querySelector('img')?.naturalWidth)"), "pre-send thumbnail decoded");
   const previewImage = await page.evaluate("(" + preview + ").querySelector('img').src");

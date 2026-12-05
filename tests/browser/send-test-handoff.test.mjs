@@ -33,13 +33,13 @@ test("zero Ready membership and synthetic TEST handoff on desktop and 390px touc
       await page.click(button("Send"));
       const eligibility = el('[aria-label="Selected collection eligibility"]');
       await waitFor(() => page.visible(eligibility), "eligibility summary");
-      assert.match(await page.evaluate(eligibility + ".innerText"), /0 eligible sizes/);
+      assert.match(await page.evaluate(eligibility + ".innerText"), /0 Ready sizes/);
       assert.match(await page.evaluate(eligibility + ".innerText"), /1 missing a photo/);
       const content = ".share-workflow form select";
       await select(content, "collection:Catering & Events");
-      await waitFor(() => page.evaluate(eligibility + '.innerText.includes("no member products")'), "empty collection");
+      await waitFor(() => page.evaluate(eligibility + '.innerText.includes("No products in this collection")'), "empty collection");
       await select(content, "collection:Restaurant & Takeaway");
-      await waitFor(() => page.evaluate(eligibility + '.innerText.includes("1 member product")'), "populated Draft collection");
+      await waitFor(() => page.evaluate(eligibility + '.innerText.includes("1 product")'), "populated Draft collection");
       await page.click(el('[aria-label="Selected collection eligibility"] summary'));
       assert.equal(await page.evaluate(el(content) + ".value"), "collection:Restaurant & Takeaway");
       assert.equal(await page.visible(button("Prepare link")), false);
@@ -129,7 +129,7 @@ test("designated TEST confirmation, stale navigation and link recovery on deskto
       await page.click(button("Send"));
       const eligibility = el('[aria-label="Selected collection eligibility"]');
       await waitFor(() => page.visible(eligibility), "eligibility summary");
-      assert.match(await page.evaluate(eligibility + ".innerText"), /0 eligible sizes/);
+      assert.match(await page.evaluate(eligibility + ".innerText"), /0 Ready sizes/);
       assert.equal(await page.visible(button("Prepare link")), false);
       await page.click('[...document.querySelectorAll("summary")].find(e=>e.textContent==="TEST link for a designated contact")');
       await waitFor(() => page.evaluate(select + " && !" + select + ".disabled"), "test contacts loaded");
