@@ -10,10 +10,15 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 3e229f3d4d5a899b066a39bc67b6a261e78ce1f7, feat/global-ui-design-system (photo-first entry candidate; local QA passed; production approval pending) |
+| Development source | 6422c5aa250039e3da0d6b74eea75b03d7904383, feat/global-ui-design-system (mobile photo-first visual refinement and fresh batch grouping; local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Mobile photo-entry visual refinement (2026-12-06 IST)
+
+- Owner-provided QuickSell screenshots guided a focused existing-app change, not a source clone or framework migration. Phone photo entry now uses a full-screen native dialog, a larger uncropped thumbnail, flat sections, compact camera/gallery controls, shorter guidance and sticky Save actions. The existing 390px synthetic screenshot shows category, brand, size, unit and all three price fields together before the footer. Fresh multi-photo batches offer one product with shared photos or separate products; grouping rejects existing assignments or other edited drafts. Existing queue, recovery and save confirmation remain.
+- Strict TypeScript and hosted-format build passed on Dell Node 24.16.0; 159/159 unit tests and 6/6 photo-first browser scenarios passed, including the new two-choice grouping test, 320/390px touch emulation, desktop, accessibility spot checks, recovery and lost-response reconciliation. Before/after screenshots inspected; new evidence under 02-QA-Evidence/20261206-mobile-entry-polish. Physical Android and hosted acceptance remain pending. No unrelated forms redesigned, no new dependency, database or API change. Local synthetic launcher edits remain outside commits.
 
 ## Photo-first entry and form audit
 
