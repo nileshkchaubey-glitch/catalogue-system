@@ -10,10 +10,16 @@ Last verified: 2026-12-05 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 0b5959df7e1d2e6ccbb80a819ab739111df04bfc, feat/global-ui-design-system (business readiness candidate; local QA passed; production approval pending) |
+| Development source | 3e229f3d4d5a899b066a39bc67b6a261e78ce1f7, feat/global-ui-design-system (photo-first entry candidate; local QA passed; production approval pending) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Photo-first entry and form audit
+
+- Products and Dashboard open the existing entry form directly from rear-camera capture or gallery selection. Mobile entry has sticky Save Draft and Save & Next, compact price fields, and shared and variant photo previews. The browser-local queue supports up to 24 unfinished photos, with assignment, skip, reorder, replacement, retry and recovery.
+- Strict TypeScript and hosted-format build passed on Node 24.22.0. The unit suite passed 159/159. Five photo-entry scenarios and ten related browser checks passed across focused runs on the same application build. Coverage includes 320px and 390px touch emulation, automated accessibility checks and private upload through the packaged Worker with synthetic services.
+- See [Photo entry and form usability audit](photo-entry-form-audit-20261205.md) for the full form inventory and capture evidence. Physical Android camera/gallery/keyboard checks remain pending. Production deployment requires owner approval.
 
 ## Business readiness candidate
 
@@ -50,7 +56,7 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. The business readiness candidate is locally verified on the development branch. Owner release review and explicit production deployment approval are the next release gates.
+1. The photo-first entry candidate is locally verified on the development branch. Record physical Android checks on this source and obtain explicit production deployment approval.
 2. Issue #8: the core entry, editing, packing, photo and Rates workflows were audited and verified on the local candidate. Record physical-device and owner review findings against the same source. Configurable business branding is a separate feature. Owner design brief: issue #8 comment 7416835231.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.

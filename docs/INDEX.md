@@ -21,6 +21,7 @@
 
 ## Historical plans and evidence (do not treat as live instructions)
 
+- [Photo entry and form usability audit](photo-entry-form-audit-20261205.md)
 - [issue8-9-entry-checkpoint.md](issue8-9-entry-checkpoint.md): cumulative development/release evidence, including Worker 11.
 - [consolidated-release-plan.md](consolidated-release-plan.md), [core-release-20261203.md](core-release-20261203.md), [smart-workspace-v021-release.md](smart-workspace-v021-release.md).
 - [development-checkpoint.md](development-checkpoint.md), [release-handover.md](release-handover.md), [entry-release-candidate-20261203.md](entry-release-candidate-20261203.md), [entry-release-candidate-20261203-rc2.md](entry-release-candidate-20261203-rc2.md).
