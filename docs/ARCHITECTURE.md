@@ -23,7 +23,7 @@ React workspace (src/main.tsx, session.tsx) -> same-origin Worker gateway (serve
 | Designated synthetic TEST (pending feature) | src/test-catalogue-handoff.tsx, server/test-catalogue.mjs, pending test-handoff migration, docs/test-catalogue-handoff.md |
 | Manual AI Exchange | src/features/product-entry/AIProposalReview.tsx, server/ai-exchange.mjs, shared/ai-exchange.mjs, docs/ai-exchange.md |
 | Optional provider extraction | server/ai-extract-route.mjs, ai-provider-* and aws-ai-pilot.mjs; disabled until separately authorized |
-| Styles | src/style.css, src/organization.css |
+| Styles | src/style.css, src/organization.css; src/styles/tokens.css and dashboard.css (scoped design pilot) |
 | Worker packaging | scripts/bundle.mjs, vite.config.mjs, wrangler.json |
 | Schema and data contracts | supabase/migrations/, shared/workspace-records.mjs, server/supabase.mjs |
 | QA | tests/*.test.mjs, tests/browser/, tests/integration/, scripts/run-supabase-acceptance.mjs |

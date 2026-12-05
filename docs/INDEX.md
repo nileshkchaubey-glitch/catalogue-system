@@ -6,6 +6,7 @@
 - [README.md](../README.md): application overview and commands.
 - [CURRENT_STATUS.md](CURRENT_STATUS.md): authoritative current checkpoint, pending work and release status.
 - [ARCHITECTURE.md](ARCHITECTURE.md): code ownership and invariants.
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md): UI foundation, dashboard pilot and visual QA.
 - [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md): development, QA, release, storage.
 - [team-guide.md](team-guide.md): owner-facing workflow.
 - [test-catalogue-handoff.md](test-catalogue-handoff.md): active feature implementation and gates.

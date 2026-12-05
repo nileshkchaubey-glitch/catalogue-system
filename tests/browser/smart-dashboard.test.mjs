@@ -29,6 +29,16 @@ test("dashboard opens existing entry and keeps navigation responsive after mouse
    assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.smart-stat strong')].map(e=>e.textContent)"),["1","1","0","0",String(app.rows.get(owner.id).document.collections.length),"0"]);
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"smart-dashboard-"+(mobile?"mobile":"desktop")+".png"));
+   if(!mobile) assert.equal(await page.evaluate("document.querySelector('.smart-queue').getBoundingClientRect().bottom <= innerHeight"),true,"entire empty work queue fits the desktop first viewport");
+   if(mobile) {
+     assert.equal(await page.evaluate("[...document.querySelectorAll('.smart-stat')].every(e=>e.getBoundingClientRect().bottom<document.querySelector('.rail nav').getBoundingClientRect().top)"),true,"all summary cards fit above mobile navigation");
+     await page.click(button("Work queue"));
+   } else {
+     await page.focus(button("Work queue"));
+     await page.key("Enter");
+   }
+   await waitFor(()=>page.evaluate("document.activeElement === document.querySelector('.smart-queue h2')"),"work queue shortcut moves focus");
+   assert.equal(await page.evaluate("document.querySelector('.smart-filter button[aria-pressed=true]').textContent"),"All pending","jump does not change active filter");
    await page.click(el('.smart-stat:nth-child(2)'));await waitFor(()=>page.visible(el(".smart-queue-item")),"ready queue");assert.equal(await page.evaluate("document.querySelector('.smart-queue-item strong').textContent"),"Desktop fixture tray");
    await page.click(el('.smart-stat:nth-child(3)'));await waitFor(()=>page.evaluate("document.querySelector('.smart-filter button[aria-pressed=true]').textContent==='Photos'"),"photo queue");
    await page.click(button("Start entry"));await waitFor(()=>page.visible(el("dialog[open]")),"existing entry");

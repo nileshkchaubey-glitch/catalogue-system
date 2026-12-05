@@ -67,6 +67,8 @@ import { duplicateProduct } from "./product-actions";
 import { ProductMenu } from "./features/catalogue-browser/ProductActions";
 import { ArchiveProducts } from "./features/catalogue-browser/ArchiveProducts";
 import "./style.css";
+import "./styles/tokens.css";
+import "./styles/dashboard.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }
@@ -531,7 +533,7 @@ function App({ profile, signOut, checkSession }: {
           </div>
         </header>
         {!!revision && (tab === "Dashboard" || tab === labels.products) && data.families.length > 0 &&
-          <details className="panel" aria-label="Latest product additions" open={lastAddedId ? true : undefined}>
+          <details className="panel latest-additions" aria-label="Latest product additions" open={lastAddedId ? true : undefined}>
             <summary>Latest product additions</summary>
             <p className="muted">Last 10 products in reverse saved catalogue order. Older items have no recorded creation timestamp.</p>
             {data.families.slice(-10).reverse().map(family => <div className="top-actions" key={family.id}>

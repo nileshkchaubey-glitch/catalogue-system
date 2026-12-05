@@ -1,0 +1,10 @@
+/* Shared visual primitives. Existing semantic status and primary tokens remain authoritative. */
+:root {
+  --studio-border: #e2e8f0;
+  --studio-panel-radius: 12px;
+  --studio-control-radius: 8px;
+  --studio-gap: 12px;
+  --studio-touch-target: 44px;
+  --studio-panel-padding: 14px;
+  --studio-panel-shadow: 0 1px 3px #17255408;
+}
