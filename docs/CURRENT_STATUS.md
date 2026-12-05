@@ -10,10 +10,15 @@ Last verified: 2026-12-06 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 406a8167fa36285c6a816202f0233df92b69a75a, feat/global-ui-design-system (owner quality-gate candidate; Dell verification passed; physical Android and hosted acceptance pending) |
+| Development source | 25f76fd11df26160a73f8ec3d3d27ab43cb1768e, feat/global-ui-design-system (simplified Rates and Send; local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Rates and Send usability (2026-12-06 IST)
+
+- Owner screenshot review: use plain English, meaningful icons with concise labels, clear price/status hierarchy, and no duplicate instructional text. Rates uses compact mobile rows, full names and size/SKU context, explicit scope, and Cost / Sell rate / MRP labels. Send uses short access messages, Ready/draft counts, full collection name and Preview / Prepare link controls. Existing Ready-only buyer eligibility, photo opt-in, quote/customer rules, and private price exclusions remain.
+- Strict TypeScript and hosted-format build passed; 159/159 unit tests. New visual/workflow scenario passed at 320px, 390px and desktop (including rate-free buyer preview and saved links). Thirteen related browser scenarios initially 12/13 passed; outdated quotation copy assertion was corrected to match the shorter warning and the one failing scenario passed on targeted rerun. At 320px, share actions bottom 630px vs navigation top 641px; 44px targets; 390px bottom 563px vs nav top 785px. Actual screenshots inspected, evidence 02-QA-Evidence/20261206-simple-rates-send. Physical Android and hosted acceptance pending. No new dependencies, database/API changes or deployment. Preserve unrelated local launcher edits.
 
 ## Owner quality-gate candidate (2026-12-06 IST)
 
