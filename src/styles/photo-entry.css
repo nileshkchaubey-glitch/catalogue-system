@@ -26,6 +26,20 @@
 .photo-fit-control span { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; }
 .photo-fit-control svg { color:var(--primary); }
 .shell .photo-fit-control button { min-height:44px; padding:5px 10px; font-size:13px; }
+.photo-fit-actions { display:flex; gap:5px; flex-wrap:wrap; }
+.photo-fit-actions button,.photo-adjust-tools button,.photo-adjust-actions button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.shell dialog.photo-adjust-dialog { width:min(460px,calc(100vw - 16px)); max-height:94dvh; padding:0; border-radius:12px; background:#fff; }
+.photo-adjust-body { display:grid; gap:10px; padding:12px; }
+.photo-adjust-preview { display:grid; place-items:center; background:#f1f5f9; border-radius:8px; overflow:hidden; }
+.photo-adjust-preview canvas { width:min(100%,300px); max-height:35dvh; aspect-ratio:1; object-fit:contain; height:auto; background:#fff; }
+.photo-adjust-tools,.photo-adjust-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.photo-adjust-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.shell .photo-adjust-body button { min-height:44px; padding:6px; font-size:13px; white-space:normal; }
+.photo-adjust-body label { display:grid; gap:3px; font-size:13px; }
+.photo-adjust-body label span { display:flex; align-items:center; gap:6px; }
+.photo-adjust-body label b { margin-left:auto; }
+.shell .photo-adjust-body input[type=range] { width:100%; min-height:44px; margin:0; padding:0; accent-color:var(--primary); }
+.photo-adjust-position { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 @media (max-width: 620px) {
   .shell dialog.photo-first-dialog {
     position: fixed;

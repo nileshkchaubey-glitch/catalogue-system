@@ -9,7 +9,8 @@ import { useEntryThumbnail } from "./EntryPreview";
 import { newEntry } from "./entry";
 import type { ProductEntry } from "./entry";
 import { emptyQueue, finishProduct, freshPhotoGroup, nextProduct, photoQueueLimit, readPhotoQueue, writePhotoQueue } from "./photo-queue";
-import { Images, Layers, ScanLine } from "lucide-react";
+import { Images, Layers, ScanLine, Crop } from "lucide-react";
+import { PhotoAdjustEditor } from "./PhotoAdjustEditor";
 import type { PhotoDraft, PhotoQueue, PhotoSeed, QueuedPhoto } from "./photo-queue";
 
 export type PhotoEntryControls = {
@@ -58,6 +59,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
 }) {
   const [queue, setQueue] = useState<PhotoQueue>(emptyQueue);
   const [groupOffer, setGroupOffer] = useState<string[]>([]);
+  const [editingPhoto,setEditingPhoto]=useState<QueuedPhoto>();
   const current = useRef(queue);
   const revision = useRef(0);
   const lastWrite = useRef<Promise<void>>(Promise.resolve());
@@ -138,7 +140,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         let replacement: Awaited<ReturnType<typeof preparePhoto>>;
         try { replacement = await preparePhoto(files[0], true); }
         catch (error) { setWarning("Replacement could not be used. " + message(error)); return; }
-        await updatePhoto(replace, { ...replacement, name: files[0].name, ref: undefined, error: undefined }).catch(() => {});
+        await updatePhoto(replace, { ...replacement, name: files[0].name, ref: undefined, error: undefined, adjustment: undefined }).catch(() => {});
         return;
       }
       await addSeeds(files, false);
@@ -327,7 +329,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const controls: PhotoEntryControls | undefined = activeId && activeDraft ? {
     id: activeId,
     initial: activeDraft,
-    busy: processing,
+    busy: processing || !!editingPhoto,
     checkpointBlocked: writing || !!storageError,
     checkpointPending: writing,
     checkpoint(draft) {
@@ -381,7 +383,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const unfinished = queue.items.filter(item => !item.saved).length;
   const savedCount = queue.items.length - unfinished;
   const failedCount = queue.items.filter(item => !item.saved && item.error).length;
-  const locked = processing || writing;
+  const locked = processing || writing || !!editingPhoto;
   const offer = freshPhotoGroup(queue, groupOffer);
   const queuePanel = <section className="photo-entry-panel" aria-label="Photo queue">
     <EntryPhotoPickers more disabled={processing || loading || !!loadError} onFiles={files => void addPhotos(files)}/>
@@ -392,8 +394,8 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     {warning && <p role="status">{warning}</p>}
     {storageError && <div role="alert"><p>{storageError}</p><button className="secondary" type="button" disabled={writing} onClick={() => void store(state => state).catch(() => {})}>Retry local storage</button></div>}
     {cover?.alternateImage && <div className="photo-fit-control">
-      <span><ScanLine size={16} aria-hidden="true"/>{cover.autoFit?"Auto fit":"Original frame"}</span>
-      <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(cover)}>{cover.autoFit?"Use original":"Auto fit"}</button>
+      <span><ScanLine size={16} aria-hidden="true"/>{cover.autoFit?(cover.adjustment?"Adjusted":"Auto fit"):"Original frame"}</span>
+      <div className="photo-fit-actions"><button type="button" className="secondary" disabled={locked} onClick={()=>setEditingPhoto(cover)}><Crop size={16} aria-hidden="true"/>Edit</button><button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(cover)}>{cover.autoFit?"Use original":cover.adjustment?"Use edit":"Auto fit"}</button></div>
     </div>}
     {offer && <section className="photo-group-choice" aria-label="Photo grouping">
       <strong>Use {groupOffer.length} photos as</strong>
@@ -452,7 +454,8 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
                 </option>)}
               </select></label>}
               <div className="photo-queue-actions">
-                {item.alternateImage && item.id!==cover?.id && <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(item)}>{item.autoFit?"Use original":"Auto fit"}</button>}
+                {item.alternateImage && item.id!==cover?.id && <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(item)}>{item.autoFit?"Use original":item.adjustment?"Use edit":"Auto fit"}</button>}
+                {item.alternateImage && item.id!==cover?.id && <button type="button" className="secondary" disabled={locked} onClick={()=>setEditingPhoto(item)}><Crop size={16} aria-hidden="true"/>Edit photo</button>}
                 {!active && <button type="button" className="secondary" disabled={locked}
                   onClick={() => void store(state => withActive(state, item.productId)).catch(() => {})}>Open entry</button>}
                 <button type="button" className="secondary" aria-label={"Move " + label + " earlier"} disabled={locked || !queue.items[index - 1] || queue.items[index - 1].saved} onClick={() => move(item.id, -1)}>Earlier</button>
@@ -469,6 +472,15 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         </li>;
       })}</ol>
     </details>}
+    {editingPhoto && (editingPhoto.autoFit?editingPhoto.alternateImage:editingPhoto.image) && <PhotoAdjustEditor
+      source={(editingPhoto.autoFit?editingPhoto.alternateImage:editingPhoto.image)!}
+      initial={editingPhoto.adjustment} close={()=>setEditingPhoto(undefined)}
+      apply={async(result,adjustment)=>{
+        await updatePhoto(editingPhoto.id,{...result,adjustment,autoFit:true,
+          alternateImage:editingPhoto.autoFit?editingPhoto.alternateImage:editingPhoto.image,
+          alternateThumb:editingPhoto.autoFit?editingPhoto.alternateThumb:editingPhoto.thumb,
+          ref:undefined,error:undefined});
+      }}/>}
   </section>;
 
   if (!controls) return <div className="fields photo-entry-empty" data-working={loading || processing || writing} data-dirty={!!storageError}>

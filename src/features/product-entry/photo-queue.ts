@@ -1,4 +1,5 @@
 import type { ProductEntry, SellingUnit } from "./entry";
+import type { PhotoAdjustment } from "./photo-adjustment";
 
 export const photoQueueLimit = 24;
 export type SavedPhotoSeed = { ref: string; name: string };
@@ -13,6 +14,7 @@ export type QueuedPhoto = {
   alternateImage?: Blob;
   alternateThumb?: Blob;
   autoFit?: boolean;
+  adjustment?: PhotoAdjustment;
   ref?: string;
   error?: string;
   saved?: boolean;
