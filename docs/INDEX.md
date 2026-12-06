@@ -7,6 +7,7 @@
 - [CURRENT_STATUS.md](CURRENT_STATUS.md): authoritative current checkpoint, pending work and release status.
 - [ARCHITECTURE.md](ARCHITECTURE.md): code ownership and invariants.
 - [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md): Quiet Workspace, Rates performance and local visual QA.
+- [Final Premium UI acceptance](premium-ui-acceptance-20261206.md) — source, screen matrix, responsive QA and release gate.
 - [Business readiness](business-readiness-20261205.md): core workflow changes and release-candidate audit.
 - [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md): development, QA, release, storage.
 - [team-guide.md](team-guide.md): owner-facing workflow.

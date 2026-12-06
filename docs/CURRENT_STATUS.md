@@ -10,10 +10,17 @@ Last verified: 2026-12-06 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | d76cb6d6bcc3a6db8613aad9bdd8b790106c5dc9, feat/global-ui-design-system (optional manual photo adjustment; local QA passed; deployment pending owner approval) |
+| Development source | [`7901c9bc55a22082ec0712495d62ec624cc5a7b1`](https://github.com/nileshkchaubey-glitch/catalogue-system/commit/7901c9bc55a22082ec0712495d62ec624cc5a7b1) on `feat/global-ui-design-system`. Final Premium UI passed local QA and is pending hosted and owner acceptance. |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Final Premium UI release candidate (2026-12-06 IST)
+
+- Existing editable forms use desktop presets, Expand and Restore, edge/corner dragging, and keyboard resizing. Touch workspaces fill the visible viewport. Reversible photo intake, explicit drop targets, adjacent shared and size images, upload status, and recovery reuse existing owner-scoped media and validation.
+- Exact application bundle passed strict TypeScript, hosted-format build, 159/159 unit and 76/76 packaged browser checks on Node 24.22.3 and Chromium 149. The browser run includes desktop and touch accessibility, Ready-only sharing, owner isolation, quotes, imports, and synthetic catalogues up to 10,000 products.
+- The running reference and candidate were captured for 60 screens and states at 1366 × 900, 390 × 844 and 320 × 700. The final survey reached all 180 states and measured no horizontal page or dialog overflow. Additional resize evidence covers the 655 × 510 viewport, saved preferences, long names, focus, sticky actions and nested Escape. See the [acceptance matrix](premium-ui-acceptance-20261206.md) and the companion screenshot comparison.
+- Hosted bundle is 3,764,332 bytes with SHA-256 `56ecb61af21719b5627e1e5be91241712599b016abca25941f37b4e2f92f01fa`. Dell was offline, so the exact baseline tree and candidate were tested in an isolated environment with synthetic records. Physical Android and hosted acceptance remain pending. The Cloudflare deployment was verified at version 14. No new dependencies, migrations, CI run, paid service or deployment for this candidate.
 
 ## Manual photo adjustment (2026-12-06 IST)
 
@@ -87,8 +94,8 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. The owner quality-gate candidate is locally verified. Record physical Android and hosted acceptance on this source before owner-approved production deployment.
-2. Issue #8: the core entry, editing, packing, photo and Rates workflows were audited and verified on the local candidate. Record physical-device and owner review findings against the same source. Configurable business branding is a separate feature. Owner design brief: issue #8 comment 7416835231.
+1. Record physical Android and hosted acceptance on the Final Premium UI source. Production requires explicit owner approval.
+2. Issue #8: record owner review against the [acceptance matrix](premium-ui-acceptance-20261206.md). Configurable branding and general custom-form design remain separate feature work.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
 
