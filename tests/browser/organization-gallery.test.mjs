@@ -21,7 +21,7 @@ test("gallery actions preview, reorder, confirm removal and restore the previous
   const workspace = () => app.rows.get(owner.id).document;
   const oldCover = workspace().families[0].photo;
   await page.click(selector("button[aria-label='Edit Desktop fixture tray']"));
-  await waitFor(()=>page.visible(selector(".photo-gallery input[type=file]")),"gallery picker");
+  await waitFor(()=>page.visible(selector(".photo-gallery .photo-browse-button")),"gallery picker");
   await page.evaluate(`(async ()=>{
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 48;
@@ -31,7 +31,7 @@ test("gallery actions preview, reorder, confirm removal and restore the previous
     const blob = await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg"));
     const files = new DataTransfer();
     files.items.add(new File([blob],"gallery-fixture.jpg",{type:"image/jpeg"}));
-    const input = document.querySelector(".photo-gallery .upload input[type=file]");
+    const input = document.querySelector(".photo-gallery .upload input[type=file]:not([capture])");
     input.files = files.files;
     input.dispatchEvent(new Event("change",{bubbles:true}));
   })()`);

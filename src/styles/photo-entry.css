@@ -43,11 +43,11 @@
 @media (max-width: 620px) {
   .shell dialog.photo-first-dialog {
     position: fixed;
-    inset: 0;
+    inset: var(--dialog-viewport-top, 0px) 0 auto;
     width: 100%;
     max-width: 100%;
-    height: min(100dvh, var(--photo-viewport-height, 100dvh));
-    max-height: min(100dvh, var(--photo-viewport-height, 100dvh));
+    height: min(100dvh, var(--dialog-viewport-height, 100dvh));
+    max-height: min(100dvh, var(--dialog-viewport-height, 100dvh));
     margin: 0;
     border: 0;
     border-radius: 0;

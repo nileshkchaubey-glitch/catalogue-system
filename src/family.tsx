@@ -5,6 +5,9 @@ import { PackingFields } from "./features/product-entry/PackingFields";
 import { NameSuggestion } from "./features/product-entry/NameSuggestion";
 import { useEntryFieldFeedback } from "./features/product-entry/field-feedback";
 import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
+import { SizePhotoControl } from "./features/product-entry/SizePhotoControl";
+import { isPrivatePhoto, SavedPhotoEdit } from "./features/product-entry/SavedPhotoEdit";
+import { useSizePhotoUpload } from "./features/product-entry/size-photo-upload";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
@@ -15,8 +18,8 @@ import { MobileSectionNav } from "./mobile-section-nav";
 import { markedUp, normalizeRate, validPrice } from "./pricing";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
-import { ImagePlus, Plus } from "lucide-react";
-import { departmentOf, english, fullCatalog, money, uploadImage } from "./model";
+import { Plus } from "lucide-react";
+import { departmentOf, english, fullCatalog, money } from "./model";
 import type { Family, Variant, Workspace } from "./model";
 
 function newVariant(unit = "Piece"): Variant {
@@ -30,43 +33,6 @@ function newVariant(unit = "Piece"): Variant {
     history: [],
     ready: false,
   };
-}
-function PhotoField({
-  value,
-  label,
-  choose,
-  busy,
-}: {
-  value: string;
-  label: string;
-  choose: (file?: File) => void;
-  busy: boolean;
-}) {
-  return (
-    <label
-      className="upload"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        if (!busy) choose(e.dataTransfer.files[0]);
-      }}
-    >
-      {value ? <img src={value} alt={label} /> : <ImagePlus size={24} />}
-      <b>{label}</b>
-      <small>
-        {value ? "Choose another photo" : "Choose or drop a product photo"}
-      </small>
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        disabled={busy}
-        onChange={(e) => {
-          choose(e.currentTarget.files?.[0]);
-          e.currentTarget.value = "";
-        }}
-      />
-    </label>
-  );
 }
 export function FamilyForm({
   formRef,
@@ -122,6 +88,7 @@ export function FamilyForm({
     [error, E] = useState(""),
     [active, select] = useState(readyVariantId ?? variantId ?? f.variants[0].id),
     [markup, setMarkup] = useState("");
+  const [editingPhoto, setEditingPhoto] = useState<{ id: string; ref: string }>();
   const feedback = useEntryFieldFeedback();
   const taxonomyFeedback = useEntryFieldFeedback();
   const v = f.variants.find((x) => x.id === active) || f.variants[0];
@@ -200,18 +167,14 @@ export function FamilyForm({
       ...old, variants: old.variants.map(item => item.id === variantId ? { ...item, overridePhoto } : item),
     }));
   }
-  async function upload(file: File | undefined, variantId: string) {
-    if (!file || busy) return;
-    B(true);
-    E("");
-    try {
-      setSizePhoto(variantId, await uploadImage(file, profileId));
-    } catch (e) {
-      E((e as Error).message);
-    } finally {
-      B(false);
-    }
+  const sizeUpload = useSizePhotoUpload(profileId, B, setSizePhoto);
+  async function removeSizePhoto(variantId: string) {
+    if (!await confirmAction("Use the inherited photo for this size? A size without a photo returns to Draft.")) return;
+    setSizePhoto(variantId, "");
+    sizeUpload.clear(variantId);
   }
+  const photoStatus = sizeUpload.status?.id === v.id ? sizeUpload.status : undefined;
+  const setBrandPhotos = (brandImages: Family["brandImages"]) => set(old => updateFamilyPhotos(old, { ...old, brandImages }));
   const saving = useRef(false);
   async function submit() {
     if (busy || saving.current) return;
@@ -241,12 +204,13 @@ export function FamilyForm({
   return (
     <form className="entry-workspace family-entry-workspace" ref={formRef} noValidate onSubmit={event => event.preventDefault()} data-dirty={dirty} data-working={busy}
       onKeyDown={(event) => {
+        if (event.target instanceof Element && event.target.closest("dialog") !== event.currentTarget.closest("dialog")) return;
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
         event.preventDefault();
         if (event.repeat || busy || document.querySelector("dialog[data-confirm][open]")) return;
         void submit();
       }}>
-      <MobileSectionNav label="Product sections" sections={[{label:"Basic info",target:".product-details"},{label:"Variants",target:".family-variants"},{label:"Photos & more",target:".family-media"}]} />
+      <MobileSectionNav label="Product sections" sections={[{label:"Basic info",target:".product-details"},{label:"Variants",target:".family-variants"},{label:"Photos",target:".family-media"}]} />
       <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":"success"}>{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
@@ -324,16 +288,17 @@ export function FamilyForm({
               </div>
             </section>
           )}
-        </section><EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/></div>
-        <div className="fields family-media" tabIndex={-1} role="group" aria-label="Product photos and collections">
-        <Gallery
-          profileId={profileId}
-          pictures={[f.photo, ...f.gallery].filter(Boolean)}
-          change={([photo = "", ...gallery]) => set(old => updateFamilyPhotos(old, { ...old, photo, gallery }))}
-          busy={busy}
-          setBusy={B}
-        />
-        <BrandGallery brands={f.variants.map(item=>item.brand??"")} sets={f.brandImages} profileId={profileId} busy={busy} setBusy={B} change={brandImages => set(old => updateFamilyPhotos(old, { ...old, brandImages }))}/>
+        </section><div className="entry-photo-stack">
+          <div className="family-media" tabIndex={-1} role="group" aria-label="Shared product photos">
+            <Gallery profileId={profileId} pictures={[f.photo, ...f.gallery].filter(Boolean)}
+              change={([photo = "", ...gallery]) => set(old => updateFamilyPhotos(old, { ...old, photo, gallery }))}
+              busy={busy} setBusy={B} heading="Shared photos"/>
+          </div>
+          <details className="fold"><summary>Product overview</summary>
+            <EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/>
+          </details>
+        </div></div>
+        <div className="fields" role="group" aria-label="Product collections">
         <details className="fold">
           <summary>
             Buyer collections <small>{f.collections.length} selected</small>
@@ -401,6 +366,19 @@ export function FamilyForm({
                 disabled: f.variants.length === 1, danger: true, run: () => void removeSize() },
             ]} />
           </div>
+          <section className="active-variant-photo" aria-label="Selected size photo">
+            <SizePhotoControl key={v.id} product={f} variant={v} label="selected size" disabled={busy}
+              onFiles={files => { if (!busy && !saving.current) void sizeUpload.upload(v.id, files[0]); }}
+              changeLabel={v.overridePhoto ? "Replace photo" : "Add photo"}
+              reject={warning => sizeUpload.report(v.id, warning)}
+              edit={isPrivatePhoto(v.overridePhoto) ? () => setEditingPhoto({ id: v.id, ref: v.overridePhoto }) : undefined}
+              remove={v.overridePhoto ? () => void removeSizePhoto(v.id) : undefined}>
+              {photoStatus && <small role={photoStatus.failed ? "alert" : "status"}>{photoStatus.message}</small>}
+              {photoStatus?.failed && sizeUpload.canRetry(v.id) && <button type="button" className="secondary" onClick={() => sizeUpload.retry(v.id)} disabled={busy}>Retry upload</button>}
+            </SizePhotoControl>
+            {v.brand?.trim() && <BrandGallery key={v.id} brands={f.variants.map(item => item.brand ?? "")} sets={f.brandImages}
+              profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos} preferred={v.brand}/>}
+          </section>
           {copiedVariant && !copy && <p className="muted">Size copied as Draft. Shared product and brand photos can still apply. Review readiness after saving.</p>}
           <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
           <div className="pair">
@@ -474,32 +452,6 @@ export function FamilyForm({
               {suggestedRate ? `Use ${money(suggestedRate)} as selling price` : "Use calculated selling price"}
             </button>
           </details>
-          <details className="fold" key={"photo-"+v.id}>
-            <summary>
-              Size photo{" "}
-              <small>
-                {media.source==="variant"?"Size photo":media.source==="brand"?"Brand photo":media.source==="main"?"Main photo":"No photo"}
-              </small>
-            </summary>
-            <PhotoField
-              label="Photo for this size"
-              value={media.photo}
-              busy={busy}
-              choose={(file) => void upload(file, v.id)}
-            />
-            {v.overridePhoto && (
-              <button
-                className="link"
-                type="button"
-                onClick={async () => {
-                  if (await confirmAction("Use the inherited photo for this size? A size without a photo returns to Draft."))
-                    setSizePhoto(v.id, "");
-                }}
-              >
-                Use shared photo
-              </button>
-            )}
-          </details>
           {readyVariantId && (
             <p className="muted" data-tone={media.photo?"pending":"missing"}>{media.photo
               ? labels.readiness.check
@@ -516,7 +468,11 @@ export function FamilyForm({
             {labels.readiness.attest}
           </label>
         </section>
+        {!v.brand?.trim() && <BrandGallery brands={f.variants.map(item => item.brand ?? "")} sets={f.brandImages}
+          profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos}/>}
       </fieldset>
+      {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
+        apply={ref => setSizePhoto(editingPhoto.id, ref)}/>}
       {error && <p role="alert">{error}</p>}
       <footer className="entry-savebar">
         <small>{f.variants.length} {f.variants.length===1?"variant":"variants"} · {f.variants.filter(item=>item.ready).length} ready</small>

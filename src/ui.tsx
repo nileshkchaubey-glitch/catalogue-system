@@ -13,6 +13,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { categories } from "./model";
+import { DialogLayoutControls } from "./dialog-layout";
 export const icons = [
   Leaf,
   Layers3,
@@ -64,6 +65,7 @@ export function Dialog({
   dialogRef,
   restoreFocusTo,
   className,
+  layoutKey,
 }: {
   title: string;
   children: ReactNode;
@@ -72,6 +74,7 @@ export function Dialog({
   dialogRef?: React.RefObject<HTMLDialogElement | null>;
   restoreFocusTo?: string;
   className?: string;
+  layoutKey?: string;
 }) {
   const localRef = useRef<HTMLDialogElement>(null);
   const ref = dialogRef ?? localRef;
@@ -82,7 +85,11 @@ export function Dialog({
     const cancel = (event: Event) => { event.preventDefault(); event.stopPropagation(); cancelRef.current(); };
     dlg?.addEventListener("cancel", cancel);
     dlg?.showModal();
-    dlg?.querySelector<HTMLElement>("[data-dialog-focus]")?.focus();
+    const initialFocus = dlg?.querySelector<HTMLElement>("[data-dialog-focus]");
+    if (initialFocus) initialFocus.focus();
+    else if (document.activeElement?.closest(".dialog-layout-controls")) {
+      dlg?.querySelector<HTMLButtonElement>(":scope > header > .iconbtn")?.focus({ preventScroll: true });
+    }
     // Close before unmount removes the dialog so native focus returns to its opener.
     return () => {
       dlg?.removeEventListener("cancel", cancel);
@@ -98,6 +105,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className={className}
+      data-edit-workspace={layoutKey || undefined}
       onKeyDown={event => {
         if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
           (event.target as HTMLElement).closest("dialog") !== event.currentTarget ||
@@ -112,7 +120,8 @@ export function Dialog({
     >
       <header>
         <h2>{title}</h2>
-        <button className="iconbtn" aria-label="Close dialog" onClick={close}>
+        {layoutKey && <DialogLayoutControls key={layoutKey} layoutKey={layoutKey} />}
+        <button type="button" className="iconbtn" aria-label="Close dialog" onClick={close}>
           <X />
         </button>
       </header>

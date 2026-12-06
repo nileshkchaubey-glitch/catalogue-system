@@ -618,12 +618,13 @@ function SharedCatalogueView({ test, token }: { test: boolean; token: string }) 
       setSnapshot(value); setState("");
     } catch (error) { setState((error as Error).message || "This link is unavailable."); }
   }
-  return <main className="shared-catalogue">
-    {snapshot ? <ShareView snapshot={snapshot} print sample={test} /> : <><h1>{test ? "TEST sample catalogue" : "Buyer catalogue"}</h1>
+  return <main className={snapshot ? "shared-catalogue" : "shared-catalogue shared-catalogue-opening"}>
+    {snapshot ? <ShareView snapshot={snapshot} print sample={test} /> : <section className="panel shared-opening" aria-labelledby="shared-opening-title">
+      <h1 id="shared-opening-title">{test ? "TEST sample catalogue" : "Buyer catalogue"}</h1>
       {/^[a-f0-9]{64}$/.test(token) ? <button className="primary" disabled={state === "Opening…"} onClick={() => void open()}>{test ? "Open TEST sample catalogue" : "Open catalogue or quotation"}</button>
         : <p>This link is unavailable.</p>}
-      {state && <p role="status">{state}</p>}
-    </>}
+      {state && <p role={state === "Opening…" ? "status" : "alert"}>{state}</p>}
+    </section>}
   </main>;
 }
 

@@ -56,10 +56,12 @@ export function CustomerForm({
       consent: false,
     });
   const [c, set] = useState(original);
+  const [attempted, setAttempted] = useState(false);
   const [busy, B] = useState(false),
     [error, E] = useState("");
   async function submit(e: FormEvent) {
     e.preventDefault();
+    setAttempted(true);
     const phone = digits(c.phone);
     if (!/^\d{8,15}$/.test(phone))
       return E(
@@ -86,7 +88,7 @@ export function CustomerForm({
         <input
           required
           maxLength={100}
-          data-field-state={!c.name.trim()?"missing":english(c.name)?"filled":"invalid"} placeholder="Enter business name"
+          data-field-state={!c.name.trim()?(attempted?"missing":"required"):english(c.name)?"filled":"invalid"} placeholder="Enter business name"
           value={c.name}
           onChange={(e) => set({ ...c, name: e.target.value })}
         />
@@ -96,7 +98,7 @@ export function CustomerForm({
         <input
           type="tel"
           required
-          data-field-state={!c.phone.trim()?"missing":/^\d{8,15}$/.test(digits(c.phone))?"filled":"invalid"}
+          data-field-state={!c.phone.trim()?(attempted?"missing":"required"):/^\d{8,15}$/.test(digits(c.phone))?"filled":"invalid"}
           value={c.phone}
           placeholder="+91"
           onChange={(e) => set({ ...c, phone: e.target.value,

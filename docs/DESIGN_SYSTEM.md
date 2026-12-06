@@ -10,6 +10,12 @@ The development candidate uses Quiet Workspace as the primary layout, with a com
 - Cards uses existing product and collection images. The existing gallery, Fast Entry, organization, collection, quotation, customer, Send and buyer workflows retain their own validation and accessibility. Existing save confirmations, record revision checks, selection scopes and buyer consent rules apply.
 - Dashboard retains its verified compact metrics, task queue, notes and recent additions. [dashboard.css](../src/styles/dashboard.css) continues to scope its layout.
 
+## Editable dialogs
+
+The shared native Dialog uses Default, Compact, Wide and Full screen presets. Expand and Restore switch between Full screen and the previous size. Drag the marked corner or edge to resize. With the corner handle focused, Left and Right resize the width and Up and Down resize the height. Width-aware layouts keep fields and sticky actions usable as the dialog gets narrower.
+
+The browser remembers the preset and optional dimensions by form type, including separate Catalogue Tools workspaces. The layout preference contains no form data. Dialogs clamp to the viewport. Touch dialogs fill the available viewport and follow the on-screen keyboard height where the browser exposes it. The same form stays mounted during resizing, including unsaved inputs, validation and nested confirmation behavior. Compact decision dialogs retain their existing size.
+
 ## Rates register
 
 [RateRegister.tsx](../src/features/pricing/RateRegister.tsx) renders at most 30 matching variants at a time. Search includes product, brand, size, SKU, unit and category or department. All variants and Pending rates are live filters. The desktop table aligns cost, selling rate and MRP. Mobile rows retain the variant identifier, prices, readiness and row actions. Buyer readiness is labelled separately from missing price information.

@@ -125,7 +125,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 320, height: 700,
     try {
       await signIn(page);
       assert.equal(await page.evaluate(el(".heading-actions input[multiple]") + ".multiple"), true);
-      await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"), [
+      await pick(page, ".heading-actions input[multiple]", el(".heading-actions .photo-browse-button:enabled"), [
         { name: "cover.jpg", color: "#7c3aed" }, { name: "side.jpg", color: "#15803d" },
         { name: "large.jpg", color: "#a16207" }, { name: "separate.jpg", color: "#0284c7" }, { name: "damaged.jpg" },
       ]);
@@ -214,7 +214,7 @@ test("Fresh photo batch offers one product or separate products without extra en
   const page = await browser.newPage(app.origin, { width: 390, height: 844, mobile: true });
   try {
     await signIn(page);
-    await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"),
+    await pick(page, ".heading-actions input[multiple]", el(".heading-actions .photo-browse-button:enabled"),
       [{ name: "front.jpg", color: "#451a03" }, { name: "back.jpg", color: "#065f46" }]);
     await waitFor(() => page.visible(el(".photo-group-choice")), "group choice visible");
     await snap(page, "photo-entry-390-group-choice");
@@ -229,7 +229,7 @@ test("Fresh photo batch offers one product or separate products without extra en
     assert.equal(products[0].gallery.length, 1);
     assert.notEqual(products[0].photo, products[0].gallery[0]);
     await page.click(button("Close", editor));
-    await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"),
+    await pick(page, ".heading-actions input[multiple]", el(".heading-actions .photo-browse-button:enabled"),
       [{ name: "small.jpg", color: "#7c3aed" }, { name: "large.jpg", color: "#a16207" }]);
     await page.click(el(".photo-group-options button:first-child:enabled"));
     assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-photo-status]')].filter(e=>e.dataset.photoStatus!=='Saved').map(e=>e.dataset.photoStatus)"), ["In Progress", "Pending"]);
@@ -249,7 +249,7 @@ test("Reopening after a lost save response reconciles the saved product ID", { t
   const productName = "Synthetic response lost";
   try {
     await signIn(page);
-    await pick(page, ".heading-actions input[multiple]", button("Choose photos", ".heading-actions"),
+    await pick(page, ".heading-actions input[multiple]", el(".heading-actions .photo-browse-button:enabled"),
       [{ name: "first.jpg", color: "#451a03" }, { name: "next.jpg", color: "#065f46" }]);
     await fill(page, name, productName);
     await fill(page, row(1, "brand"), "Carry Brand");
@@ -291,7 +291,7 @@ test("Single gallery photo from Dashboard and queue lock or failed replacement s
     await page.click(button("Close", editor));
     await page.evaluate("window.releasePhotoLock()");
     await page.click(button("Dashboard", ".rail nav"));
-    await pick(page, ".smart-dashboard-actions input[multiple]", button("Choose photos", ".smart-dashboard-actions"),
+    await pick(page, ".smart-dashboard-actions input[multiple]", el(".smart-dashboard-actions .photo-browse-button:enabled"),
       [{ name: "original.jpg", color: "#0369a1" }]);
     await fill(page, name, "Synthetic gallery-first tray");
     await manage(page, 1);
@@ -316,7 +316,7 @@ test("Auto Fit trims blank white margins, preserves content and restores the unc
   const page=await browser.newPage(app.origin,{width:390,height:844,mobile:true});
   try {
     await signIn(page);
-    await pick(page, ".heading-actions input[multiple]",button("Choose photos",".heading-actions"),[
+    await pick(page, ".heading-actions input[multiple]",el(".heading-actions .photo-browse-button:enabled"),[
       {name:"white-margin-tray.png",color:"#7c2d12",width:400,height:200,margin:true},
       {name:"full-frame-tray.png",color:"#14532d",width:400,height:200}
     ]);
@@ -427,4 +427,72 @@ test("Optional photo editor applies rotation and crop, cancels without changes a
     assert.deepEqual(dimensions,[400,400]);
     assert.deepEqual(page.errors,[]);
   }finally{await page.close();}
+});
+
+test("Desktop file drops use explicit queue, shared and size targets", { timeout: 60000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
+  const intake = ".heading-actions .photo-drop-picker";
+  const sizePhoto = ".fast-entry-row:nth-child(2) .entry-size-photo-control";
+  const shared = ".photo-queue-shared";
+  async function drop(selector, colors, target = true) {
+    return page.evaluate(`(async () => {
+      const node = ${el(selector)};
+      const transfer = new DataTransfer();
+      for (const [i, color] of ${JSON.stringify(colors)}.entries()) {
+        const picture = document.createElement('canvas');
+        picture.width = 160;
+        picture.height = 100;
+        const ctx = picture.getContext('2d');
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 160, 100);
+        const blob = await new Promise(resolve => picture.toBlob(resolve, 'image/jpeg'));
+        transfer.items.add(new File([blob], 'synthetic-drop-' + i + '.jpg', { type: 'image/jpeg' }));
+      }
+      const over = node.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      await new Promise(requestAnimationFrame);
+      const hovered = node.dataset.fileHover === 'true';
+      const dropped = node.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      return [!over, hovered, !dropped];
+    })()`).then(result => assert.deepEqual(result, [target, target, target]));
+  }
+  try {
+    await signIn(page);
+    assert.equal(await page.evaluate(el(intake + " .photo-browse-button") + ".innerText.trim()"), "Browse photos");
+    assert.equal(await page.visible(el(intake + " .photo-drop-heading")), true);
+    await drop(".heading-actions", ["#111827"], false);
+    assert.equal(await page.visible(el(editor)), false);
+    await drop(intake, ["#0f766e"]);
+    await waitFor(() => page.visible(el(".photo-name-row img")), "desktop drop enters queue");
+    await waitFor(() => ready(page), "initial photo ready");
+    await fill(page, name, "Synthetic drop sizes");
+    await fill(page, row(1, "size"), "250 ml");
+    await page.click(button("Add size", editor));
+    await fill(page, row(2, "size"), "500 ml");
+    await drop(sizePhoto + " .photo-drop-picker", ["#e11d48", "#991b1b"]);
+    await waitFor(() => page.visible(el(sizePhoto + " [role=alert]")), "multiple files rejected on one size");
+    await drop(sizePhoto + " .photo-drop-picker", ["#a21caf"]);
+    await waitFor(() => page.visible(el(sizePhoto + " .entry-variant-photo img")), "photo placed on intended size");
+    await waitFor(() => ready(page), "size photo assigned");
+    assert.equal(await page.evaluate(el(sizePhoto + " .entry-variant-photo small") + ".textContent"), "Size photo");
+    await page.click(el(shared + " summary"));
+    await drop(shared + " .photo-drop-picker", ["#0ea5e9", "#f59e0b"]);
+    await waitFor(() => ready(page), "shared photos queued");
+    assert.equal(await page.evaluate(el(".fast-entry-row:first-child .entry-variant-photo small") + ".textContent"), "Shared photo");
+    await snap(page, "photo-entry-desktop-drop-targets");
+    await page.click(el(sizePhoto + ' button[aria-label="Reset photo override for variant 2"]'));
+    await page.click(button("Cancel", "dialog[data-confirm]"));
+    assert.equal(await page.evaluate(el(sizePhoto + " .entry-variant-photo small") + ".textContent"), "Size photo");
+    await save(page, "Save Draft");
+    await waitFor(async () => !await page.visible(el(editor)), "queued photos saved");
+    const result = app.rows.get(owners.desktop.id).document.families.find(item => item.name === "Synthetic drop sizes");
+    assert.equal(result.gallery.length, 2);
+    assert.equal(result.variants[0].overridePhoto, "");
+    assert.match(result.variants[1].overridePhoto, /^\/api\/photos\/[a-f0-9]{64}$/);
+    assert.ok(![result.photo, ...result.gallery].includes(result.variants[1].overridePhoto));
+    assert.deepEqual(page.errors, []);
+    assert.deepEqual(page.outside, []);
+  } finally { await page.close(); }
 });

@@ -57,7 +57,7 @@ test("zero Ready membership and synthetic TEST handoff on desktop and 390px touc
       await page.click(button("Customers"));
       await page.click(button("Quotation"));
       await waitFor(() => page.evaluate("document.querySelector('dialog')?.innerText.includes('No verified items')"), "empty priced quote picker");
-      assert.equal(await page.evaluate("document.querySelector('dialog select').options.length"), 1);
+      assert.equal(await page.evaluate("document.querySelector('dialog form select').options.length"), 1);
       assert.deepEqual(page.outside, []);
     } finally { await page.close(); }
   }
@@ -201,7 +201,7 @@ test("designated TEST confirmation, stale navigation and link recovery on deskto
       }
       await guest.navigate(link.pathname + "?check=inactive" + link.hash);
       await guest.click(button("Open TEST sample catalogue"));
-      await waitFor(() => guest.evaluate('document.querySelector("[role=status]")?.textContent.includes("unavailable")'), "inactive guest link rejected");
+      await waitFor(() => guest.evaluate('document.querySelector(".shared-opening [role=alert]")?.textContent.includes("unavailable")'), "inactive guest link rejected");
       assert.deepEqual(app.rows.get(owner.id), before);
       app.testLinks.get(owner.id).preparedAt = Date.now() - 61_000;
       await waitFor(() => page.evaluate(`!${select}.disabled`), "new TEST review available");

@@ -43,8 +43,7 @@ test("brand entry, shared photos, fallback and independent price edits", {timeou
   await fill(page,row(3,"brand"),"Sample A");await fill(page,row(3,"size"),"10 L");await fill(page,row(3,"rate"),"190");
   assert.deepEqual(await page.evaluate("[...document.querySelectorAll(\".fast-entry-row\")].map(row=>[row.querySelector(\"[data-field=brand]\").value,row.querySelector(\"[data-field=size]\").value,row.querySelector(\"[data-field=rate]\").value])"),[["Sample A","5 L","100"],["Sample B","5 L","150"],["Sample A","10 L","190"]]);
   // Main gallery and brand gallery both use the real private upload API.
-  await page.click("[...document.querySelectorAll('dialog summary')].find(e=>e.textContent.includes('Shared images'))");
-  await upload(page,"dialog details:not(.brand-gallery) input[type=file]","#64748b");
+  await upload(page,"dialog .shared-gallery-fold input[type=file]:not([capture])","#64748b");
   await waitFor(()=>page.visible(element("dialog details:not(.brand-gallery) .gallery-photo")),"main photo uploaded");
   await page.click(element(".brand-gallery summary"));
   await select(page,".brand-gallery select","sample a");
@@ -97,7 +96,7 @@ for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:tru
   const overview=element(".entry-metrics");
   assert.deepEqual(await page.evaluate("[..."+overview+".querySelectorAll('dd')].map(e=>e.textContent)"),["2","1","2/2","0/2"]);
   assert.ok(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth+1})()"),"dialog has no horizontal overflow");
-  assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.fast-entry-row input,.fast-entry-row select,.entry-row-actions button')].filter(e=>e.getBoundingClientRect().height<44||e.getBoundingClientRect().width<44).map(e=>e.getAttribute('aria-label'))"),[]);
+  assert.deepEqual(await page.evaluate("[...document.querySelectorAll('.fast-entry-row input:not([hidden]),.fast-entry-row select,.entry-row-actions button,.fast-entry-row .photo-drop-buttons button')].filter(e=>e.getClientRects().length&&(e.getBoundingClientRect().height<44||e.getBoundingClientRect().width<44)).map(e=>e.getAttribute('aria-label'))"),[]);
   await screenshot(page,viewport.mobile?"mobile-fast-entry-workspace":"desktop-fast-entry-workspace");
   await page.click(button("Save Draft","dialog"));await page.click(button("Confirm", "dialog[data-confirm]"));await closed(page);
   const family=app.rows.get(owner.id).document.families.find(f=>f.name==="Synthetic workspace sample");

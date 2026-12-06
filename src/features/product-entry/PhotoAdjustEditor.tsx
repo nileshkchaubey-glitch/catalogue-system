@@ -34,7 +34,7 @@ export function PhotoAdjustEditor({source,initial,close,apply}:{
     finally{busy.current=false;setSaving(false);}
   }
   function patch(next:Partial<PhotoAdjustment>){setSettings(old=>({...old,...next}));}
-  return <Dialog title="Edit photo" className="photo-adjust-dialog" close={cancel}>
+  return <Dialog title="Edit photo" className="photo-adjust-dialog" layoutKey="photo-adjust" close={cancel}>
     <div className="photo-adjust-body" onKeyDown={e=>{if(e.ctrlKey||e.metaKey)e.stopPropagation();}}>
       <div className="photo-adjust-preview"><canvas ref={preview} role="img" aria-label="Adjusted photo preview"/></div>
       <div className="photo-adjust-tools">

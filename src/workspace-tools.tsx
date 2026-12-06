@@ -8,6 +8,7 @@ import {PhotoDrag,PhotoTargets,PhotoDragWorkspace,PhotoQueue} from "./visual-pho
 import type { Customer, Family, Variant, Workspace } from "./model";
 import { confirmAction } from "./confirm";
 import { uploadImage } from "./model";
+import { PhotoDropPicker } from "./features/product-entry/PhotoDropPicker";
 import { parseCustomers } from "./features/customer-import";
 import { ExtractionReview } from "./features/product-entry/ExtractionReview";
 import { AIProviderManager } from "./features/product-entry/AIProviderManager";
@@ -62,7 +63,7 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
     <p>Paste Name, international phone number, Collection, City, Area, Business Type, and Customer Status from a spreadsheet (last five columns optional). Confirm consent individually before preparing a quotation.</p>
     {review ? <section className="checks" aria-label="Customers to import">
       {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}{[customer.businessType,customer.area,customer.city,customer.customerStatus].filter(Boolean).map(value=>" · "+value).join("")}</p>)}
-    </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":"missing"} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
+    </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":undefined} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
     {issue && <p role="alert">{issue}</p>}
     <footer>{review && <button className="secondary" type="button" data-dialog-back disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}
       <button className="primary" disabled={busy || !text.trim()}>{review ? `Import ${review.length} customers` : "Review import"}</button></footer>
@@ -165,17 +166,39 @@ function ImageManager({ workspace, profileId, save, formRef }: { workspace: Work
     return () => abort.abort();
   }, [profileId, offset, reload]);
 
+  const pendingUpload = useRef(false);
+  const [failedFiles, setFailedFiles] = useState<File[]>([]);
+  const [uploadStatus, setUploadStatus] = useState("");
   async function upload(files: File[]) {
-    if (busy || !files.length) return;
-    if (files.length > 12) { setIssue("Choose up to 12 images at a time."); return; }
-    setBusy(true); setIssue("");
+    if (busy || pendingUpload.current || !files.length) return;
+    if (files.length > 12) { setIssue("Choose up to 12 photos at a time."); return; }
+    pendingUpload.current = true;
+    setBusy(true);
+    setIssue("");
+    setFailedFiles([]);
+    const failures: { file: File; message: string }[] = [];
     try {
-      for (const file of files) {
-        const ref = await uploadImage(file, profileId);
-        pick(old => [...new Set([...old, ref])]);
+      for (const [index, file] of files.entries()) {
+        setUploadStatus(`Uploading photo ${index + 1} of ${files.length}…`);
+        try {
+          const ref = await uploadImage(file, profileId);
+          pick(old => [...new Set([...old, ref])]);
+        } catch (error) {
+          failures.push({ file, message: message(error) });
+        }
       }
-    } catch (error) { setIssue(message(error)); }
-    finally { setBusy(false); setOffset(0); setReload(value => value + 1); }
+      if (failures.length) {
+        setFailedFiles(failures.map(item => item.file));
+        setIssue(failures.map(item => item.file.name + ": " + item.message).join(" "));
+      }
+      const added = files.length - failures.length;
+      setUploadStatus(added ? added + (added === 1 ? " photo uploaded." : " photos uploaded.") : "");
+    } finally {
+      pendingUpload.current = false;
+      setBusy(false);
+      setOffset(0);
+      setReload(value => value + 1);
+    }
   }
 
   async function assign() {
@@ -194,8 +217,12 @@ function ImageManager({ workspace, profileId, save, formRef }: { workspace: Work
     <div className="photo-workflow-banner"><p className="muted">Drag a photo onto its product, brand or size destination. Or select images and use Queue selected photos. Review before saving.</p><button type="button" className="secondary" disabled={!queue.length||busy} onClick={()=>document.querySelector(".photo-queue")?.scrollIntoView({block:"start",behavior:"instant"})}>Review queue ({queue.length})</button></div>
     <PhotoDragWorkspace stage={stage} busy={busy}>
     <div className="image-manager-layout"><div className="fields media-library-pane">
-    <div className="media-upload"><label>Add private images<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy}
-      onChange={event => { void upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} /></label><small>{busy ? "Working…" : "JPEG, PNG or WebP · up to 12 images per upload"}</small></div>
+    <div className="media-upload">
+      <PhotoDropPicker multiple limit={12} disabled={busy} galleryLabel="Add private photos"
+        inputLabel="Choose private photos" onFiles={files => void upload(files)}/>
+      {uploadStatus && <small role="status">{uploadStatus}</small>}
+      {failedFiles.length > 0 && <button className="secondary" type="button" disabled={busy} onClick={() => void upload(failedFiles)}>Retry upload</button>}
+    </div>
     <label className="check"><input type="checkbox" checked={unassigned} onChange={event => setUnassigned(event.target.checked)} />Show images unused by active products</label>
     {loading ? <p role="status">Loading images…</p> : <div className="media-manager-grid">
       {shown.map((ref,index)=><PhotoDrag key={ref} refPath={ref} index={offset+index+1} selected={picked.includes(ref)} used={used.has(ref)} busy={busy} onPick={on=>pick(old=>toggle(old,ref,on))}/>)}
@@ -311,12 +338,22 @@ function Archive({ workspace, profileId, save, formRef }: { workspace: Workspace
   </section>;
 }
 
-export function WorkspaceTools({ workspace, profileId, save, edit, records, initialTool, formRef }: { workspace: Workspace; profileId: string;
-  save: Save; edit: (family: Family) => void; records: boolean; initialTool?: "Catalogue health" | "Image manager" | "Extraction review" | "Archive and restore"; formRef?:RefObject<HTMLFormElement|null> }) {
-  const [tool, setTool] = useState<string>(() => records && initialTool ? initialTool : "Catalogue health");
-  const options = ["Catalogue health", "Bulk collections", ...(records ? ["Image manager", "Archive and restore", "Extraction review", "AI providers"] : [])];
+const localTools = ["Catalogue health", "Bulk collections"] as const;
+const recordTools = ["Image manager", "Archive and restore", "Extraction review", "AI providers"] as const;
+export type WorkspaceTool = typeof localTools[number] | typeof recordTools[number];
+
+export function WorkspaceTools({ workspace, profileId, save, edit, records, tool, setTool, formRef }: { workspace: Workspace; profileId: string;
+  save: Save; edit: (family: Family) => void; records: boolean; tool: WorkspaceTool;
+  setTool: (tool: WorkspaceTool) => void; formRef?:RefObject<HTMLFormElement|null> }) {
+  const options: readonly WorkspaceTool[] = records ? [...localTools, ...recordTools] : localTools;
   return <div className="fields workspace-tools-body">
-    <label className="tool-selector">Tool<select value={tool} onChange={async event => {const next=event.target.value;const body=event.target.closest(".workspace-tools-body");if(body?.querySelector('[data-working="true"]'))return;if(body?.querySelector('[data-dirty="true"]')&&!await confirmAction("Discard pending workspace changes?"))return;setTool(next)}}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
+    <label className="tool-selector">Tool<select value={tool} onChange={async event => {
+      const next = options.find(option => option === event.currentTarget.value);
+      const body = event.currentTarget.closest(".workspace-tools-body");
+      if (!next || body?.querySelector('[data-working="true"]')) return;
+      if (body?.querySelector('[data-dirty="true"]') && !await confirmAction("Discard pending workspace changes?")) return;
+      setTool(next);
+    }}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} formRef={formRef} />}
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}

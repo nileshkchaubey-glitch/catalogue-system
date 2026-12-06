@@ -265,6 +265,10 @@ async function newPage(debug, origin, { width, height, mobile = false }) {
   }
   return {
     errors, outside, navigate, evaluate, visible, click, focus,
+    async resize(width, height) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, mobile, deviceScaleFactor: 1 });
+      await waitFor(() => evaluate(`innerWidth === ${width} && innerHeight === ${height}`), "viewport resize");
+    },
     async drag(from,to) {
       const points=await evaluate("(()=>{const a="+from+",b="+to+";if(!a||!b)throw Error('Drag target missing');const r=a.getBoundingClientRect(),s=b.getBoundingClientRect();return [{x:r.x+r.width/2,y:r.y+r.height/2},{x:s.x+s.width/2,y:s.y+s.height/2}]})()");
       const [start,end]=points;

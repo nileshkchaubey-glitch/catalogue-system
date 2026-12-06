@@ -61,6 +61,7 @@ import { RateRegister } from "./features/pricing/RateRegister";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
 import { BuyerShares, SharedCatalogue, useBuyerShareActivity } from "./buyer-shares";
 import { CustomerImport, WorkspaceTools } from "./workspace-tools";
+import type { WorkspaceTool } from "./workspace-tools";
 import { validPrice } from "./pricing";
 import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
 import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
@@ -79,6 +80,7 @@ import "./styles/workspace.css";
 import "./styles/photo-entry.css";
 import "./styles/mobile-workspace.css";
 import "./styles/rates-send.css";
+import "./styles/dialog-layout.css";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
   | { kind: "archive-products"; ids: string[] }
@@ -95,7 +97,7 @@ type Modal =
   | { kind: "fast-entry"; photoFiles?: File[] }
   | { kind: "shares" }
   | { kind: "help" }
-  | { kind: "tools"; initialTool?: "Catalogue health" | "Image manager" | "Extraction review" | "Archive and restore" }
+  | { kind: "tools"; initialTool?: WorkspaceTool }
   | { kind: "taxonomy" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
@@ -343,6 +345,8 @@ function App({ profile, signOut, checkSession }: {
       D(null);
     }finally{closePending.current=false;}
   }
+  const selectedTool = modal?.kind === "tools" && (recordTransport.current || modal.initialTool === "Bulk collections")
+    ? modal.initialTool ?? "Catalogue health" : "Catalogue health";
   async function save(next: Workspace, msg: string, intent?: "rates") {
     if (writes.current) throw Error("A save is already in progress.");
     if (formRevision.current !== version.current)
@@ -721,7 +725,6 @@ function App({ profile, signOut, checkSession }: {
             openCollection={name => {setBrowseMode("products"); setBrowseFilters({collection:name}); Q("");}} />
             {catalogueSupport}
           </div>}
-          {!visualProducts && catalogueSupport}
           {!visualProducts && <div className={isLibrary ? "columns" : "onecol"}>
             <section className="panel directory">
               <header className="panelhead">
@@ -973,6 +976,7 @@ function App({ profile, signOut, checkSession }: {
               </aside>
             )}
           </div>}
+          {!visualProducts && catalogueSupport}
         </main>}
       </div>
       {status && (tab !== labels.send || status.startsWith("Product saved: ")) && (
@@ -1019,6 +1023,11 @@ function App({ profile, signOut, checkSession }: {
           }
           dialogRef={editorDialog} close={() => void closeDialog()} back={() => void closeDialog("escape")}
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
+          layoutKey={modal.kind === "help" || modal.kind === "customer-history" || modal.kind === "customer-archive" ? undefined
+            : modal.kind === "fast-entry" && modal.photoFiles ? "photo-entry"
+            : modal.kind === "product" && modal.drawer ? "quick-edit"
+            : modal.kind === "tools" ? "tools-" + selectedTool.toLowerCase().replaceAll(" ", "-")
+            : modal.kind === "excel" && modal.assisted ? "assisted-import" : modal.kind}
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
             ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"?"workspace-editor wide-entry-editor product-editor-dialog"+(modal.drawer?" smart-edit-drawer":""):
               modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor fast-editor-dialog"
@@ -1213,7 +1222,8 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "taxonomy" && <TaxonomyManager workspace={data} profileId={profile.id} records={recordTransport.current} formRef={productForm}
             save={save} close={()=>{D(null);F("");Q("");setBrowseFilters({});setBrowseMode("products");}} />}
           {modal.kind === "tools" && <WorkspaceTools workspace={data} profileId={profile.id} save={save} formRef={productForm}
-            records={recordTransport.current} initialTool={modal.initialTool} edit={quickEdit} />}
+            records={recordTransport.current} tool={selectedTool}
+            setTool={initialTool => D(current => current?.kind === "tools" ? { ...current, initialTool } : current)} edit={quickEdit} />}
         </Dialog>
       )}
     </div>

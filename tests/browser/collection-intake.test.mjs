@@ -25,7 +25,7 @@ async function fill(page, selector, value) {
 async function enterPhoto(page, camera) {
   const input = el(".collection-intake input" + (camera ? "[capture]" : "[multiple]"));
   await page.evaluate(input + ".addEventListener('click', event => { window.pickerOpened = true; event.preventDefault(); }, { once: true })");
-  await page.click(button(camera ? "Take photo" : "Choose photos", ".collection-intake"));
+  await page.click(camera ? button("Take photo", ".collection-intake") : el(".collection-intake .photo-browse-button:enabled"));
   assert.equal(await page.evaluate("window.pickerOpened"), true, "collection picker opened");
   await page.evaluate("(async () => { const canvas = document.createElement('canvas'); canvas.width = 160; canvas.height = 120;" +
     "const ctx = canvas.getContext('2d'); ctx.fillStyle = '#4338ca'; ctx.fillRect(0, 0, 160, 120);" +
@@ -94,7 +94,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844,
       const geometry = await layout(page, ".collection-intake");
       if (process.env.CATALOGUE_SCREENSHOT_DIR)
         await writeFile(join(process.env.CATALOGUE_SCREENSHOT_DIR, "actual-" + suffix + "-intake.json"), JSON.stringify(geometry, null, 2));
-      assert.equal(geometry.buttons.length, 4);
+      assert.deepEqual(geometry.buttons.map(control => control.text), viewport.mobile
+        ? ["Take photo", "Choose photos", "Photo library", "Resume photo entry"]
+        : ["Browse photos", "Photo library", "Resume photo entry"]);
       assert.ok(geometry.buttons.every(control => control.height >= 44 && control.width >= 44), JSON.stringify(geometry.buttons));
       assert.equal(await page.evaluate(el(builder) + ".scrollWidth <= " + el(builder) + ".clientWidth + 1"), true);
 

@@ -36,7 +36,7 @@ export function VariantImage({product,variant,pending}:{product:Pick<Family,"pho
   const localThumbnail = useEntryThumbnail(typeof pending === "string" ? undefined : pending);
   const thumbnail = typeof pending === "string" ? pending : localThumbnail;
   const media=effectiveMedia(product,thumbnail ? { ...variant, overridePhoto: thumbnail } : variant);
-  const label=media.source==="brand"?"Brand photo":media.source==="variant"?"Size photo":media.source==="main"?"Main photo":"No photo";
+  const label=media.source==="brand"?"Brand photo":media.source==="variant"?"Size photo":media.source==="main"?"Shared photo":"No photo";
   return <span className="entry-variant-photo" title={label} data-tone={media.photo?"neutral":"missing"}>
     {media.photo?<img src={media.photo} alt=""/>:<ImageIcon size={18} aria-hidden="true"/>}<small>{label}</small>
   </span>;

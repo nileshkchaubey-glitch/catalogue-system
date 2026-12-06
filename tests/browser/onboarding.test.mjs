@@ -242,7 +242,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Customers", ".rail"));
   await page.click(button("Quotation", ".rows"));
   const { customers: [contact], families: [family] } = app.rows.get(fixtureOwner.id).document;
-  await select(page, "dialog select", family.variants[0].id);
+  await select(page, "dialog form select", family.variants[0].id);
   await page.click(button("Add item", "dialog"));
   await page.click(button("Save draft", "dialog"));
   await page.click(button("Preview quotation", "dialog"));

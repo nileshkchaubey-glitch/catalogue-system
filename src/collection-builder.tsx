@@ -230,7 +230,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFam
    <footer className="builder-footer" data-publish-actions={!!(draftId && item)}><small>{dirty?"Unsaved changes":"No changes"}</small><button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button><button type="button" className={!isDraft && onShare && buyerItems.length ? "secondary" : "primary"} disabled={busy}
      onClick={() => void submit()}>{isDraft ? "Save private draft" : "Save collection"}</button>{draftId && item && <><button type="button" className="secondary" onClick={()=>void submit(false,"publish")} disabled={busy}>Publish collection</button><button type="button" className="secondary" data-tone="danger" onClick={()=>void submit(false,"remove")} disabled={busy}>Delete draft</button></>}{!isDraft&&onShare&&<button type="button" className="primary" disabled={busy||!buyerItems.length} onClick={()=>void submit(true)}>Save & Share</button>}</footer>
  </form>
- {photoSeed !== null && <Dialog title="Photo Product Entry" className="workspace-editor wide-entry-editor photo-first-dialog"
+ {photoSeed !== null && <Dialog title="Photo Product Entry" className="workspace-editor wide-entry-editor photo-first-dialog" layoutKey="photo-entry"
    dialogRef={photoDialog} close={() => void closePhotoEntry()}>
    <PhotoFirstEntry seed={photoSeed} consumeSeed={() => setPhotoSeed([])} fromCollection
      formRef={photoForm} workspace={workspace} profileId={profileId} initialCategory={initialCategory}

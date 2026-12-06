@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
-import { ImagePlus } from "lucide-react";
+import { PhotoDropPicker } from "./features/product-entry/PhotoDropPicker";
+import { isPrivatePhoto, SavedPhotoEdit } from "./features/product-entry/SavedPhotoEdit";
 import { confirmAction } from "./confirm";
 import { uploadImage } from "./model";
 import { Dialog, MoreMenu } from "./ui";
 import "./organization.css";
 
-export function Gallery({ pictures, change, busy, setBusy, profileId, title = "Product gallery" }: {
+export function Gallery({ pictures, change, busy, setBusy, profileId, title = "Product gallery", heading, limit = 31 }: {
   title?: string;
+  heading?: string;
+  limit?: number;
   pictures: string[];
   change: (pictures: string[]) => void;
   busy: boolean;
@@ -15,7 +18,8 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
 }) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [fileHover, setFileHover] = useState(false);
+  const [editing, setEditing] = useState("");
+  const [failedUpload, setFailedUpload] = useState<{ files: File[]; replace?: string }>();
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [source, setSource] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -37,7 +41,7 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
       const container = gallery.current;
       const menus = container?.querySelectorAll<HTMLButtonElement>(".gallery-photo [aria-haspopup=menu]");
       const menu = menus?.[Math.min(index, menus.length - 1)];
-      (menu ?? container?.querySelector<HTMLInputElement>("[aria-label='Choose gallery photos']"))?.focus({preventScroll:true});
+      (menu ?? container?.querySelector<HTMLButtonElement>(".photo-browse-button"))?.focus({preventScroll:true});
     });
   }
 
@@ -48,6 +52,8 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
     uploading.current = true;
     setBusy(true);
     setError("");
+    setFailedUpload(undefined);
+    setStatus("Uploading replacement…");
     try {
       const nextFill = await uploadImage(file,profileId);
       if (photo === nextFill) {
@@ -58,7 +64,9 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
       apply(pictures.map(item => item === photo ? nextFill : item), index === 0
         ? "Cover photo replaced. Save the product to apply." : `Photo ${index + 1} replaced. Save the product to apply.`);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not replace the photo. Retry with another file.");
+      setStatus("");
+      setFailedUpload({ files: [file], replace: photo });
+      setError(error instanceof Error ? error.message : "Could not replace the photo.");
     } finally {
       uploading.current = false;
       setBusy(false);
@@ -68,25 +76,33 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
 
   async function upload(files: File[]) {
     if (!files.length || busy || uploading.current) return;
+    if (pictures.length + files.length > limit) {
+      setError(`This gallery holds up to ${limit} photos. Choose fewer photos or remove one first.`);
+      return;
+    }
     uploading.current = true;
     setBusy(true);
     setError("");
+    setFailedUpload(undefined);
     const added: string[] = [];
-    const failed: string[] = [];
+    const failed: { file: File; message: string }[] = [];
     try {
       for (const [index, file] of files.entries()) {
         setStatus(`Uploading photo ${index + 1} of ${files.length}`);
         try {
           added.push(await uploadImage(file, profileId));
-        } catch {
-          failed.push(file.name);
+        } catch (error) {
+          failed.push({ file, message: error instanceof Error ? error.message : "Could not upload this photo." });
         }
       }
       const next = [...new Set([...pictures, ...added])];
       const count = next.length - pictures.length;
       if (count) apply(next,`${count} ${count === 1 ? "photo" : "photos"} added.`);
       else setStatus(failed.length ? "" : "The selected photos already appear in this gallery.");
-      if (failed.length) setError(`Could not upload ${failed.join(", ")}. Choose JPG, PNG or WebP files under 16 MB.`);
+      if (failed.length) {
+        setFailedUpload({ files: failed.map(item => item.file) });
+        setError(failed.map(item => item.file.name + ": " + item.message).join(" "));
+      }
     } finally {
       uploading.current = false;
       setBusy(false);
@@ -110,40 +126,10 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
   const canRestore = previous && previous.after.length === pictures.length && previous.after.every((photo,index)=>photo === pictures[index]);
   return (
     <section className="fold photo-gallery" ref={gallery}>
-      <h3>{title}</h3>
-      <p className="muted">The first photo is the cover. Drag photos to reorder them or use the move buttons.</p>
-      <label
-        className={fileHover ? "upload active-drop" : "upload"}
-        onDragOver={(event) => {
-          if (busy || !event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-          setFileHover(true);
-        }}
-        onDragLeave={(event) => {
-          if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setFileHover(false);
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          setFileHover(false);
-          void upload(Array.from(event.dataTransfer.files));
-        }}
-      >
-        <ImagePlus size={22} aria-hidden />
-        <strong>Drop photos here or choose files</strong>
-        <small>JPG, PNG or WebP. Select multiple files at once.</small>
-        <input
-          type="file"
-          aria-label="Choose gallery photos"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          disabled={busy}
-          onChange={(event) => {
-            void upload(Array.from(event.target.files ?? []));
-            event.target.value = "";
-          }}
-        />
-      </label>
+      <h3>{heading ?? title}</h3>
+      {pictures.length > 1 && <small className="muted">Drag to reorder or use a photo’s actions.</small>}
+      <PhotoDropPicker multiple limit={limit} disabled={busy}
+        galleryLabel="Add photos" onFiles={files => void upload(files)}/>
       <input type="file" hidden ref={replacement} accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{
         const file = event.target.files?.[0];
         const photo = replacingPhoto.current;
@@ -179,8 +165,9 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
                 if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDropTarget(null);
               }}
               onDrop={(event) => {
+                if (!draggedPhoto.current) return;
                 event.preventDefault();
-                if (draggedPhoto.current) move(pictures.indexOf(draggedPhoto.current), index);
+                move(pictures.indexOf(draggedPhoto.current), index);
                 endDrag();
               }}
               onDragEnd={endDrag}
@@ -189,6 +176,7 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
               <small>{index === 0 ? "Cover" : `Photo ${index + 1}`}</small>
               <MoreMenu compact name={`Actions for photo ${index + 1} in ${title}`} actions={[
                 {label:"Preview photo",disabled:busy,run:()=>setPreview(photo)},
+                ...(isPrivatePhoto(photo) ? [{label:"Edit photo",disabled:busy,run:()=>setEditing(photo)}] : []),
                 {label:"Replace photo",disabled:busy,run:()=>{
                   replacingPhoto.current = photo;
                   replacement.current?.click();
@@ -208,7 +196,7 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
           ))}
         </div>
       )}
-      <div className="gallery-feedback">
+      <div className="gallery-feedback" data-active={!!(dropTarget || status || canRestore)}>
         <small role="status">{dropTarget ? `Release to move to position ${pictures.indexOf(dropTarget) + 1}.` : status}</small>
         {canRestore && <button type="button" className="link" disabled={busy} onClick={()=>{
           change(previous.before);
@@ -220,7 +208,17 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
       {preview && <Dialog title={`${title} photo preview`} close={()=>setPreview(null)} className="workspace-dialog gallery-preview">
         <img src={preview} alt={preview === pictures[0] ? "Cover photo" : "Selected gallery photo"} />
       </Dialog>}
+      {editing && <SavedPhotoEdit photo={editing} profileId={profileId} close={() => setEditing("")} apply={next => {
+        if (next === editing) return;
+        if (pictures.includes(next)) throw Error("This edit already appears in the gallery.");
+        apply(pictures.map(item => item === editing ? next : item), "Photo edited. Save the product to apply.");
+      }}/>}
       {error && <p role="alert">{error}</p>}
+      {failedUpload && <button type="button" className="secondary" disabled={busy} onClick={() => {
+        const { files, replace } = failedUpload;
+        if (replace) void replacePhoto(files[0], replace);
+        else void upload(files);
+      }}>Retry upload</button>}
     </section>
   );
 }

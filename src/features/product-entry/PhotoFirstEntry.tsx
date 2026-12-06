@@ -5,6 +5,8 @@ import { departmentOf, preparePhoto, uploadPreparedPhoto } from "../../model";
 import type { Workspace } from "../../model";
 import { FastEntryForm } from "./FastEntryForm";
 import { EntryPhotoPickers } from "./EntryPhotoPickers";
+import { PhotoDropPicker } from "./PhotoDropPicker";
+import { isPrivatePhoto, SavedPhotoEdit } from "./SavedPhotoEdit";
 import { useEntryThumbnail } from "./EntryPreview";
 import { newEntry } from "./entry";
 import type { ProductEntry } from "./entry";
@@ -27,7 +29,14 @@ export type PhotoEntryControls = {
   completed: (draft: PhotoDraft) => Promise<void>;
   preview: (draft: ProductEntry) => ProductEntry;
   assignedVariant: (id: string) => boolean;
+  canEditVariantPhoto: (id: string) => boolean;
+  toggleVariantFit: (id: string) => void;
+  variantFitLabel: (id: string) => string | undefined;
   variantThumbnail: (id: string) => Blob | string | undefined;
+  setVariantPhoto: (id: string, file: File) => void;
+  editVariantPhoto: (id: string) => void;
+  removeVariantPhoto: (id: string) => void;
+  variantPhotoStatus: (id: string) => { message: string; failed: boolean; retry?: () => void } | undefined;
 };
 
 function message(error: unknown) {
@@ -60,6 +69,9 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const [queue, setQueue] = useState<PhotoQueue>(emptyQueue);
   const [groupOffer, setGroupOffer] = useState<string[]>([]);
   const [editingPhoto,setEditingPhoto]=useState<QueuedPhoto>();
+  const [preparingTargets, setPreparingTargets] = useState<Record<string, string>>({});
+  const replacementRetry = useRef<{ id: string; file: File } | undefined>(undefined);
+  const [uploadProgress, setUploadProgress] = useState("");
   const current = useRef(queue);
   const revision = useRef(0);
   const lastWrite = useRef<Promise<void>>(Promise.resolve());
@@ -73,19 +85,12 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const replacePicker = useRef<HTMLInputElement>(null);
   const replaceTarget = useRef<string>(undefined);
   const initial = useRef({ seed, workspace, initialCategory, initialCollection });
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    const dialog = document.querySelector<HTMLElement>(".photo-first-dialog");
-    if (!viewport || !dialog) return;
-    const fit = () => dialog.style.setProperty("--photo-viewport-height", viewport.height + "px");
-    fit();
-    viewport.addEventListener("resize", fit);
-    return () => viewport.removeEventListener("resize", fit);
-  }, []);
   const activeId = queue.active;
   const activeDraft = activeId ? queue.drafts[activeId] : undefined;
   const activePhotos = activeId ? queue.items.filter(item => item.productId === activeId) : [];
-  const cover = activePhotos.find(item => !item.target && (item.thumb || item.ref));
+  const sharedPhotos = activePhotos.filter(item => !item.target);
+  const cover = sharedPhotos.find(item => item.thumb || item.ref);
+  const hasAnchor = activePhotos.length > 0;
   const localCover = useEntryThumbnail(cover?.thumb);
   const activeThumb = localCover || cover?.ref;
 
@@ -130,27 +135,39 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     })).catch(() => {});
   }
 
-  async function addPhotos(files: File[], replace?: string) {
+  async function addPhotos(files: File[], replace?: string, destination?: { productId: string; target?: string }) {
     if (preparing.current || !files.length) return;
     preparing.current = true;
     setProcessing(true);
     setWarning("");
+    replacementRetry.current = undefined;
+    if (destination?.target) setPreparingTargets({ [destination.target]: "Preparing size photo…" });
     try {
       if (replace) {
         let replacement: Awaited<ReturnType<typeof preparePhoto>>;
         try { replacement = await preparePhoto(files[0], true); }
-        catch (error) { setWarning("Replacement could not be used. " + message(error)); return; }
+        catch (error) {
+          const failure = "Replacement could not be used. " + message(error);
+          if (destination?.target) {
+            replacementRetry.current = { id: destination.target, file: files[0] };
+            setPreparingTargets({ [destination.target]: failure });
+          }
+          else setWarning(failure);
+          return;
+        }
         await updatePhoto(replace, { ...replacement, name: files[0].name, ref: undefined, error: undefined, adjustment: undefined }).catch(() => {});
+        setPreparingTargets({});
         return;
       }
-      await addSeeds(files, false);
+      await addSeeds(files, false, destination);
+      setPreparingTargets({});
     } finally {
       preparing.current = false;
       setProcessing(false);
     }
   }
 
-  async function addSeeds(seeds: PhotoSeed[], preferNewSelection: boolean) {
+  async function addSeeds(seeds: PhotoSeed[], preferNewSelection: boolean, destination?: { productId: string; target?: string }) {
     const pending = current.current.items.filter(item => !item.saved);
     const duplicate = seeds.length === 1 && !(seeds[0] instanceof File) ? seeds[0].ref : undefined;
     const existing = duplicate ? pending.find(item => item.ref === duplicate) : undefined;
@@ -163,13 +180,18 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     if (!selected.length) return;
     const additions = selected.map(seed => {
       const id = crypto.randomUUID();
-      return { id, productId: id, name: seed.name, ref: seed instanceof File ? undefined : seed.ref };
+      return { id, productId: destination?.productId ?? id, target: destination?.target, name: seed.name,
+        ref: seed instanceof File ? undefined : seed.ref };
     });
     const items = [...pending, ...additions];
-    setGroupOffer(!pending.length && additions.length > 1 ? additions.map(item => item.id) : []);
+    setGroupOffer(!destination && !pending.length && additions.length > 1 ? additions.map(item => item.id) : []);
     const savedSlots = photoQueueLimit - items.length;
     const retained = savedSlots ? current.current.items.filter(item => item.saved).slice(-savedSlots) : [];
-    await store(old => withActive({ ...old, items: [...retained, ...items] }, preferNewSelection ? additions[0].id : old.active ?? additions[0].id)).catch(() => {});
+    await store(old => {
+      const mustKeepDraft = old.active && old.drafts[old.active]?.touched && !pending.some(item => item.productId === old.active);
+      const nextActive = preferNewSelection && !mustKeepDraft ? additions[0].productId : old.active ?? additions[0].productId;
+      return withActive({ ...old, items: [...retained, ...items] }, nextActive);
+    }).catch(() => {});
     for (const [index, seed] of selected.entries()) {
       if (seed instanceof File) await prepare(seed, additions[index].id);
     }
@@ -259,7 +281,16 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     }).catch(() => {});
   }
 
+  function openEntry(productId: string) {
+    if (activeId && productId !== activeId && !hasAnchor && activeDraft?.touched) {
+      setWarning("Save this draft or add a photo before opening another entry.");
+      return;
+    }
+    void store(state => withActive(state, productId)).catch(() => {});
+  }
+
   function skip() {
+    if (!hasAnchor) return;
     void store(state => {
       const active = state.active;
       const items = [...state.items.filter(item => item.productId !== active), ...state.items.filter(item => item.productId === active)];
@@ -306,24 +337,38 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
       alternateImage:item.image,alternateThumb:item.thumb,autoFit:!item.autoFit,ref:undefined,error:undefined }).catch(()=>{});
   }
 
+  async function removeAttachment(item: QueuedPhoto) {
+    if (!await confirmAction("Remove this photo? The product details and other photos will be kept.")) return;
+    await store(state => ({ ...state, items: state.items.filter(photo => photo.id !== item.id) })).catch(() => {});
+  }
+
   async function upload(draft: ProductEntry): Promise<ProductEntry> {
     const items = current.current.items.filter(item => item.productId === activeId);
     const ready = new Map<string, string>();
-    for (const item of items) {
-      if (item.ref) { ready.set(item.id, item.ref); continue; }
-      if (!item.image) throw Error("Replace or remove the failed photo before saving this product.");
-      let ref: string;
-      try { ref = await uploadPreparedPhoto(item.image, profileId); }
-      catch (error) { await updatePhoto(item.id, { error: message(error) }).catch(() => {}); throw error; }
-      await updatePhoto(item.id, { ref, error: undefined });
-      ready.set(item.id, ref);
-    }
+    const remaining = items.filter(item => !item.ref).length;
+    let uploaded = 0;
+    try {
+      for (const item of items) {
+        if (item.ref) { ready.set(item.id, item.ref); continue; }
+        if (!item.image) throw Error("Replace or remove the failed photo before saving this product.");
+        setUploadProgress(`Uploading photo ${++uploaded} of ${remaining}…`);
+        let ref: string;
+        try { ref = await uploadPreparedPhoto(item.image, profileId); }
+        catch (error) { await updatePhoto(item.id, { error: message(error) }).catch(() => {}); throw error; }
+        await updatePhoto(item.id, { ref, error: undefined });
+        ready.set(item.id, ref);
+      }
+    } finally { setUploadProgress(""); }
     const shared = [...new Set([...items.filter(item => !item.target).map(item => ready.get(item.id)!), draft.photo, ...draft.gallery].filter(Boolean))];
     const rows = draft.rows.map(row => {
       const own = items.find(item => item.target === row.id);
       return own ? { ...row, overridePhoto: ready.get(own.id) } : row;
     });
     return { ...draft, photo: shared[0] ?? "", gallery: shared.slice(1), rows };
+  }
+
+  function assignedVariant(id: string) {
+    return activePhotos.find(item => item.target === id);
   }
 
   const controls: PhotoEntryControls | undefined = activeId && activeDraft ? {
@@ -343,6 +388,8 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     pause,
     validate(draft) {
       if (activePhotos.some(item => !item.image && !item.ref)) throw Error("Replace or remove the failed photo before saving this product.");
+      if (sharedPhotos.length + draft.gallery.length + Number(!!draft.photo) > 31)
+        throw Error("A shared gallery supports up to 31 photos. Remove extra photos before saving.");
       if (activePhotos.some(item => item.target && !draft.rows.some(row => row.id === item.target)))
         throw Error("Assign each size photo to an existing size before saving.");
     },
@@ -363,10 +410,41 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
       });
     },
     preview(draft) { return { ...draft, photo: activeThumb || draft.photo }; },
-    assignedVariant(id) { return activePhotos.some(item => item.target === id); },
+    assignedVariant(id) { return !!assignedVariant(id); },
     variantThumbnail(id) {
-      const item = activePhotos.find(photo => photo.target === id);
+      const item = assignedVariant(id);
       return item?.thumb || item?.ref;
+    },
+    setVariantPhoto(id, file) {
+      void addPhotos([file], assignedVariant(id)?.id, { productId: activeId, target: id });
+    },
+    canEditVariantPhoto(id) {
+      const item = assignedVariant(id);
+      return !!(item?.alternateImage || (item?.ref && isPrivatePhoto(item.ref)));
+    },
+    editVariantPhoto(id) { setEditingPhoto(assignedVariant(id)); },
+    toggleVariantFit(id) {
+      const item = assignedVariant(id);
+      if (item) changeFit(item);
+    },
+    variantFitLabel(id) {
+      const item = assignedVariant(id);
+      if (item?.alternateImage) return item.autoFit ? "Use original" : item.adjustment ? "Use edit" : "Auto fit";
+    },
+    removeVariantPhoto(id) {
+      const item = assignedVariant(id);
+      if (item) void removeAttachment(item);
+    },
+    variantPhotoStatus(id) {
+      const item = assignedVariant(id);
+      const preparation = preparingTargets[id];
+      if (preparation) {
+        const replacement = replacementRetry.current;
+        return { message: preparation, failed: !processing, retry: item && replacement?.id === id
+          ? () => void addPhotos([replacement.file], item.id, { productId: activeId, target: id }) : undefined };
+      }
+      if (item?.error) return { message: item.error, failed: true, retry: item.image ? () => retry(item) : undefined };
+      if (item?.image || item?.ref) return { message: "Size photo queued", failed: false };
     },
   } : undefined;
 
@@ -387,15 +465,34 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const offer = freshPhotoGroup(queue, groupOffer);
   const queuePanel = <section className="photo-entry-panel" aria-label="Photo queue">
     <EntryPhotoPickers more disabled={processing || loading || !!loadError} onFiles={files => void addPhotos(files)}/>
-    <p className="photo-queue-summary" role="status">{loading ? "Opening photo queue…" : processing ? "Preparing photos…" :
+    <p className="photo-queue-summary" role="status">{uploadProgress || (loading ? "Opening photo queue…" : processing ? "Preparing photos…" :
       unfinished ? unfinished + " unfinished · " + savedCount + " saved" + (failedCount ? " · " + failedCount + " failed" : "") :
-      savedCount ? "All photos saved." : "Choose photos to start."}</p>
+      savedCount ? "All photos saved." : "Choose photos to start.")}</p>
     {loadError && <p role="alert">The photo queue could not be opened. {loadError} Choose your photos again after reopening.</p>}
     {warning && <p role="status">{warning}</p>}
     {storageError && <div role="alert"><p>{storageError}</p><button className="secondary" type="button" disabled={writing} onClick={() => void store(state => state).catch(() => {})}>Retry local storage</button></div>}
-    {cover?.alternateImage && <div className="photo-fit-control">
-      <span><ScanLine size={16} aria-hidden="true"/>{cover.autoFit?(cover.adjustment?"Adjusted":"Auto fit"):"Original frame"}</span>
-      <div className="photo-fit-actions"><button type="button" className="secondary" disabled={locked} onClick={()=>setEditingPhoto(cover)}><Crop size={16} aria-hidden="true"/>Edit</button><button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(cover)}>{cover.autoFit?"Use original":cover.adjustment?"Use edit":"Auto fit"}</button></div>
+    {activeId && <details className="fold photo-queue-shared">
+      <summary>Shared photos ({sharedPhotos.length})</summary>
+      <PhotoDropPicker multiple disabled={locked} dropLabel="Drop shared photos here" galleryLabel="Add shared photos" cameraLabel="Take shared photo"
+        inputLabel="Choose shared photos" onFiles={files => void addPhotos(files, undefined, { productId: activeId })}/>
+      {sharedPhotos.map(item => <div className="queued-photo-card" key={item.id}>
+        <Thumbnail item={item}/>
+        <div>
+          <b>{item.id === cover?.id ? "Shared cover" : "Shared photo"}</b>
+          <small className="queued-photo-name">{item.name}</small>
+          {item.error && <p className="photo-queue-error" role="alert">{item.error}</p>}
+        </div>
+        <div className="photo-fit-actions">
+          {item.error && item.image && <button type="button" className="secondary" disabled={locked} onClick={() => retry(item)}>Retry photo</button>}
+          <button type="button" className="secondary" disabled={locked} onClick={() => { replaceTarget.current = item.id; replacePicker.current?.click(); }}>Replace</button>
+          <button type="button" className="link" disabled={locked} onClick={() => void removeAttachment(item)}>Remove</button>
+          {item.id !== cover?.id && (item.alternateImage || (item.ref && isPrivatePhoto(item.ref))) && <button type="button" className="secondary" disabled={locked} onClick={() => setEditingPhoto(item)}>Edit photo</button>}
+        </div>
+      </div>)}
+    </details>}
+    {cover && (cover.alternateImage || (cover.ref && isPrivatePhoto(cover.ref))) && <div className="photo-fit-control">
+      <span><ScanLine size={16} aria-hidden="true"/>{cover.alternateImage ? cover.autoFit?(cover.adjustment?"Adjusted":"Auto fit"):"Original frame" : "Shared photo"}</span>
+      <div className="photo-fit-actions"><button type="button" className="secondary" disabled={locked} onClick={()=>setEditingPhoto(cover)}><Crop size={16} aria-hidden="true"/>Edit</button>{cover.alternateImage && <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(cover)}>{cover.autoFit?"Use original":cover.adjustment?"Use edit":"Auto fit"}</button>}</div>
     </div>}
     {offer && <section className="photo-group-choice" aria-label="Photo grouping">
       <strong>Use {groupOffer.length} photos as</strong>
@@ -413,7 +510,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
       {queue.items.map(item => <button key={item.id} type="button" className="secondary"
         aria-label={item.name + ", " + photoStatus(item, activeId)} data-file-name={item.name}
         aria-pressed={item.productId === activeId} disabled={locked || item.saved}
-        onClick={() => void store(state => withActive(state, item.productId)).catch(() => {})}>
+        onClick={() => openEntry(item.productId)}>
         <Thumbnail item={item}/><span>{photoStatus(item, activeId)}</span>
       </button>)}
     </div>}
@@ -457,7 +554,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
                 {item.alternateImage && item.id!==cover?.id && <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(item)}>{item.autoFit?"Use original":item.adjustment?"Use edit":"Auto fit"}</button>}
                 {item.alternateImage && item.id!==cover?.id && <button type="button" className="secondary" disabled={locked} onClick={()=>setEditingPhoto(item)}><Crop size={16} aria-hidden="true"/>Edit photo</button>}
                 {!active && <button type="button" className="secondary" disabled={locked}
-                  onClick={() => void store(state => withActive(state, item.productId)).catch(() => {})}>Open entry</button>}
+                  onClick={() => openEntry(item.productId)}>Open entry</button>}
                 <button type="button" className="secondary" aria-label={"Move " + label + " earlier"} disabled={locked || !queue.items[index - 1] || queue.items[index - 1].saved} onClick={() => move(item.id, -1)}>Earlier</button>
                 <button type="button" className="secondary" aria-label={"Move " + label + " later"} disabled={locked || !queue.items[index + 1] || queue.items[index + 1].saved} onClick={() => move(item.id, 1)}>Later</button>
                 <button type="button" className="secondary" aria-label={"Replace " + label} disabled={locked}
@@ -472,6 +569,9 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         </li>;
       })}</ol>
     </details>}
+    {editingPhoto?.ref && !editingPhoto.image && isPrivatePhoto(editingPhoto.ref) && <SavedPhotoEdit
+      photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
+      apply={ref => updatePhoto(editingPhoto.id, { ref, error: undefined })}/>}
     {editingPhoto && (editingPhoto.autoFit?editingPhoto.alternateImage:editingPhoto.image) && <PhotoAdjustEditor
       source={(editingPhoto.autoFit?editingPhoto.alternateImage:editingPhoto.image)!}
       initial={editingPhoto.adjustment} close={()=>setEditingPhoto(undefined)}
@@ -488,5 +588,5 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     <footer><button type="button" className="secondary" onClick={cancel} disabled={loading || processing || writing}>{fromCollection ? "Back to collection" : "Close"}</button></footer>
   </div>;
   return <FastEntryForm key={controls.id} {...{ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel }}
-    photo={controls} photoPanel={queuePanel} skipPhoto={nextProduct(queue.items, activeId) ? skip : undefined}/>;
+    photo={controls} photoPanel={queuePanel} skipPhoto={hasAnchor && nextProduct(queue.items, activeId) ? skip : undefined}/>;
 }

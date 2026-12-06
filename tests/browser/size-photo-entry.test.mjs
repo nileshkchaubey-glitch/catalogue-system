@@ -10,9 +10,11 @@ async function fill(page,selector,value){await page.focus(el(selector));await pa
 async function choose(page,label,color){
  // Intercept only the OS picker; the actual row button and file-change/upload
  // handlers, content-addressed API, and save path still run.
- await page.evaluate("document.querySelector('[aria-label=\"Choose size photo\"]').addEventListener('click',e=>e.preventDefault(),{once:true})");
- await page.click(el("[aria-label="+JSON.stringify(label)+"]"));
- await page.evaluate("(async()=>{const d=new DataTransfer();let file;if("+JSON.stringify(color)+"===null){file=new File(['invalid'],'bad.txt',{type:'text/plain'})}else{const c=document.createElement('canvas');c.width=80;c.height=60;const x=c.getContext('2d');x.fillStyle="+JSON.stringify(color)+";x.fillRect(0,0,80,60);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));file=new File([blob],'synthetic.jpg',{type:'image/jpeg'})}d.items.add(file);const i=document.querySelector('[aria-label=\"Choose size photo\"]');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))})()");
+ const trigger=el("[aria-label$="+JSON.stringify(label)+"]");
+ const picker=trigger+".closest('.photo-drop-picker').querySelector('input:not([capture])')";
+ await page.evaluate(picker+".addEventListener('click',e=>e.preventDefault(),{once:true})");
+ await page.click(trigger);
+ await page.evaluate("(async()=>{const d=new DataTransfer();let file;if("+JSON.stringify(color)+"===null){file=new File(['invalid'],'bad.txt',{type:'text/plain'})}else{const c=document.createElement('canvas');c.width=80;c.height=60;const x=c.getContext('2d');x.fillStyle="+JSON.stringify(color)+";x.fillRect(0,0,80,60);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));file=new File([blob],'synthetic.jpg',{type:'image/jpeg'})}d.items.add(file);const i="+picker+";i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))})()");
  await waitFor(()=>idle(page),"size photo upload complete");
 }
 test("Fast Entry size photos survive recovery and replacement without leaking to another variant",{timeout:90000},async t=>{
@@ -60,6 +62,20 @@ test("Fast Entry size photos survive recovery and replacement without leaking to
    assert.equal(doc.entryRecovery,undefined);
    await page.navigate();await waitFor(()=>page.visible(el('[aria-label="Edit '+name+'"]')),"reloaded product");
    await page.click(el('[aria-label="Edit '+name+'"]'));await waitFor(()=>page.visible(el(".variant-picker")),"existing editor");
+   await page.click(el('[aria-label="Edit photo for selected size"]'));
+   await waitFor(()=>page.visible(button("Apply")),"private saved photo edit opens");
+   await page.click(button("Right"));
+   await page.click(button("Apply"));
+   const selectedSize=el(".active-variant-photo .entry-variant-photo img");
+   await waitFor(()=>page.evaluate(selectedSize+"?.getAttribute('src') !== "+JSON.stringify(replacement)),"adjusted size thumbnail");
+   const edited=await page.evaluate(selectedSize+".getAttribute('src')");
+   assert.match(edited,/^\/api\/photos\/[a-f0-9]{64}$/);
+   await page.click(el(".variant-picker button:nth-child(2)"));
+   assert.equal(await page.evaluate(selectedSize+".getAttribute('src')"),second,"another size keeps its own photo");
+   await page.click(button("Save product"));
+   await page.click(button("Confirm"));
+   await waitFor(async()=>!await page.visible(dialog),"edited product saved");
+   assert.deepEqual(app.rows.get(owner.id).document.families.find(f=>f.name===name).variants.map(v=>v.overridePhoto),[edited,second]);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   }finally{await page.close()}
  }

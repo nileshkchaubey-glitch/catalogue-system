@@ -92,7 +92,7 @@ test("owner imports and downloads Excel, drops photos and saves reordered galler
     "const ctx=canvas.getContext('2d'); for(const colour of ['red','teal']){" +
     "ctx.fillStyle=colour;ctx.fillRect(0,0,8,8);const photo=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));" +
     "files.items.add(new File([photo],colour+'.png',{type:'image/png'}));}" +
-    "document.querySelector('input[aria-label=\"Choose gallery photos\"]').closest('label').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:files})); })()");
+    "document.querySelector('input[aria-label=\"Choose gallery photos\"]').closest('.photo-drop-picker').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:files})); })()");
   await waitFor(async () => await page.evaluate(mediaCards + ".length") === 2, "two uploaded photos");
   const originalOrder = await page.evaluate(mediaCards + ".map(card=>card.querySelector('img').getAttribute('src'))");
   await page.evaluate("(() => {const cards=" + mediaCards + ";const dataTransfer=new DataTransfer();" +

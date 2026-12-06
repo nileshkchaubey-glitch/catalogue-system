@@ -119,7 +119,7 @@ export function BulkPricingForm({ workspace, variantIds, search, save, close, ca
       <p className="scope-note">{scopeMessage}. {candidates.length} {candidates.length === 1 ? "variant" : "variants"} available.</p>
       <label>
         Markup on purchase cost (%)
-        <input ref={markupInput} inputMode="decimal" maxLength={8} value={percent} required data-field-state={!percent.trim()?"missing":"optional"} placeholder="Enter markup %" onChange={(event) => setPercent(event.target.value)} />
+        <input ref={markupInput} inputMode="decimal" maxLength={8} value={percent} required data-field-state={!percent.trim()?(issue?"missing":"required"):"optional"} placeholder="Enter markup %" onChange={(event) => setPercent(event.target.value)} />
       </label>
       <div className="card-actions">
         <button type="button" className="secondary" disabled={!candidates.length} onClick={() => setSelected(candidates.map(({ id }) => id))}>
