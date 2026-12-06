@@ -10,10 +10,15 @@ Last verified: 2026-12-06 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | 0ec64184c8c8711a15457f2fc97ac9efafe7ad76, feat/global-ui-design-system (reversible automatic photo framing; local QA passed; deployment pending owner approval) |
+| Development source | d76cb6d6bcc3a6db8613aad9bdd8b790106c5dc9, feat/global-ui-design-system (optional manual photo adjustment; local QA passed; deployment pending owner approval) |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+
+## Manual photo adjustment (2026-12-06 IST)
+
+- Optional Edit opens a larger photo preview with left/right rotation, crop zoom, horizontal/vertical position, Reset, Cancel and Apply. Existing queued original framing and edited choice remain reversible before save, and adjustment settings persist across pause/resume. Camera and gallery still open the product form directly. The feature applies to newly prepared queued images, not arbitrary saved-library photos; no AI background removal or brightness correction. No mandatory extra step.
+- Exact final source passed strict TypeScript, hosted-format build, 159/159 unit and 14/14 related browser checks on Dell. New scenario validates rendered rotation/crop, cancel, resume, original/edit switch and saved dimensions; 320px screenshot and automated accessibility spot check passed. Initial test fixture was changed to include visible margins so position adjustment could be measured. Evidence: 02-QA-Evidence/20261206-photo-adjust. Unrelated local synthetic launcher/fixture edits remain outside commits. No new dependencies or cost. Physical Android acceptance deferred to owner; hosted acceptance and production approval pending. No deployment or database change.
 
 ## Automatic photo framing (2026-12-06 IST)
 
