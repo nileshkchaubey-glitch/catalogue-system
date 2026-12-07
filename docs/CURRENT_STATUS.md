@@ -2,6 +2,15 @@
 
 Last verified: 2026-12-07 IST. This is the current checkpoint.
 
+## Category-by-category photo entry candidate (2026-12-07 IST)
+
+- Tested application commit `52cfc322489f35940acf350d7007a1ff1616e205` on `feat/category-photo-entry`. The parent `8a8d86cb92043c7d384ee2c3280af08850f74d9b` preserves the prior daily-workspace candidate and its verification docs.
+- Products, Dashboard and the photo-entry forms accept pasted image files. The queue previews and frames the image before saving through existing private storage. File browsing, camera, file drop, shared covers and per-size photos use their existing paths.
+- The category carries to the next new draft. Unfiltered Fast Entry remembers the last saved category in the current browser and account. Explicit category scope takes priority. Ready products in the same category provide up to three optional collection suggestions. Duplicate family names are checked across case and whitespace. Matching names in other categories prompt review and existing SKU validation remains active.
+- The [operator workflow](team-guide.md#enter-a-category-from-web-photos) covers permitted sources, product-to-photo checks, saving drafts and owner approval before buyer sharing. Keep source URLs and rights evidence with sourcing records. Entry uses copied image files or local files.
+- Dell Node 24.22.0 strict TypeScript, hosted-format Worker build, 8 focused unit checks and 20 focused Chromium scenarios passed. The browser run includes clipboard file and text events, clipboard read acceptance and denial, wrong format and oversize feedback, preview and upload, duplicate and category safeguards, 320/390px layouts, and Ready-only sharing. Desktop and 320px screenshots and test logs are under `C:/dev/Catalogue-Studio/02-QA-Evidence/20261207-category-photo-entry`. Hosted-format bundle SHA-256 `68cacf44e4be4b658f712616c7a3a168fe379e62c7b100130928a4e55088d06b`.
+- Signed-in hosted acceptance, a physical-phone check and native browser Copy image acceptance remain open. Production release requires explicit owner approval. Live data and deployments were untouched during candidate verification.
+
 ## XL Traders daily workspace candidate (2026-12-07 IST)
 
 - Separate branch `feat/xl-traders-daily-workspace` with tested application commit `5427126a1f851bea582cce4ce922b07f2e8226ae`. Products, Departments, and Collections use independent layouts, with quicker access to recent products, the builder, and buyer-ready collection counts. Mobile entry keeps daily fields in view and groups optional details.
@@ -13,12 +22,12 @@ Last verified: 2026-12-07 IST. This is the current checkpoint.
 | --- | --- |
 | Repository | nileshkchaubey-glitch/catalogue-system (private) |
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
-| Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
-| Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | `5427126a1f851bea582cce4ce922b07f2e8226ae` on `feat/xl-traders-daily-workspace`, based on the Final Premium UI candidate. Focused local verification passed. |
+| Live Worker | 17 at 100% traffic. Version 3dbf5f0c-ff11-47ee-b781-5c6288495384, deployment 1cc2e269-bf1d-41bb-a5ba-fb9296be9b58. Cloudflare deployment and live JavaScript hash checked on 2026-12-07 IST. Worker 14 is the retained rollback. |
+| Released source | 7901c9bc55a22082ec0712495d62ec624cc5a7b1 |
+| Development source | `52cfc322489f35940acf350d7007a1ff1616e205` on `feat/category-photo-entry`. Focused local verification passed. |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
-| Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
+| Release gate | Category photo entry awaits hosted and device acceptance and explicit owner approval. |
 
 ## Final Premium UI release candidate (2026-12-06 IST)
 
@@ -99,7 +108,7 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. Record physical Android and hosted acceptance on the Final Premium UI source. Production requires explicit owner approval.
+1. Record signed-in hosted, native clipboard and physical Android acceptance for the category photo entry candidate before seeking owner release approval.
 2. Issue #8: record owner review against the [acceptance matrix](premium-ui-acceptance-20261206.md). Configurable branding and general custom-form design remain separate feature work.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
