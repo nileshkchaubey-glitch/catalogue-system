@@ -1,6 +1,13 @@
 # Current project status
 
-Last verified: 2026-12-07 IST. This is the current checkpoint.
+Last verified: 2026-12-08 IST. This is the current checkpoint.
+
+## Photo entry layout refinement (2026-12-08 IST)
+
+- Tested UI commit `41ebb7546316884bfdbdbbdf3a540e590c90faa7` on `feat/category-photo-entry`. Desktop places the prepared product photo beside product details and size entry. At 320px the single-size form shows the photo, pricing, Add size and Save & Next in its first viewport. The photo queue and per-size photo controls open on demand.
+- The queue shows one shortcut per unfinished product. Use **Photo queue** for another product and **Shared photos** for another view of the current product. **Remove photo only** keeps typed details when removing a cover. The [operator guide](team-guide.md#enter-a-category-from-web-photos) reflects the updated controls.
+- Dell Node 24.22.0 strict TypeScript and hosted-format build passed. Six focused Chromium scenarios passed on this commit, including clipboard entry, file drop and cover removal, reversible framing and cropping, keyboard disclosure and 320px gallery and collection entry. The preceding broader run passed 19 of 20 checks. The final size-photo disclosure fix resolved the failure and passed the affected file-drop case. Evidence is in `C:/dev/Catalogue-Studio/02-QA-Evidence/20261208-photo-entry-design`. Bundle SHA-256 `169ee90dd8d96be1638ebf585e9dc0dd75b880cbf59183ad4d6049f4496df02d`.
+- The previous local photo workflow checkpoint is `cb9ed078751f44d046a34912db512bb6c8af78e9`. Signed-in hosted acceptance, native clipboard and physical-phone acceptance remain pending before owner release approval.
 
 ## Category-by-category photo entry candidate (2026-12-07 IST)
 
@@ -24,7 +31,7 @@ Last verified: 2026-12-07 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 17 at 100% traffic. Version 3dbf5f0c-ff11-47ee-b781-5c6288495384, deployment 1cc2e269-bf1d-41bb-a5ba-fb9296be9b58. Cloudflare deployment and live JavaScript hash checked on 2026-12-07 IST. Worker 14 is the retained rollback. |
 | Released source | 7901c9bc55a22082ec0712495d62ec624cc5a7b1 |
-| Development source | `52cfc322489f35940acf350d7007a1ff1616e205` on `feat/category-photo-entry`. Focused local verification passed. |
+| Development source | `41ebb7546316884bfdbdbbdf3a540e590c90faa7` on `feat/category-photo-entry`. Focused local verification passed. |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | Category photo entry awaits hosted and device acceptance and explicit owner approval. |
