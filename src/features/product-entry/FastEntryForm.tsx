@@ -190,15 +190,12 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
             {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
         </div>
-        <div className={photo && preview.photo ? "photo-name-row" : undefined}>
-        {photo && preview.photo && <img src={preview.photo} alt="Selected product photo" width="48" height="48"/>}
         <label>Product name<input enterKeyHint={photo ? "next" : undefined} onKeyDown={event => {
           if (photo && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             gridRef.current?.querySelector<HTMLInputElement>('input[data-field="size"]')?.focus();
           }
         }} required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" aria-describedby={matchMessage ? matchHint : undefined} ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
-        </div>
         <NameSuggestion name={draft.name} brands={draft.rows.map(r=>r.brand??"")} apply={name=>patch({name})} disabled={busy}/>
         {matchMessage && <p id={matchHint} className="muted" role="status">{matchMessage}</p>}
       </section>{!photo && <div className="entry-photo-stack fast-entry-shared">
@@ -228,11 +225,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             const fit = photo?.variantFitLabel(r.id);
             const edit = queued ? photo?.canEditVariantPhoto(r.id) ? () => photo.editVariantPhoto(r.id) : undefined
               : r.overridePhoto && isPrivatePhoto(r.overridePhoto) ? () => setEditingPhoto({ id: r.id, ref: r.overridePhoto! }) : undefined;
-            return <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
-            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" enterKeyHint="next" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
-            <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label><span className="entry-cell-label">Selling price (₹)</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Rate pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
-            <SizePhotoControl product={preview} variant={{...r,overridePhoto:r.overridePhoto??""}}
+            const sizePhoto = <SizePhotoControl product={preview} variant={{ ...r, overridePhoto: r.overridePhoto ?? "" }}
               pending={pending} label={"variant " + (i + 1)} disabled={busy || !!photo?.busy}
               onFiles={files => chooseSizePhoto(r.id, files[0])} changeLabel={queued || r.overridePhoto ? "Replace photo" : "Add photo"}
               reject={warning => sizeUpload.report(r.id, warning)} edit={edit}
@@ -240,7 +233,15 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
               {fit && <button type="button" className="link entry-size-photo-button" disabled={!!photo?.busy} onClick={() => photo?.toggleVariantFit(r.id)}>{fit}</button>}
               {status && <small role={status.failed ? "alert" : "status"}>{status.message}</small>}
               {status?.failed && retry && <button type="button" className="secondary entry-size-photo-button" aria-label={"Retry photo for variant " + (i + 1)} disabled={!!photo?.busy} onClick={retry}>Retry</button>}
-            </SizePhotoControl>
+            </SizePhotoControl>;
+            return <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
+            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" enterKeyHint="next" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
+            <label><span className="entry-cell-label">Selling price</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            {photo ? <details className="entry-size-photo-fold" data-error={status?.failed || undefined}>
+              <summary>{status?.failed ? "Check size photo" : queued || r.overridePhoto ? "Size photo added" : "Size photo"}</summary>
+              {sizePhoto}
+            </details> : sizePhoto}
             <details className="entry-variant-more">
               <summary>{r.brand?.trim() ? `More details · ${r.brand.trim()}` : "More details"}</summary>
               <div className="entry-variant-fields">

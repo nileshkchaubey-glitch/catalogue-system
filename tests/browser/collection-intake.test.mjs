@@ -32,7 +32,7 @@ async function enterPhoto(page, camera) {
     "const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .95));" +
     "const transfer = new DataTransfer(); transfer.items.add(new File([blob], 'synthetic-intake.jpg', { type:'image/jpeg' }));" +
     "const picker = " + input + "; picker.files = transfer.files; picker.dispatchEvent(new Event('change', { bubbles:true })); })()");
-  await waitFor(() => page.visible(el(entry + " .photo-name-row img")), "nested photo editor thumbnail");
+  await waitFor(() => page.visible(el(entry + " .entry-cover-preview img")), "nested photo editor thumbnail");
 }
 async function snapshot(page, file, selector) {
   const folder = process.env.CATALOGUE_SCREENSHOT_DIR;
@@ -125,7 +125,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844,
         await snapshot(page, "actual-390-library-ready", ".collection-intake");
         await checkAxe(page, builder);
         await page.click(button("Saved photo 1", ".collection-saved-photos"));
-        await waitFor(() => page.visible(el(entry + ' .photo-name-row img[src=' + JSON.stringify(photoRoute) + ']')), "private photo passed to entry");
+        await waitFor(() => page.visible(el(entry + ' .entry-cover-preview img[src=' + JSON.stringify(photoRoute) + ']')), "private photo passed to entry");
         await waitFor(() => page.evaluate(el(entry + " .photo-first-form") + "?.dataset.working === 'false'"), "entry checkpoint stored");
         await page.key("Escape");
         await waitFor(async () => !await page.visible(el(entry)), "Escape closes the nested editor only");
@@ -164,7 +164,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844,
       const nextAction = viewport.width === 390 ? "Save Draft" : "Back to collection";
       await waitFor(() => page.visible(button(nextAction, entry)), "next queued entry or back to collection");
       if (viewport.width === 390) {
-        await waitFor(() => page.visible(el(entry + ' .photo-name-row img[src=' + JSON.stringify(photoRoute) + ']')), "saved private image becomes next");
+        await waitFor(() => page.visible(el(entry + ' .entry-cover-preview img[src=' + JSON.stringify(photoRoute) + ']')), "saved private image becomes next");
         await fill(page, entryName, "Synthetic private library bowl");
         await page.evaluate("(() => { const send = window.fetch; window.fetch = (...args) => {" +
           "if (args[0] === '/api/photos' && args[1]?.method === 'POST') throw Error('Saved images must not upload again'); return send(...args); }; })()");

@@ -2068,8 +2068,7 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .photo-first-dialog { scroll-padding-block-end:130px; }
 .photo-first-form .entry-top { grid-template-columns:minmax(0,1fr); }
 .photo-first-form .product-details .pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.photo-name-row { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:end; gap:8px; }
-.photo-name-row img, .photo-queue-list img, .photo-thumb-strip img, .photo-placeholder {
+.photo-queue-list img, .photo-thumb-strip img, .photo-placeholder {
   width:48px; height:48px; border-radius:6px; object-fit:cover; display:block; background:var(--workspace);
 }
 .photo-entry-panel { display:grid; gap:8px; min-width:0; }

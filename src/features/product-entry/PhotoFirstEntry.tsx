@@ -11,7 +11,7 @@ import { useEntryThumbnail } from "./EntryPreview";
 import { newEntry } from "./entry";
 import type { ProductEntry } from "./entry";
 import { emptyQueue, finishProduct, freshPhotoGroup, nextProduct, photoQueueLimit, readPhotoQueue, writePhotoQueue } from "./photo-queue";
-import { Images, Layers, ScanLine, Crop } from "lucide-react";
+import { Images, Layers, Crop } from "lucide-react";
 import { PhotoAdjustEditor } from "./PhotoAdjustEditor";
 import type { PhotoDraft, PhotoQueue, PhotoSeed, QueuedPhoto } from "./photo-queue";
 
@@ -93,6 +93,8 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const hasAnchor = activePhotos.length > 0;
   const localCover = useEntryThumbnail(cover?.thumb);
   const activeThumb = localCover || cover?.ref;
+  const localPreview = useEntryThumbnail(cover?.image);
+  const preview = localPreview || activeThumb;
 
   function withActive(state: PhotoQueue, id?: string): PhotoQueue {
     if (!id || state.drafts[id]) return { ...state, active: id };
@@ -468,37 +470,40 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const failedCount = queue.items.filter(item => !item.saved && item.error).length;
   const locked = processing || writing || !!editingPhoto;
   const offer = freshPhotoGroup(queue, groupOffer);
+  const showQueueStatus = !activeThumb || loading || processing || !!uploadProgress || failedCount > 0;
+  const hasCoverTools = !!cover && (cover.alternateImage || (cover.ref && isPrivatePhoto(cover.ref)));
+  const intake = <EntryPhotoPickers more={!!controls} clipboard disabled={locked || loading || !!loadError}
+    onFiles={files => void addPhotos(files)}/>;
+  // One shortcut per unfinished product. Photo assignments stay in the queue.
+  const pendingProducts = new Map<string, QueuedPhoto>();
+  for (const item of queue.items) {
+    if (!item.saved && !pendingProducts.has(item.productId)) pendingProducts.set(item.productId, item);
+  }
   const queuePanel = <section className="photo-entry-panel" aria-label="Photo queue">
-    <EntryPhotoPickers more clipboard disabled={processing || loading || !!loadError} onFiles={files => void addPhotos(files)}/>
-    <p className="photo-queue-summary" role="status">{uploadProgress || (loading ? "Opening photo queue…" : processing ? "Preparing photos…" :
-      unfinished ? unfinished + " unfinished · " + savedCount + " saved" + (failedCount ? " · " + failedCount + " failed" : "") :
-      savedCount ? "All photos saved." : "Choose photos to start.")}</p>
+    {activeThumb ? <div className="entry-cover-preview">
+      <img src={preview} alt="Selected product photo" decoding="async"/>
+      <div className="entry-cover-info">
+        <strong>Product photo</strong>
+        {hasCoverTools && <div className="photo-fit-control">
+          {cover.alternateImage && <small>{cover.autoFit ? (cover.adjustment ? "Adjusted" : "Auto fit") : "Original frame"}</small>}
+          <div className="photo-fit-actions">
+            <button type="button" className="secondary" disabled={locked} onClick={() => setEditingPhoto(cover)}>
+              <Crop size={16} aria-hidden="true"/>Edit
+            </button>
+            {cover.alternateImage && <button type="button" className="secondary" disabled={locked} onClick={() => changeFit(cover)}>
+              {cover.autoFit ? "Use original" : cover.adjustment ? "Use edit" : "Auto fit"}
+            </button>}
+          </div>
+        </div>}
+      </div>
+    </div> : intake}
+    <p className="photo-queue-summary" data-quiet={!showQueueStatus} role="status">{uploadProgress || (loading ? "Opening photo queue…" :
+      processing ? "Preparing photos…" :
+        unfinished ? unfinished + " unfinished" + (failedCount ? " · " + failedCount + " failed" : "") :
+          savedCount ? "Draft saved. Add a photo for the next product." : "Choose or paste a product photo.")}</p>
     {loadError && <p role="alert">The photo queue could not be opened. {loadError} Choose your photos again after reopening.</p>}
     {warning && <p role="status">{warning}</p>}
     {storageError && <div role="alert"><p>{storageError}</p><button className="secondary" type="button" disabled={writing} onClick={() => void store(state => state).catch(() => {})}>Retry local storage</button></div>}
-    {activeId && <details className="fold photo-queue-shared">
-      <summary>Shared photos ({sharedPhotos.length})</summary>
-      <PhotoDropPicker multiple clipboard disabled={locked} dropLabel="Drop shared photos here" galleryLabel="Add shared photos" cameraLabel="Take shared photo"
-        inputLabel="Choose shared photos" onFiles={files => void addPhotos(files, undefined, { productId: activeId })}/>
-      {sharedPhotos.map(item => <div className="queued-photo-card" key={item.id}>
-        <Thumbnail item={item}/>
-        <div>
-          <b>{item.id === cover?.id ? "Shared cover" : "Shared photo"}</b>
-          <small className="queued-photo-name">{item.name}</small>
-          {item.error && <p className="photo-queue-error" role="alert">{item.error}</p>}
-        </div>
-        <div className="photo-fit-actions">
-          {item.error && item.image && <button type="button" className="secondary" disabled={locked} onClick={() => retry(item)}>Retry photo</button>}
-          <button type="button" className="secondary" disabled={locked} onClick={() => { replaceTarget.current = item.id; replacePicker.current?.click(); }}>Replace</button>
-          <button type="button" className="link" disabled={locked} onClick={() => void removeAttachment(item)}>Remove</button>
-          {item.id !== cover?.id && (item.alternateImage || (item.ref && isPrivatePhoto(item.ref))) && <button type="button" className="secondary" disabled={locked} onClick={() => setEditingPhoto(item)}>Edit photo</button>}
-        </div>
-      </div>)}
-    </details>}
-    {cover && (cover.alternateImage || (cover.ref && isPrivatePhoto(cover.ref))) && <div className="photo-fit-control">
-      <span><ScanLine size={16} aria-hidden="true"/>{cover.alternateImage ? cover.autoFit?(cover.adjustment?"Adjusted":"Auto fit"):"Original frame" : "Shared photo"}</span>
-      <div className="photo-fit-actions"><button type="button" className="secondary" disabled={locked} onClick={()=>setEditingPhoto(cover)}><Crop size={16} aria-hidden="true"/>Edit</button>{cover.alternateImage && <button type="button" className="secondary" disabled={locked} onClick={()=>changeFit(cover)}>{cover.autoFit?"Use original":cover.adjustment?"Use edit":"Auto fit"}</button>}</div>
-    </div>}
     {offer && <section className="photo-group-choice" aria-label="Photo grouping">
       <strong>Use {groupOffer.length} photos as</strong>
       <div className="photo-group-options">
@@ -511,17 +516,26 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
         }}><Images size={18} aria-hidden="true"/><span>One product<small>{groupOffer.length} shared photos</small></span></button>
       </div>
     </section>}
-    {queue.items.length > 1 && <div className="photo-thumb-strip" aria-label="Queued photo thumbnails">
-      {queue.items.map(item => <button key={item.id} type="button" className="secondary"
+    {pendingProducts.size > 1 && <div className="photo-thumb-strip" aria-label="Unfinished products">
+      {Array.from(pendingProducts.values(), item => <button key={item.id} type="button" className="secondary"
         aria-label={item.name + ", " + photoStatus(item, activeId)} data-file-name={item.name}
-        aria-pressed={item.productId === activeId} disabled={locked || item.saved}
+        aria-pressed={item.productId === activeId} disabled={locked}
         onClick={() => openEntry(item.productId)}>
         <Thumbnail item={item}/><span>{photoStatus(item, activeId)}</span>
       </button>)}
     </div>}
-    {!!queue.items.length && <details className="fold photo-queue-details">
-      <summary>Manage photos ({queue.items.length})</summary>
-      <p className="muted">Unfinished entries resume in this browser. Assign photos to the open product or a size.</p>
+    {(activeId || queue.items.length > 0) && <details className="fold photo-queue-details">
+      <summary>Photo queue{unfinished ? " (" + unfinished + ")" : ""}</summary>
+      {activeThumb && <div className="entry-queue-intake">
+        <strong>Add photos for another product</strong>
+        {intake}
+      </div>}
+      {activeId && <details className="fold photo-queue-shared">
+        <summary>Shared photos ({sharedPhotos.length})</summary>
+        <PhotoDropPicker multiple clipboard disabled={locked} dropLabel="Drop shared photos here" galleryLabel="Add shared photos" cameraLabel="Take shared photo"
+          inputLabel="Choose shared photos" onFiles={files => void addPhotos(files, undefined, { productId: activeId })}/>
+      </details>}
+      <p className="muted">Unfinished entries resume in this browser. Use each photo’s menu to change its assignment, replace it or remove it.</p>
       <label className="check"><input type="checkbox" checked={queue.carry} disabled={locked}
         onChange={event => void store(state => ({ ...state, carry: event.target.checked, defaults: undefined })).catch(() => {})}/>
         Also reuse this product’s first brand and selling unit for new entries</label>
@@ -565,6 +579,8 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
                 <button type="button" className="secondary" aria-label={"Replace " + label} disabled={locked}
                   onClick={() => { replaceTarget.current = item.id; replacePicker.current?.click(); }}>Replace</button>
                 {item.error && item.image && <button type="button" className="secondary" disabled={locked} onClick={() => retry(item)}>Retry upload</button>}
+                {active && leader && (hasDraft || hasAttachments) && <button type="button" className="secondary" disabled={locked}
+                  onClick={() => void removeAttachment(item)}>Remove photo only</button>}
                 <button type="button" className="link" disabled={locked} onClick={() => void remove(item)}>
                 {leader && (hasDraft || hasAttachments) ? "Discard entry" : "Remove"}
               </button>

@@ -56,7 +56,7 @@ async function resume(page) {
   await page.click(el(".heading-actions > .more-menu button[aria-haspopup=menu]"));
   await page.click(el('[role=menuitem][data-label="Resume photo entry"]') +
     " || [...document.querySelectorAll('[role=menuitem]')].find(e => e.textContent.trim()==='Resume photo entry')");
-  await waitFor(() => page.visible(el(editor + " .entry-photo-pickers")), "resume entry");
+  await waitFor(() => page.visible(el(editor + " .photo-entry-panel")), "resume entry");
 }
 async function manage(page, index) {
   await page.evaluate("document.querySelector('.photo-queue-details').open = true");
@@ -84,7 +84,7 @@ test("Rear-camera handoff and single-photo draft on 390px touch", { timeout: 600
     assert.equal(await page.evaluate(el('[aria-label="Rear camera photo"]') + ".getAttribute('capture')"), "environment");
     const input = ".heading-actions input[capture]";
     await pick(page, input, button("Take photo", ".heading-actions"), [{ name: "synthetic-camera.jpg", color: "#4338ca", width: 2400, height: 1800 }]);
-    await waitFor(() => page.visible(el(".photo-name-row img")), "local preview");
+    await waitFor(() => page.visible(el(".entry-cover-preview img")), "local preview");
     await fill(page, name, "Synthetic camera-first tray");
     await page.click(el(".entry-variant-more summary"));
     await fill(page, row(1, "brand"), "Synthetic Brand");
@@ -325,17 +325,17 @@ test("Auto Fit trims blank white margins, preserves content and restores the unc
       {name:"full-frame-tray.png",color:"#14532d",width:400,height:200}
     ]);
     await page.click(el(".photo-group-options button:first-child:enabled"));
-    const info=()=>page.evaluate("(async()=>{const img=document.querySelector('.photo-name-row img');await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let l=c.width,r=-1;for(let i=0;i<d.length;i+=4){if(d[i]<200&&d[i+1]<150&&d[i+2]<150){const p=i/4%c.width;l=Math.min(l,p);r=Math.max(r,p)}}return {w:c.width,h:c.height,content:r-l+1}})()");
+    const info=()=>page.evaluate("(async()=>{const img=document.querySelector('.entry-cover-preview img');await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let l=c.width,r=-1;for(let i=0;i<d.length;i+=4){if(d[i]<200&&d[i+1]<150&&d[i+2]<150){const p=i/4%c.width;l=Math.min(l,p);r=Math.max(r,p)}}return {w:c.width,h:c.height,content:r-l+1}})()");
     await waitFor(()=>page.visible(button("Use original",editor)),"auto fit available");
-    await waitFor(()=>page.evaluate("document.querySelector('.photo-name-row img')?.naturalHeight===120"),"square preview decoded");
+    await waitFor(()=>page.evaluate("(() => { const img = document.querySelector('.entry-cover-preview img'); return img?.naturalHeight > 120 && img.naturalHeight === img.naturalWidth; })()"),"full-size square preview decoded");
     const fitted=await info();
     assert.equal(fitted.w,fitted.h);
     await page.click(button("Use original",editor));
     await waitFor(()=>page.visible(button("Auto fit",editor)),"original frame");
-    await waitFor(()=>page.evaluate("document.querySelector('.photo-name-row img')?.naturalHeight===60"),"original preview decoded");
+    await waitFor(()=>page.evaluate("document.querySelector('.entry-cover-preview img')?.naturalWidth===400"),"original preview decoded");
     const original=await info();
     assert.ok(original.w>original.h);
-    assert.ok(fitted.content>original.content,"blank margins are reduced");
+    assert.ok(fitted.content / fitted.w > original.content / original.w, "Blank margins are reduced.");
     await fill(page,name,"Synthetic fitted tray");
     await page.click(button("Pause photo entry",editor));
     await waitFor(async()=>!await page.visible(el(editor)),"paused");
@@ -456,7 +456,8 @@ test("Desktop file drops use explicit queue, shared and size targets", { timeout
         transfer.items.add(new File([blob], 'synthetic-drop-' + i + '.jpg', { type: 'image/jpeg' }));
       }
       const over = node.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-      await new Promise(requestAnimationFrame);
+      for (let frame = 0; frame < 8 && !over && node.dataset.fileHover !== 'true'; frame++)
+        await new Promise(requestAnimationFrame);
       const hovered = node.dataset.fileHover === 'true';
       const dropped = node.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
       return [!over, hovered, !dropped];
@@ -469,18 +470,20 @@ test("Desktop file drops use explicit queue, shared and size targets", { timeout
     await drop(".heading-actions", ["#111827"], false);
     assert.equal(await page.visible(el(editor)), false);
     await drop(intake, ["#0f766e"]);
-    await waitFor(() => page.visible(el(".photo-name-row img")), "desktop drop enters queue");
+    await waitFor(() => page.visible(el(".entry-cover-preview img")), "desktop drop enters queue");
     await waitFor(() => ready(page), "initial photo ready");
     await fill(page, name, "Synthetic drop sizes");
     await fill(page, row(1, "size"), "250 ml");
     await page.click(button("Add size", editor));
     await fill(page, row(2, "size"), "500 ml");
+    await page.click(el(".fast-entry-row:nth-child(2) .entry-size-photo-fold summary"));
     await drop(sizePhoto + " .photo-drop-picker", ["#e11d48", "#991b1b"]);
     await waitFor(() => page.visible(el(sizePhoto + " [role=alert]")), "multiple files rejected on one size");
     await drop(sizePhoto + " .photo-drop-picker", ["#a21caf"]);
     await waitFor(() => page.visible(el(sizePhoto + " .entry-variant-photo img")), "photo placed on intended size");
     await waitFor(() => ready(page), "size photo assigned");
     assert.equal(await page.evaluate(el(sizePhoto + " .entry-variant-photo small") + ".textContent"), "Size photo");
+    await page.click(el(".photo-queue-details summary"));
     await page.click(el(shared + " summary"));
     await drop(shared + " .photo-drop-picker", ["#0ea5e9", "#f59e0b"]);
     await waitFor(() => ready(page), "shared photos queued");
@@ -489,10 +492,15 @@ test("Desktop file drops use explicit queue, shared and size targets", { timeout
     await page.click(el(sizePhoto + ' button[aria-label="Reset photo override for variant 2"]'));
     await page.click(button("Cancel", "dialog[data-confirm]"));
     assert.equal(await page.evaluate(el(sizePhoto + " .entry-variant-photo small") + ".textContent"), "Size photo");
+    await manage(page, 1);
+    await page.click(button("Remove photo only", editor));
+    await page.click(button("Confirm", "dialog[data-confirm]"));
+    await waitFor(() => page.evaluate("document.querySelectorAll('.photo-queue-list li').length === 3"), "cover removed without discarding details");
+    assert.equal(await selected(page, name, "Synthetic drop sizes"), true);
     await save(page, "Save Draft");
     await waitFor(async () => !await page.visible(el(editor)), "queued photos saved");
     const result = app.rows.get(owners.desktop.id).document.families.find(item => item.name === "Synthetic drop sizes");
-    assert.equal(result.gallery.length, 2);
+    assert.equal(result.gallery.length, 1, "One of the two remaining shared images is used as the cover.");
     assert.equal(result.variants[0].overridePhoto, "");
     assert.match(result.variants[1].overridePhoto, /^\/api\/photos\/[a-f0-9]{64}$/);
     assert.ok(![result.photo, ...result.gallery].includes(result.variants[1].overridePhoto));
@@ -555,9 +563,9 @@ test("Web image paste uses the private queue and carries the chosen category thr
       "if (args[0] === '/api/photos' && args[1]?.method === 'POST') window.photoPosts++;" +
       "return original(...args); }");
     assert.equal(await paste(intake, "image/png"), true);
-    await waitFor(() => page.visible(el(".photo-name-row img")), "private preview before upload");
+    await waitFor(() => page.visible(el(".entry-cover-preview img")), "private preview before upload");
     await waitFor(() => ready(page), "pasted photo prepared");
-    assert.match(await page.evaluate(el(".photo-name-row img") + ".src"), /^blob:/);
+    assert.match(await page.evaluate(el(".entry-cover-preview img") + ".src"), /^blob:/);
     assert.equal(await page.evaluate("window.photoPosts"), 0);
 
     const originalDepartment = await page.evaluate(el(department) + ".value");
@@ -589,7 +597,14 @@ test("Web image paste uses the private queue and carries the chosen category thr
     await page.click(button("Auto fit", editor));
     await audit(page);
     await page.evaluate("document.querySelector('.photo-first-dialog').scrollTop = 0");
+    const desktop = await page.evaluate("(() => {" +
+      "const box = selector => document.querySelector(selector).getBoundingClientRect();" +
+      "const image = box('.entry-cover-preview img'), details = box('.photo-first-form .product-details');" +
+      "return [image.left > details.right, image.width >= 220, !document.querySelector('.photo-queue-details').open," +
+      "!document.querySelector('.entry-size-photo-fold').open]; })()");
+    assert.deepEqual(desktop, [true, true, true, true]);
     await snap(page, "web-photo-paste-desktop-review");
+    await page.click(el(".photo-queue-details summary"));
     assert.equal(await paste(queuePicker, "image/png"), true);
     await waitFor(() => ready(page), "next photo prepared");
     const identities = record().families.map(family => family.id);
@@ -676,10 +691,19 @@ test("320px gallery fallback opens the queue without horizontal overflow", { tim
     await snap(page, "web-photo-gallery-320");
     assert.deepEqual(await page.evaluate("(() => {" +
       "const dialog = document.querySelector('.photo-first-dialog');" +
-      "const button = [...dialog.querySelectorAll('button')].find(e => e.textContent === 'Save & Next');" +
-      "const r = button.getBoundingClientRect();" +
-      "return [dialog.scrollWidth <= dialog.clientWidth + 1, r.height >= 44, r.bottom <= innerHeight + 1];" +
-    "})()"), [true, true, true]);
+      "const save = dialog.querySelector('.entry-savebar button.primary').getBoundingClientRect();" +
+      "const add = dialog.querySelector('.entry-add-row').getBoundingClientRect();" +
+      "const image = dialog.querySelector('.entry-cover-preview img').getBoundingClientRect();" +
+      "const queue = dialog.querySelector('.photo-queue-details');" +
+      "return [dialog.scrollWidth <= dialog.clientWidth + 1, save.height >= 44, save.bottom <= innerHeight + 1," +
+      "add.bottom <= dialog.querySelector('.entry-savebar').getBoundingClientRect().top, image.width >= 64," +
+      "!queue.open, !dialog.querySelector('.entry-size-photo-fold').open];" +
+    "})()"), [true, true, true, true, true, true, true]);
+    await page.focus(el(".entry-size-photo-fold summary"));
+    await page.key("Enter");
+    await waitFor(() => page.evaluate("document.querySelector('.entry-size-photo-fold').open"), "keyboard opens size photo tools");
+    await page.key("Enter");
+    await waitFor(() => page.evaluate("!document.querySelector('.entry-size-photo-fold').open"), "keyboard closes size photo tools");
     await audit(page);
     await save(page, "Save Draft");
     await waitFor(async () => !await page.visible(el(editor)), "draft saved");
