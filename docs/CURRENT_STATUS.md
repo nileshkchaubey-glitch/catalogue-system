@@ -2,6 +2,12 @@
 
 Last verified: 2026-12-08 IST. This is the current checkpoint.
 
+## Photo entry approval checkpoint (2026-12-08 IST)
+
+- Owner approved the tested photo-entry candidate, application commit `41ebb7546316884bfdbdbbdf3a540e590c90faa7`. Dell's packaged Worker hash matches the recorded test artifact.
+- Cloudflare confirms Worker 17 still serves all production traffic. Its live JavaScript hash matches the retained release. Worker 17 is the rollback version for the next rollout. Signed-out root and protected workspace checks returned 200 and 401 respectively.
+- Production rollout is held for documented acceptance. Signed-in hosted and native clipboard checks remain pending. Dell reports no connected Android device for physical-phone acceptance.
+
 ## Photo entry layout refinement (2026-12-08 IST)
 
 - Tested UI commit `41ebb7546316884bfdbdbbdf3a540e590c90faa7` on `feat/category-photo-entry`. Desktop places the prepared product photo beside product details and size entry. At 320px the single-size form shows the photo, pricing, Add size and Save & Next in its first viewport. The photo queue and per-size photo controls open on demand.
@@ -34,7 +40,7 @@ Last verified: 2026-12-08 IST. This is the current checkpoint.
 | Development source | `41ebb7546316884bfdbdbbdf3a540e590c90faa7` on `feat/category-photo-entry`. Focused local verification passed. |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
-| Release gate | Category photo entry awaits hosted and device acceptance and explicit owner approval. |
+| Release gate | Owner approval received for the photo-entry candidate. Hosted, native clipboard and physical-device acceptance remain pending. |
 
 ## Final Premium UI release candidate (2026-12-06 IST)
 
@@ -115,7 +121,7 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. Record signed-in hosted, native clipboard and physical Android acceptance for the category photo entry candidate before seeking owner release approval.
+1. Complete signed-in hosted, native clipboard and physical Android acceptance before rolling out the owner-approved category photo entry candidate.
 2. Issue #8: record owner review against the [acceptance matrix](premium-ui-acceptance-20261206.md). Configurable branding and general custom-form design remain separate feature work.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
