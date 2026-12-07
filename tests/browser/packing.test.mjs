@@ -30,6 +30,7 @@ test("packing counts can be saved, restored and independently edited on desktop 
    await page.click(button("New product"));await fill(page,'dialog input[placeholder="Enter product name"]',name);
    await fill(page,'.fast-entry-row input[data-field="size"]',"250 ml");
    await fill(page,'.fast-entry-row input[data-field="rate"]',"25");
+   await page.click(el(".entry-variant-more summary"));
    await page.click(button("Packing quantities"));
    const items='[aria-label="Items per Pack for variant 1"]',packs='[aria-label="Packs per Carton for variant 1"]';
    await fill(page,items,"0");await page.click(button("Save Draft"));
@@ -41,6 +42,7 @@ test("packing counts can be saved, restored and independently edited on desktop 
    await page.navigate();await waitFor(()=>page.visible(button("New product")),"reload");
    await page.click(button("New product"));await page.click(button("Restore saved private entry"));
    await waitFor(()=>page.evaluate("document.querySelector('.packing-toggle').textContent.includes('50 items/pack')"),"restored quantity summary");
+   await page.click(el(".entry-variant-more summary"));
    await page.click(el(".packing-toggle"));
    assert.equal(await page.evaluate(el(items)+".value"),"50");
    assert.equal(await page.evaluate(el(packs)+".value"),"20");

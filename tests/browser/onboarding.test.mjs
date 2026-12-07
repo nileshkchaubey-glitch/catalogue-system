@@ -110,7 +110,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Save Draft", "dialog"));
   await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);
-  assert.equal(await page.visible(text("Latest product additions")),true);
+  assert.equal(await page.visible(text("Recent products")),true);
   await page.click(button("Open saved product"));
   await waitFor(()=>page.visible(element("dialog input[placeholder='Enter product name']")),"saved product editor opens");
   assert.equal(await page.evaluate(element("dialog input[placeholder='Enter product name']")+".value"),"Synthetic sample tray");
@@ -221,6 +221,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
 
   await page.click(button("Products", ".rail"));
   assert.equal(await page.visible(element(guide)), false);
+  await page.click(element(".catalogue-assembly summary"));
   await page.click(button("Show guide"));
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Hide guide");
   assert.deepEqual(await steps(page), [true, true, true, true]);

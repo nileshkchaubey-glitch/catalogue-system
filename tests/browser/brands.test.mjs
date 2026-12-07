@@ -36,15 +36,18 @@ test("brand entry, shared photos, fallback and independent price edits", {timeou
   await waitFor(()=>page.visible(element(".fast-entry-row")),"Fast Entry");
   await fill(page,"dialog input[maxlength='100']","Synthetic branded sample");
   const row=(i,key)=>".fast-entry-row:nth-child("+i+") input[data-field="+key+"]";
+  await page.click(element(".fast-entry-row:nth-child(1) .entry-variant-more summary"));
   await fill(page,row(1,"brand"),"Sample A");await fill(page,row(1,"size"),"5 L");await fill(page,row(1,"purchase"),"50");await fill(page,row(1,"rate"),"100");await fill(page,row(1,"mrp"),"120");
   await page.click(button("Add size","dialog"));
+  await page.click(element(".fast-entry-row:nth-child(2) .entry-variant-more summary"));
   await fill(page,row(2,"brand"),"Sample B");await fill(page,row(2,"size"),"5 L");await fill(page,row(2,"rate"),"150");await fill(page,row(2,"mrp"),"180");
   await page.click(button("Add size","dialog"));
+  await page.click(element(".fast-entry-row:nth-child(3) .entry-variant-more summary"));
   await fill(page,row(3,"brand"),"Sample A");await fill(page,row(3,"size"),"10 L");await fill(page,row(3,"rate"),"190");
   assert.deepEqual(await page.evaluate("[...document.querySelectorAll(\".fast-entry-row\")].map(row=>[row.querySelector(\"[data-field=brand]\").value,row.querySelector(\"[data-field=size]\").value,row.querySelector(\"[data-field=rate]\").value])"),[["Sample A","5 L","100"],["Sample B","5 L","150"],["Sample A","10 L","190"]]);
   // Main gallery and brand gallery both use the real private upload API.
-  await upload(page,"dialog .shared-gallery-fold input[type=file]:not([capture])","#64748b");
-  await waitFor(()=>page.visible(element("dialog details:not(.brand-gallery) .gallery-photo")),"main photo uploaded");
+  await upload(page,"dialog .fast-entry-shared input[type=file]:not([capture])","#64748b");
+  await waitFor(()=>page.visible(element("dialog .fast-entry-shared .gallery-photo")),"main photo uploaded");
   await page.click(element(".brand-gallery summary"));
   await select(page,".brand-gallery select","sample a");
   await upload(page,".brand-gallery input[type=file]","#4f46e5");
@@ -81,10 +84,10 @@ for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:tru
   await page.click(button("New product",".heading-actions"));
   await fill(page,"dialog input[maxlength='100']","Synthetic workspace sample");
   const row=(i,key)=>".fast-entry-row:nth-child("+i+") [data-field="+key+"]";
+  await page.click(element(".fast-entry-row:nth-child(1) .entry-variant-more summary"));
   await fill(page,row(1,"brand"),"Fixture brand");
   if(!viewport.mobile) {
-   await page.key("Enter");assert.equal(await page.evaluate("document.activeElement.dataset.field"),"size");
-   await page.type("5 L");await page.key("Enter");assert.equal(await page.evaluate("document.activeElement.dataset.field"),"unit");
+   await page.focus(element(row(1,"size")));await page.type("5 L");await page.key("Enter");assert.equal(await page.evaluate("document.activeElement.dataset.field"),"unit");
   }else await fill(page,row(1,"size"),"5 L");
   await select(page,row(1,"unit"),"Pack");await fill(page,row(1,"purchase"),"50");await fill(page,row(1,"rate"),"100");await fill(page,row(1,"mrp"),"120");
   await page.click(element("[aria-label='Copy setup for variant 1']"));
@@ -93,6 +96,8 @@ for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:tru
   assert.equal(await page.evaluate(element(row(2,"unit"))+".value"),"Pack");
   for(const field of ["size","purchase","rate","mrp"]) assert.equal(await page.evaluate(element(row(2,field))+".value"),"");
   await fill(page,row(2,"size"),"10 L");await fill(page,row(2,"rate"),"190");
+  await page.click(element(".entry-extra-tools summary"));
+  await page.click(element(".entry-extra-tools details summary"));
   const overview=element(".entry-metrics");
   assert.deepEqual(await page.evaluate("[..."+overview+".querySelectorAll('dd')].map(e=>e.textContent)"),["2","1","2/2","0/2"]);
   assert.ok(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth+1})()"),"dialog has no horizontal overflow");

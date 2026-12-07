@@ -15,6 +15,7 @@ test("catalogue workspace tools and AI import fit desktop and mobile; reviewed r
    await page.focus(element("input[name=email]"));await page.type(owner.email);
    await page.focus(element("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));
+   await page.click(element(".catalogue-assembly summary"));
    await waitFor(()=>page.visible(button("AI-assisted import")),"catalogue production actions");
    const layout=async()=>assert.equal(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d&&d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().width<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()"),true);
    await page.click(button("Add photos"));

@@ -18,6 +18,7 @@ async function openProposal(page, label) {
   await waitFor(() => page.evaluate("document.activeElement?.textContent === 'Review private changes'"), "review heading focused");
 }
 async function openReview(page) {
+  await page.click(query(".catalogue-assembly summary"));
   await page.click(button("AI-assisted import"));
   await waitFor(() => page.visible(field), "structured proposal JSON");
 }

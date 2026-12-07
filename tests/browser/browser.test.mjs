@@ -329,6 +329,7 @@ test("Chromium product editor creates taxonomy inline, confirms draft removal an
       await page.click(button("Add product"));
       await expectVisible(page, dialog, "product dialog");
       await fill(page, "Product name", viewport.label + " tray");
+      await page.click('document.querySelector(".family-entry-workspace .product-details details summary")');
       await page.click(button("+ Department"));
       await fill(page, "New department name", viewport.label + " department");
       await fill(page, "First category", viewport.label + " category");

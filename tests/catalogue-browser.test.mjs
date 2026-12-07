@@ -97,5 +97,5 @@ test("readiness, unit-specific rates, missing values and real collection photos"
   assert.deepEqual(rateSummary(fixture.families[0]), {ranges:[{unit:"Piece",low:"2.50",high:"10.00"}],missing:0});
   assert.deepEqual(rateSummary(fixture.families[1]), {ranges:[{unit:"Pack",low:"12.00",high:"12.00"}],missing:1});
   assert.equal(productPhoto(fixture.families[1]), "variant-b");
-  assert.deepEqual(collectionTiles(fixture), [{name:"Restaurant",count:2,photos:["main-a","variant-b"]},{name:"Empty",count:0,photos:[]}]);
+  assert.deepEqual(collectionTiles(fixture), [{name:"Restaurant",count:2,ready:3,photo:"main-a"},{name:"Empty",count:0,ready:0,photo:""}]);
 });

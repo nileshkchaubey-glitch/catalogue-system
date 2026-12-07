@@ -85,9 +85,9 @@ test("Rear-camera handoff and single-photo draft on 390px touch", { timeout: 600
     await pick(page, input, button("Take photo", ".heading-actions"), [{ name: "synthetic-camera.jpg", color: "#4338ca", width: 2400, height: 1800 }]);
     await waitFor(() => page.visible(el(".photo-name-row img")), "local preview");
     await fill(page, name, "Synthetic camera-first tray");
+    await page.click(el(".entry-variant-more summary"));
     await fill(page, row(1, "brand"), "Synthetic Brand");
-    await page.key("Enter");
-    assert.equal(await page.evaluate("document.activeElement.dataset.field"), "size");
+    await page.focus(el(row(1, "size")));
     await page.type("500 ml");
     await setSelect(page, row(1, "unit"), "Pack");
     await fill(page, row(1, "rate"), "45.50");
@@ -132,6 +132,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 320, height: 700,
       assert.deepEqual(await page.evaluate("[...document.querySelectorAll('[data-photo-status]')].map(e => e.dataset.photoStatus)"),
         ["In Progress", "Pending", "Pending", "Pending", "Failed"]);
       await fill(page, name, productName);
+      await page.click(el(".entry-variant-more summary"));
       await fill(page, row(1, "brand"), "Test Brand");
       await fill(page, row(1, "size"), "250 ml");
       await setSelect(page, row(1, "unit"), "Box");
@@ -177,6 +178,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 320, height: 700,
       assert.match(group.variants[1].overridePhoto, /^\/api\/photos\//);
       assert.equal(new Set([group.photo, group.gallery[0], group.variants[1].overridePhoto]).size, 3);
       assert.equal(await selected(page, row(1, "brand"), ""), true, "stored draft is never overwritten by defaults");
+      await page.click(el(".entry-variant-more summary"));
       await fill(page, row(1, "brand"), "Carry Brand");
       await setSelect(page, row(1, "unit"), "Pack");
       await fill(page, row(1, "rate"), "75");
@@ -252,6 +254,7 @@ test("Reopening after a lost save response reconciles the saved product ID", { t
     await pick(page, ".heading-actions input[multiple]", el(".heading-actions .photo-browse-button:enabled"),
       [{ name: "first.jpg", color: "#451a03" }, { name: "next.jpg", color: "#065f46" }]);
     await fill(page, name, productName);
+    await page.click(el(".entry-variant-more summary"));
     await fill(page, row(1, "brand"), "Carry Brand");
     await setSelect(page, row(1, "unit"), "Box");
     await page.evaluate("document.querySelector('.photo-queue-details').open = true");

@@ -56,9 +56,15 @@ export function catalogueView(workspace, filters = {}) {
 }
 
 export function collectionTiles(workspace) {
-  return workspace.collections.map(name => {
-    const families = workspace.families.filter(family => family.collections.includes(name));
-    const photos = [...new Set(families.map(productPhoto).filter(Boolean))].slice(0, 4);
-    return {name, count: families.length, photos};
-  });
+  const tiles = new Map(workspace.collections.map(name => [name, {name, count: 0, ready: 0, photo: ""}]));
+  for (const family of workspace.families) {
+    for (const name of new Set(family.collections)) {
+      const tile = tiles.get(name);
+      if (!tile) continue;
+      tile.count++;
+      tile.ready += family.variants.filter(variant => variant.ready).length;
+      tile.photo ||= productPhoto(family);
+    }
+  }
+  return [...tiles.values()];
 }

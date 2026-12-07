@@ -143,3 +143,48 @@
   .shell .dialog-size-label { font-size: 11px; }
   .shell .dialog-layout-controls { gap: 4px; }
 }
+
+/* The everyday size inputs stay visible in both fast-entry paths. */
+.shell .fast-entry-workspace .fast-entry-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.shell .fast-entry-workspace .entry-cell-label {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0 0 4px;
+  clip: auto;
+  overflow: visible;
+  white-space: normal;
+}
+.fast-entry-workspace .fast-entry-row > :is(.entry-variant-more, .entry-size-photo-control, .mrp-warning) {
+  grid-column: 1 / -1;
+  grid-row: auto;
+}
+.entry-variant-more summary {
+  display: list-item;
+  align-content: center;
+  min-height: var(--studio-touch-target);
+  color: var(--primary-hover);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.entry-variant-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr));
+  align-items: end;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.entry-variant-fields .entry-row-actions { grid-column: 1 / -1; grid-row: auto; }
+.fast-entry-workspace .entry-variant-fields .fast-entry-sku { grid-column: auto; max-width: none; }
+.fast-entry-workspace .entry-extra-tools[open] > :not(summary) { margin-top: 8px; }
+.fast-entry-shared > section { margin: 0; }
+@media (max-width: 620px) {
+  .shell .fast-entry-workspace .fast-entry-row { padding: 4px 0; gap: 4px 6px; }
+  .fast-entry-workspace .entry-variant-more summary { font-size: 13px; }
+  .fast-entry-shared .photo-gallery { padding: 4px 0; border: 0; }
+  .fast-entry-shared .photo-drop-limit { display: none; }
+}

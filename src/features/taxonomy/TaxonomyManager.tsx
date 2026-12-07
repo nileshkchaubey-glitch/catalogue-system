@@ -4,6 +4,7 @@ import type { Workspace } from "../../model";
 import { departmentNames, fullCatalog } from "../../model";
 import { confirmAction } from "../../confirm";
 import { MoreMenu } from "../../ui";
+import { masterEntryStatus } from "./master-labels";
 import { planTaxonomy, readArchivedFamilies, reorderTaxonomy, taxonomySiblings } from "./taxonomy.mjs";
 import type { TaxonomyKind, TaxonomyCommand } from "./taxonomy.mjs";
 
@@ -22,10 +23,12 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
   const working = useRef(false);
   const [issue,setIssue] = useState("");
   const [movement,setMovement] = useState("");
+  const [query,setQuery] = useState("");
   const operationName = useId();
   const departments = departmentNames(workspace.departments,workspace.departmentOrder);
   const categories = departments.flatMap(dept=>workspace.departments[dept]);
   const names = kind === "department" ? departments : kind === "category" ? categories : workspace.collections;
+  const visibleNames = names.filter(value => value.toLowerCase().includes(query.trim().toLowerCase()));
   const productCount = (value:string) => workspace.families.filter(family=>kind === "department"
     ? workspace.departments[value]?.includes(family.category) : kind === "category" ? family.category === value : family.collections.includes(value)).length;
   const customerCount = (value:string) => workspace.customers.filter(c=>c.collection===value).length;
@@ -86,14 +89,23 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
     finally {working.current=false;setBusy(false);}
   }
   return <form ref={formRef} className="fields taxonomy-manager" data-dirty={dirty} data-working={busy} onSubmit={event=>{event.preventDefault();void submit();}}>
-    <p>Organize your catalogue without deleting products or changing rates. Archived products and saved drafts are protected.</p>
+    <p>Manage names and display order. Products, rates and archived records are protected.</p>
     <div className="taxonomy-kinds" role="group" aria-label="Organization type">{(["department","category","collection"] as const).map(value=>
-      <button key={value} type="button" className="secondary" aria-pressed={kind===value} disabled={busy} onClick={()=>{setKind(value);setAction("create");setMovement("");reset();}}>{value==="category"?"Categories":value[0].toUpperCase()+value.slice(1)+"s"}</button>)}</div>
-    <div className="taxonomy-directory" aria-label="Existing entries">{names.length ? names.map(value => {
+      <button key={value} type="button" className="secondary" aria-pressed={kind===value} disabled={busy} onClick={()=>{setKind(value);setAction("create");setMovement("");setQuery("");reset();}}>{value==="category"?"Categories":value[0].toUpperCase()+value.slice(1)+"s"}</button>)}</div>
+    {names.length > 8 && <label>Find {kind === "category" ? "a category" : "a collection"}
+      <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
+    </label>}
+    <div className="taxonomy-directory" aria-label="Existing entries">{visibleNames.length ? visibleNames.map(value => {
       const siblings = taxonomySiblings(workspace,kind,value);
       const index = siblings.indexOf(value);
+      const count = productCount(value);
+      const status = masterEntryStatus(workspace.departments, kind, value);
       return <div className="taxonomy-entry" key={value}>
-        <span><b>{value}</b><small>{productCount(value)} products{kind==="collection"?" · "+customerCount(value)+" customers":kind==="department"?" · "+workspace.departments[value].length+" categories":""}</small></span>
+        <span><b>{value}</b><small>{kind === "collection" && !count ? "Empty" : `${count} ${count === 1 ? "product" : "products"}`}
+          {kind === "collection" && ` · ${customerCount(value)} customers`}
+          {kind === "department" && ` · ${workspace.departments[value].length} categories`}
+          {status && ` · ${status}`}
+        </small></span>
         <button className="secondary" type="button" disabled={busy} aria-label={"Rename "+value} onClick={()=>startRename(value)}>Rename</button>
         <MoreMenu compact name={`Actions for ${value}`} actions={[
           {label:"Move earlier",disabled:busy || index < 1,run:()=>void move(value,-1)},
@@ -101,7 +113,7 @@ export function TaxonomyManager({workspace, profileId, records, formRef, save, c
           {label:`Delete ${value}`,disabled:busy,danger:true,run:()=>{reset();setAction("delete");setCurrent(value);}},
         ]} />
       </div>;
-    }) : <p>No entries yet.</p>}</div>
+    }) : <p>{names.length ? "No matching entries." : "No entries yet."}</p>}</div>
     <small role="status">{movement}</small>
     <section className="taxonomy-operation">
       <div className="taxonomy-operation-head"><h3>{action==="create"?"New "+kind:action==="rename"?"Rename "+current:"Delete "+current}</h3>{action!=="create"&&<button type="button" className="link" disabled={busy} onClick={()=>{reset();setAction("create");}}>New {kind}</button>}</div>

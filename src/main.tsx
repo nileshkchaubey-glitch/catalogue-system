@@ -17,7 +17,6 @@ import {
   Search,
   FolderOpen,
   LockKeyhole,
-  BookOpen,
   UserPlus,
   LayoutGrid,
   List,
@@ -66,6 +65,7 @@ import { validPrice } from "./pricing";
 import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
 import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
+import { masterEntryStatus } from "./features/taxonomy/master-labels";
 import { mrpFields } from "../shared/mrp.mjs";
 import { SmartDashboard } from "./smart-dashboard";
 import { usePrivateNotes } from "./use-private-notes";
@@ -503,26 +503,25 @@ function App({ profile, signOut, checkSession }: {
     );
   }
   const latestAdditions = !!revision && data.families.length > 0 && (
-    <details className="panel latest-additions" aria-label="Latest product additions" open={lastAddedId ? true : undefined}>
-      <summary>Latest product additions</summary>
-      <p className="muted">Last 10 products in reverse saved catalogue order. Older items have no recorded creation timestamp.</p>
+    <details className="panel latest-additions" aria-label="Latest product additions">
+      <summary>Recent products</summary>
+      <div className="recent-product-list">
       {data.families.slice(-10).reverse().map(family => <div className="top-actions" key={family.id}>
         <button type="button" className="secondary" onClick={() => quickEdit(family)}>{family.name} · {family.category} · Edit</button>
         {family.id === lastAddedId && <small role="status">Just saved</small>}
       </div>)}
+      </div>
     </details>
   );
-  const catalogueSupport = isLibrary && !!revision && (
-    <aside className="catalogue-support" aria-label="Catalogue tools and setup" id="catalogue-support" tabIndex={-1}>
+  const catalogueTools = isLibrary && browseMode !== "collections" && !!revision && (
+    <div className="catalogue-utilities" aria-label="Product shortcuts">
       {latestAdditions}
-      <section className="catalogue-assembly" aria-label="Catalogue creation">
-        <div className="assembly-summary">
-          <b>Build your catalogue</b>
-          <small>{quantity(data.families.length, "product")} · {readyVariants} of {products.length} variants ready</small>
-        </div>
+      <button type="button" className="secondary" onClick={() => open({kind:"collection"})}>Catalogue builder</button>
+      <details className="panel catalogue-assembly">
+        <summary>More tools</summary>
         <div className="assembly-actions">
-          <button type="button" className="secondary" onClick={()=>open({kind:"collection"})}>Catalogue builder</button>
-          <button type="button" className="secondary" onClick={() => open({ kind: "excel" })}>Import products</button>
+          {browseMode === "products" && !showGuide && !noProducts &&
+            <button type="button" className="secondary" ref={guideToggle} onClick={toggleGuide}>{labels.guide.show}</button>}
           <button type="button" className="secondary ai-entry-action" onClick={() => open({ kind: "excel", assisted: true })}>AI-assisted import</button>
           {recordTransport.current && <button type="button" className="secondary"
             onClick={() => open({ kind: "tools", initialTool: "Image manager" })}>Add photos</button>}
@@ -531,13 +530,16 @@ function App({ profile, signOut, checkSession }: {
           {recordTransport.current && <button type="button" className="secondary" disabled={!readyVariants}
             onClick={() => navigate(labels.send)}>Share catalogue</button>}
         </div>
-      </section>
-      {(!guideComplete || showGuide) && (
+        <small className="muted">{labels.readiness.visibility}</small>
+      </details>
+    </div>
+  );
+  const setupGuide = isLibrary && browseMode === "products" && !!revision && (!guideComplete || showGuide) && (
         <section className="panel start-guide" aria-labelledby="guide-title">
           <div className="guide-header">
             <h2 id="guide-title">{labels.guide.title}</h2>
             <small className="guide-progress">{completedSteps} of {steps.length} complete</small>
-            {guideComplete && showGuide && <button ref={guideToggle} className="link" onClick={toggleGuide}>{labels.guide.hide}</button>}
+            {showGuide && <button ref={guideToggle} className="link" onClick={toggleGuide}>{labels.guide.hide}</button>}
           </div>
           <ol>
             {steps.map((step, index) => (
@@ -554,8 +556,6 @@ function App({ profile, signOut, checkSession }: {
             ))}
           </ol>
         </section>
-      )}
-    </aside>
   );
   return (
     <div className="shell">
@@ -658,13 +658,7 @@ function App({ profile, signOut, checkSession }: {
                   ? filter || (visualProducts ? "Products" : "Product library")
                   : "Customers"}
               </h1>
-              <p>
-                {isLibrary
-                  ? visualProducts ? "Find, view and update your catalogue." : "Browse your departments or search for a product."
-                  : tab === labels.customers
-                      ? "Manage contacts, permissions and preferred collections."
-                      : isDepartment ? "Open a category to see its products." : ""}
-              </p>
+
             </div>
             {filter && scope === "collection" && tab === labels.products && (
               <button
@@ -687,13 +681,10 @@ function App({ profile, signOut, checkSession }: {
                 { label: labels.catalogueExcel, disabled: !revision, run: () => open({ kind: "excel" }) },
                 { label: "Resume photo entry", disabled: !revision, run: () => open({ kind: "fast-entry", photoFiles: [] }) },
                 ...(recordTransport.current ? [{ label: "Archive and restore", run: () => open({ kind: "tools", initialTool: "Archive and restore" }) }] : []),
-                ...(isLibrary && revision ? [{ label: "Catalogue tools and setup", run: () => document.getElementById("catalogue-support")?.focus() }] : []),
                 { label: labels.tools, disabled: !revision, run: () => open({ kind: "tools" }) },
                 { label: labels.addProduct, disabled: !revision, run: () => open({ kind: "product" }) },
               ]} />
-              {isLibrary && guideComplete && !showGuide && (
-                <button ref={guideToggle} className="link show-guide" onClick={toggleGuide}>{labels.guide.show}</button>
-              )}
+
             </div>
           </div>
           {issue && (
@@ -704,15 +695,19 @@ function App({ profile, signOut, checkSession }: {
               </button>
             </Notice>
           )}
-          {tab === labels.products && <nav className="catalogue-switch" aria-label="Catalogue sections">
+          {tab === labels.products && <div className="catalogue-navigation">
+          <nav className="catalogue-switch" aria-label="Catalogue sections">
             {(["products","collections","departments"] as const).map(mode => <button key={mode} type="button" aria-pressed={browseMode === mode} onClick={() => {
               setBrowseMode(mode); setBrowseFilters({}); F(""); Q("");
             }}>{mode === "products" ? "Products" : mode === "collections" ? "Collections" : "Departments"}</button>)}
             <button type="button" className="taxonomy-launch" title="Manage organization" disabled={!revision} onClick={()=>open({kind:"taxonomy"})}>
               <Settings2 size={16} aria-hidden="true" /> <span className="workspace-action-label">Manage organization</span>
             </button>
-          </nav>}
-          {visualProducts && <div className="workspace-browse"><CatalogueBrowser workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
+          </nav>
+          {catalogueTools}
+          </div>}
+          {(noProducts || showGuide) && setupGuide}
+          {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
             edit={quickEdit} productActions={productActions}
             review={(family,readyVariantId) => open({kind:"product",family,readyVariantId,drawer:true})}
@@ -723,9 +718,9 @@ function App({ profile, signOut, checkSession }: {
             duplicateCollection={name=>open({kind:"collection",copyFrom:name})}
             editCollectionDraft={draftId=>open({kind:"collection",draftId})}
             openCollection={name => {setBrowseMode("products"); setBrowseFilters({collection:name}); Q("");}} />
-            {catalogueSupport}
-          </div>}
-          {!visualProducts && <div className={isLibrary ? "columns" : "onecol"}>
+          }
+          {!noProducts && !showGuide && setupGuide}
+          {!visualProducts && <div className={isLibrary ? "department-workspace" : "onecol"}>
             <section className="panel directory">
               <header className="panelhead">
                 <div>
@@ -779,7 +774,7 @@ function App({ profile, signOut, checkSession }: {
                       ? "Search name, phone, city, area or type"
                       : isLibrary
                         ? "Find a category or product"
-                        : "Search products"
+                        : isDepartment ? "Find a category or product" : "Search products"
                   }
                 />
               </div>
@@ -804,9 +799,7 @@ function App({ profile, signOut, checkSession }: {
                         />
                         <div className="grow">
                           <b><CategoryLabel category={c} departments={departments}/></b>
-                          {isLibrary && (
-                            <small>{departments[c].join(" · ")}</small>
-                          )}
+                          {isDepartment && masterEntryStatus(departments, "category", c) && <small>Legacy</small>}
                         </div>
                         <small>
                           {isLibrary
@@ -913,12 +906,9 @@ function App({ profile, signOut, checkSession }: {
               )}
             </section>
             {isLibrary && (
-              <aside className="right">
-                <section className="panel quick">
-                  <span className="actionicon">
-                    <Send size={21} />
-                  </span>
-                  <h2>Prepare a quotation</h2>
+              <details className="panel department-tools">
+                <summary>Quotation and snapshot</summary>
+                <section className="quick">
                   <label>
                     Customer
                     <select
@@ -955,28 +945,9 @@ function App({ profile, signOut, checkSession }: {
                     <Package size={16} /> Product snapshot
                   </button>
                 </section>
-                <section className="panel shortlist">
-                  <h3>
-                    <BookOpen size={17} /> Buyer collections
-                  </h3>
-                  {data.collections.map((k) => (
-                    <button key={k} onClick={() => viewFilter(k)}>
-                      {k}
-                      <ChevronRight size={15} />
-                    </button>
-                  ))}
-                  <button
-                    className="link"
-                    disabled={!revision}
-                    onClick={() => open({ kind: "collection" })}
-                  >
-                    <Plus size={16} /> Create collection
-                  </button>
-                </section>
-              </aside>
+              </details>
             )}
           </div>}
-          {!visualProducts && catalogueSupport}
         </main>}
       </div>
       {status && (tab !== labels.send || status.startsWith("Product saved: ")) && (

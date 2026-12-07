@@ -6,6 +6,7 @@ import type { Family, Workspace } from "../../model";
 import { departmentNames, money } from "../../model";
 import { CategoryIcon, CategoryLabel, MoreMenu } from "../../ui";
 import { labels } from "../../labels";
+import { masterEntryStatus } from "../taxonomy/master-labels";
 import { ProductBoard } from "./ProductBoard";
 import { VariantSummary } from "./VariantSummary";
 import { ProductMenu } from "./ProductActions";
@@ -115,7 +116,6 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
           {draftTiles.length > 0 && " · " + draftTiles.length + (draftTiles.length === 1 ? " private draft" : " private drafts")}</small><button type="button" className="secondary" disabled={!loaded} onClick={() => createCollection()}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
-      {families.some(family => productReadiness(family) !== "ready") && <p className="catalogue-note">{labels.readiness.visibility}</p>}
       {!!families.length&&<section className="catalogue-bulk" data-has-selection={active.length>0} aria-label="Product selection actions">
         <div className="board-bulk">
           <strong aria-live="polite">{active.length} selected</strong>
@@ -161,21 +161,31 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
         })}
       </div>{families.length > limit && <button type="button" className="secondary catalogue-more-products" onClick={() => { nextProductIndex.current = limit; setPage({ key: filterKey, limit: limit + 48 }); }}>Show more products</button>}</> : <div className="empty panel"><Package size={36} aria-hidden="true" /><p>{workspace.families.length ? "No products match these filters." : labels.empty.products}</p>
         <button type="button" className="secondary" onClick={workspace.families.length ? clear : newProduct}>{workspace.families.length ? "Clear filters" : labels.empty.addProduct}</button></div>}
-    </> : tiles.length || draftTiles.length ? <div className="catalogue-collections">{tiles.map(tile => <article key={tile.name} className="collection-tile panel">
-      <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name}>
-        <div className="collection-mosaic" data-photo-count={tile.photos.length} aria-hidden="true">
-          {tile.photos.length ? tile.photos.map(photo => <img key={photo} src={photo} alt="" loading="lazy"/>) :
-            <span><ImageIcon size={20}/>{tile.count > 0 && "No photos"}</span>}
-        </div>
-        <b>{tile.name}</b><small data-tone={tile.count?"neutral":"pending"}>{tile.count} {tile.count === 1 ? "product" : "products"}</small>
+    </> : tiles.length || draftTiles.length ? <div className="catalogue-collections">{tiles.map((tile, index) => {
+      const description = `${filterPanel}-collection-${index}`;
+      const status = masterEntryStatus(workspace.departments, "collection", tile.name);
+      return <article key={tile.name} className="collection-tile panel">
+      <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name} aria-describedby={description}>
+        <span className="collection-thumb" aria-hidden="true">
+          {tile.photo ? <img src={tile.photo} alt="" loading="lazy"/> : <ImageIcon size={18}/>}
+        </span>
+        <span>
+          <b>{tile.name}</b>
+          <small id={description}>{tile.count ? `${tile.count} ${tile.count === 1 ? "product" : "products"} · ${tile.ready} Ready ${tile.ready === 1 ? "size" : "sizes"}` : "Empty"}
+            {status && ` · ${status}`}
+          </small>
+        </span>
       </button>
       <div className="collection-tile-actions">
-        <button type="button" className="link" onClick={() => manageCollection(tile.name)}>Manage collection</button>
+        <button type="button" className="link" aria-label={tile.count ? `Manage collection ${tile.name}` : `Add products to ${tile.name}`} onClick={() => manageCollection(tile.name)}>
+          {tile.count ? "Manage" : "Add products"}
+        </button>
         <MoreMenu compact name={`Actions for collection ${tile.name}`} actions={[
           { label: "Duplicate as private draft", run: () => duplicateCollection(tile.name) },
         ]} />
       </div>
-    </article>)}
+    </article>;
+    })}
     {draftTiles.map(draft => <article key={draft.id} className="collection-tile panel collection-private-draft">
       <b>{draft.name}</b>
       <small data-tone="pending">Private draft · {draft.familyIds.length} selected {draft.familyIds.length === 1 ? "product" : "products"}</small>

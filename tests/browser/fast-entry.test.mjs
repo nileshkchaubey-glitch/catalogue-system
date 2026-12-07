@@ -25,6 +25,7 @@ test("Fast Entry saves consecutive drafts, preserving category, units and price 
   await page.type("Synthetic quick tray");
   await page.focus('document.querySelector(".fast-entry-row input[data-field=size]")');
   await page.type("250 ml");
+  await page.click('document.querySelector(".entry-variant-more summary")');
   await page.focus('document.querySelector(".fast-entry-row input[data-field=purchase]")');
   await page.type("4.25");
   await page.focus('document.querySelector(".fast-entry-row input[data-field=rate]")');
@@ -77,6 +78,7 @@ test("Fast Entry protects unsaved values and recovery on desktop and 390px touch
       await enter(name, recovery);
       const pasted = 'document.querySelector(".fast-entry-workspace textarea")';
       const pasteSection = "[" + "...document.querySelectorAll('.fast-entry-workspace summary')].find(e=>e.textContent.startsWith('Paste variant rows'))";
+      await page.click('document.querySelector(".entry-extra-tools summary")');
       await page.click(pasteSection);
       await enter(pasted, "500 ml\tBox");
       await page.click(button("Save Draft"));

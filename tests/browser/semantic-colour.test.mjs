@@ -30,6 +30,7 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    assert.equal(await page.evaluate(element(productName)+'.getAttribute("aria-invalid")'),"true");
    assert.match(await page.evaluate("document.querySelector('.fast-entry-workspace [role=alert]').innerText"),/Product name is required/);
    assert.equal(await getState('[data-field="rate"]'),"optional","A draft may have an unknown selling rate.");
+   await page.click(element(".entry-variant-more summary"));
    assert.equal(await getState('[data-field="mrp"]'),"optional");
    assert.notEqual(await colour('[data-field="rate"]'),"rgb(180, 35, 24)","Optional blank draft rate is not an error.");
    assert.notEqual(await colour('[data-field="mrp"]'),"rgb(180, 35, 24)");
@@ -42,6 +43,7 @@ test("semantic missing, optional, invalid, filled and saved states on touch and 
    assert.notEqual(await colour('[data-field="rate"]'),"rgb(180, 35, 24)");
    await page.evaluate("(()=>{const el=document.querySelector('[data-field=rate]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'');el.dispatchEvent(new Event('input',{bubbles:true}));})()");
    await page.click(button("Save Draft"));await page.click(button("Confirm", "dialog[data-confirm]"));await waitFor(async()=>!await page.visible(element("dialog[open]")),"draft saved");
+   await page.click(element(".catalogue-assembly summary"));
    await page.click(button("Review catalogue"));await waitFor(()=>page.visible(element(".health-overview")),"health");
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric[data-tone=missing]').length"),2);
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric[data-tone=pending]').length"),1);

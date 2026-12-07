@@ -141,6 +141,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844,
       }
       await enterPhoto(page, viewport.width === 390);
       await fill(page, entryName, photoProduct);
+      await page.click(el(entry + " .entry-variant-more summary"));
       await fill(page, entry + ' input[data-field="brand"]', "Synthetic Brand");
       await fill(page, entry + ' input[data-field="size"]', "500 ml");
       await page.evaluate("(() => { const select = " + el(entry + ' select[data-field="unit"]') +
@@ -210,10 +211,9 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844,
       await page.click(button("Collections", ".catalogue-switch"));
       const tiles = ".catalogue-collections";
       await waitFor(() => page.visible(el(tiles)), "collection home");
-      assert.ok(await page.evaluate("[...document.querySelectorAll('.collection-mosaic')].every(cover => " +
-        "cover.children.length === Math.max(1, Number(cover.dataset.photoCount)))"), "only saved images or one empty cover");
-      const emptyCover = await page.evaluate(el(".collection-mosaic[data-photo-count='0']") + ".getBoundingClientRect().height");
-      assert.equal(emptyCover, 56);
+      assert.ok(await page.evaluate("[...document.querySelectorAll('.collection-thumb')].every(thumb => " +
+        "thumb.children.length === 1 && thumb.getBoundingClientRect().height === 36)"), "compact collection thumbnails");
+      assert.ok(await page.evaluate("[...document.querySelectorAll('.collection-open small')].some(row => row.textContent.trim() === 'Empty')"));
       await snapshot(page, "actual-" + suffix + "-collection-home", tiles);
       assert.deepEqual(page.errors, []);
       assert.deepEqual(page.outside, []);

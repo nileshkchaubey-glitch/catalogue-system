@@ -1,4 +1,3 @@
-import { labels } from "../../labels";
 import { validSku } from "../../editor";
 import { validPrice } from "../../pricing";
 import { aboveMrp } from "../../../shared/mrp.mjs";
@@ -40,12 +39,12 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   const categoryRef = useRef<HTMLSelectElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  const pendingFocus = useRef<{id:string;field:"size"|"brand"}|null>(null);
+  const pendingFocus = useRef<string | null>(null);
   useLayoutEffect(()=>{
     const target=pendingFocus.current;
     if(!target)return;
     pendingFocus.current=null;
-    gridRef.current?.querySelector<HTMLInputElement>(`[data-row-id="${target.id}"] input[data-field="${target.field}"]`)?.focus();
+    gridRef.current?.querySelector<HTMLInputElement>(`[data-row-id="${target}"] input[data-field="size"]`)?.focus();
   },[draft.rows]);
   const saving = useRef(false);
   const [editingPhoto, setEditingPhoto] = useState<{ id: string; ref: string }>();
@@ -70,7 +69,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   function appendRow(source?:EntryRow) {
     if (busy || saving.current || draft.rows.length>=200) return;
     const row=source?copyRowSetup(source):newRow(unit);
-    pendingFocus.current={id:row.id,field:source?"size":"brand"};
+    pendingFocus.current = row.id;
     setDraft(old=>old.rows.length>=200?old:{...old,rows:[...old.rows,row]});setDirty(true);setIssue("");
   }
   const preset = workspace.entryPresets?.find(item => item.category === draft.category);
@@ -126,7 +125,15 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       setPaste(""); setSource(""); setReuse(false); setRecoveryStamp(undefined); setDirty(false);sizeUpload.clear();setBrandRow("");
       setNotice("Saved. Enter the next product.");
       requestAnimationFrame(() => nameRef.current?.focus());
-    } catch (error) { setIssue(error instanceof Error ? error.message : "Could not save product."); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not save product.";
+      const variantNumber = /^Variant (\d+):/.exec(message)?.[1];
+      if (variantNumber) {
+        const details = gridRef.current?.querySelectorAll<HTMLDetailsElement>(".entry-variant-more")[Number(variantNumber) - 1];
+        if (details) details.open = true;
+      }
+      setIssue(message);
+    }
     finally { saving.current = false; setBusy(false); }
   }
   async function copy() {
@@ -157,10 +164,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.repeat || document.querySelector("dialog[data-confirm][open]")) return;
       if (e.key.toLowerCase() === "s" || e.key === "Enter") { e.preventDefault(); void save(e.key === "Enter"); }
     }}>
-    {!photo && <div className="editor-intro">
-      <p className="muted">{labels.readiness.entryIntroduction}</p>
-      <small className="state-pill" role="status" data-tone={busy?"action":dirty||paste.trim()?"pending":"neutral"}>{busy ? "Working…" : dirty || paste.trim() ? "Unsaved changes" : "New entry"}</small>
-    </div>}
+
     <fieldset disabled={busy} className="fields">
       {!photo && workspace.entryRecovery && <button type="button" className="secondary" onClick={async () => {
         const recovery = workspace.entryRecovery;
@@ -170,8 +174,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         feedback.reset();
         sizeUpload.clear();setBrandRow("");setDraft(recovered); setRecoveryStamp(recovery.savedAt); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
-      <div className="entry-top"><section className="sizebox product-details">
-        <h3>Product details</h3>
+      <div className="entry-top"><section className="sizebox product-details" aria-label="Product details">
         <div className={photo && preview.photo ? "photo-name-row" : undefined}>
         {photo && preview.photo && <img src={preview.photo} alt="Selected product photo" width="48" height="48"/>}
         <label>Product name<input enterKeyHint={photo ? "next" : undefined} onKeyDown={event => {
@@ -188,42 +191,19 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           <label>Category<select ref={categoryRef} value={draft.category} onChange={e => patch({ category: e.target.value })}>
             {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
         </div>
-        {!photo && <details className="fold"><summary>Duplicate a product template</summary>
-          <label>Existing product<select value={source} onChange={e => setSource(e.target.value)}>
-            <option value="">Choose product</option>{workspace.families.map(f => <option key={f.id} value={f.id}>{f.name} · {f.category}</option>)}
-          </select></label>
-          <label className="check"><input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />Reuse shared photos (verify before publishing)</label>
-          <button type="button" className="secondary" disabled={!source} onClick={() => void copy()}>Copy as new draft</button>
-          <small>Prices, variant photos, readiness and history are never copied.</small>
-        </details>}
-      </section>{!photo && <div className="entry-photo-stack">
-        <details className="fold shared-gallery-fold" open><summary>Shared photos ({[draft.photo, ...draft.gallery].filter(Boolean).length})</summary>
-          <Gallery profileId={profileId} pictures={[draft.photo, ...draft.gallery].filter(Boolean)}
-            change={([photo = "", ...gallery]) => patch({ photo, gallery })} busy={busy} setBusy={setBusy}/>
-        </details>
-        <details className="fold"><summary>Product overview</summary>
-          <EntryPreview product={draft} variants={draft.rows.map(row=>({...row,overridePhoto:row.overridePhoto??""}))}/>
-        </details>
+      </section>{!photo && <div className="entry-photo-stack fast-entry-shared">
+        <Gallery profileId={profileId} pictures={[draft.photo, ...draft.gallery].filter(Boolean)}
+          change={([photo = "", ...gallery]) => patch({ photo, gallery })} busy={busy} setBusy={setBusy} heading="Photos"/>
       </div>}</div>
       {photoPanel}
       <section className="sizebox entry-pricing">
-        <header><h3>{photo ? "Sizes & pricing" : "Brands, sizes and rates"}</h3><small>{draft.rows.length} of 200 variants</small></header>
-        <p className="muted">{photo ? "INR per selling unit. Prices optional for drafts." :
-          "Add one row per brand and size. Prices in INR are per selected selling unit and optional for a draft. Packing counts do not convert prices."}</p>
-        {preset && <><button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>
-          <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist></>}
-        {!photo && <div className="entry-grid-tools"><label>Default selling unit<select value={unit} onChange={e => {
-          const selected = e.target.value as SellingUnit;
-          setUnit(selected);setDirty(true);
-          if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate && !draft.rows[0].mrp)
-            rowPatch(draft.rows[0].id, {unit:selected});
-        }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-        <small className="entry-key-tip">Enter: next cell · Ctrl+S: save · Ctrl+Enter: save &amp; next</small></div>}
-        <div className="entry-column-head" aria-hidden="true"><span>Photo</span><span>Brand</span><span>Size</span><span>Unit</span><span>Cost (₹)</span><span>Rate (₹)</span><span>MRP (₹)</span><span>Actions</span></div>
+        <header><h3>Sizes & pricing</h3><small>INR per selling unit</small></header>
+        {preset && <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist>}
         <div ref={gridRef} className="fast-entry-grid" role="group" aria-label="Variant rows" onKeyDown={event=>{
           if(event.key!=="Enter"||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.nativeEvent.isComposing||!(event.target instanceof HTMLInputElement))return;
           event.preventDefault();
-          const cells=Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[data-field]:enabled,select[data-field]:enabled"));
+          const cells=Array.from(event.currentTarget.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[data-field]:enabled,select[data-field]:enabled"))
+            .filter(cell => !cell.closest("details:not([open])"));
           const index=cells.indexOf(event.target);
           if(index>=0)(cells[index+1]??addRef.current)?.focus();
         }}>
@@ -239,6 +219,9 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             const edit = queued ? photo?.canEditVariantPhoto(r.id) ? () => photo.editVariantPhoto(r.id) : undefined
               : r.overridePhoto && isPrivatePhoto(r.overridePhoto) ? () => setEditingPhoto({ id: r.id, ref: r.overridePhoto! }) : undefined;
             return <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
+            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" enterKeyHint="next" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
+            <label><span className="entry-cell-label">Selling price (₹)</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Rate pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
             <SizePhotoControl product={preview} variant={{...r,overridePhoto:r.overridePhoto??""}}
               pending={pending} label={"variant " + (i + 1)} disabled={busy || !!photo?.busy}
               onFiles={files => chooseSizePhoto(r.id, files[0])} changeLabel={queued || r.overridePhoto ? "Replace photo" : "Add photo"}
@@ -248,29 +231,52 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
               {status && <small role={status.failed ? "alert" : "status"}>{status.message}</small>}
               {status?.failed && retry && <button type="button" className="secondary entry-size-photo-button" aria-label={"Retry photo for variant " + (i + 1)} disabled={!!photo?.busy} onClick={retry}>Retry</button>}
             </SizePhotoControl>
+            <details className="entry-variant-more">
+              <summary>{r.brand?.trim() ? `More details · ${r.brand.trim()}` : "More details"}</summary>
+              <div className="entry-variant-fields">
             <label><span className="entry-cell-label">Brand <small>Optional</small></span><input aria-label={"Brand"+" for variant "+(i+1)} data-field="brand" enterKeyHint="next" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
-            <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" enterKeyHint="next" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
-            <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
             <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" enterKeyHint="next" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label><span className="entry-cell-label">Selling rate</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Rate pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
             <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" data-field-state={r.mrp?.trim()?(validPrice(r.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" enterKeyHint="next" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
-            {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
             <div className="entry-row-actions"><button type="button" className="secondary iconbtn" title="Copy brand and unit into a new row" aria-label={"Copy setup for variant "+(i+1)} disabled={draft.rows.length>=200} onClick={()=>appendRow(r)}><Copy size={16} aria-hidden="true"/></button><button type="button" className="secondary iconbtn remove-entry" title="Remove draft variant" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (photo?.assignedVariant(r.id)) { setIssue("Move this size’s queued photo before removing the size."); return; } if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}><Trash2 size={16} aria-hidden="true"/></button></div>
             <label className="fast-entry-sku">SKU <small>Optional</small><input aria-label={"SKU for variant "+(i+1)} data-field="sku" maxLength={64} aria-invalid={!!r.sku && !validSku(r.sku)} data-field-state={!r.sku?"optional":validSku(r.sku)?"filled":"invalid"} value={r.sku??""} onChange={event=>rowPatch(r.id,{sku:event.target.value})}/></label>
             <PackingFields value={r} onChange={next=>rowPatch(r.id,next)} label={"variant "+(i+1)} compact/>
             {r.brand?.trim() && <button type="button" className="link entry-brand-photos" aria-expanded={!!brandTarget} onClick={() => setBrandRow(brandTarget ? "" : r.id)}>{brandTarget ? "Close brand photos" : "Brand photos"}</button>}
             {brandTarget && <div className="entry-brand-gallery"><BrandGallery key={brandTarget} brands={[brandTarget]} sets={draft.brandImages} change={brandImages=>patch({brandImages})} profileId={profileId} busy={busy} setBusy={setBusy} target={brandTarget}/></div>}
+              </div>
+            </details>
+            {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
           </div>;
           })}
         </div>
         <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>
+      </section>
+      <details className="fold entry-extra-tools"><summary>Entry tools</summary>
+        {preset && <button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>}
+        {!photo && <div className="entry-grid-tools"><label>Default selling unit<select value={unit} onChange={e => {
+          const selected = e.target.value as SellingUnit;
+          setUnit(selected);setDirty(true);
+          if (draft.rows.length === 1 && !draft.rows[0].variant && !draft.rows[0].purchase && !draft.rows[0].rate && !draft.rows[0].mrp)
+            rowPatch(draft.rows[0].id, {unit:selected});
+        }}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
+        <small className="entry-key-tip">Enter: next cell · Ctrl+S: save · Ctrl+Enter: save &amp; next</small></div>}
+        {!photo && <details className="fold"><summary>Use an existing product as a template</summary>
+          <label>Existing product<select value={source} onChange={e => setSource(e.target.value)}>
+            <option value="">Choose product</option>{workspace.families.map(f => <option key={f.id} value={f.id}>{f.name} · {f.category}</option>)}
+          </select></label>
+          <label className="check"><input type="checkbox" checked={reuse} onChange={e => setReuse(e.target.checked)} />Reuse shared photos (verify before publishing)</label>
+          <button type="button" className="secondary" disabled={!source} onClick={() => void copy()}>Copy as new draft</button>
+          <small>Prices, variant photos, readiness and history are never copied.</small>
+        </details>}
+        {!photo && <details className="fold"><summary>Product overview</summary>
+          <EntryPreview product={draft} variants={draft.rows.map(row=>({...row,overridePhoto:row.overridePhoto??""}))}/>
+        </details>}
         <label className="check"><input type="checkbox" checked={remember} onChange={event => {setRemember(event.target.checked);setDirty(true)}} />Save these size suggestions and default unit for this category</label>
         <details className="fold"><summary>Paste variant rows from Excel</summary>
           <label>Size, Unit, Purchase, Selling, MRP, Brand, SKU, Items per Pack, Packs per Carton (tab-separated; trailing fields optional)<textarea rows={4} value={paste} onChange={e => setPaste(e.target.value)} /></label>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={async () => { if (await confirmAction("Clear the unapplied pasted variant rows?")) setPaste(""); }}>Clear pasted rows</button>
           <button type="button" className="secondary" disabled={!paste.trim()} onClick={() => void applyPaste()}>Apply pasted rows</button>
         </details>
-      </section>
+      </details>
       {!draft.rows.some(row => row.id === brandRow && row.brand?.trim()) && <BrandGallery brands={draft.rows.map(row=>row.brand??"")} sets={draft.brandImages}
         change={brandImages=>patch({brandImages})} profileId={profileId} busy={busy} setBusy={setBusy}/>}
       <details className="fold"><summary>Collections ({draft.collections.length})</summary>

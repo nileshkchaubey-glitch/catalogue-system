@@ -47,15 +47,51 @@
   border-color: var(--studio-border);
   border-radius: var(--studio-panel-radius);
 }
-.workspace-browse { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--studio-gap); align-items: start; }
-.catalogue-support { display: grid; min-width: 0; gap: var(--studio-gap); }
-.shell .catalogue-support .latest-additions { margin: 0; }
-.shell .catalogue-support :is(.catalogue-assembly,.start-guide) { margin: 0; }
-.catalogue-support .catalogue-assembly { display: grid; gap: 8px; }
-.catalogue-support .assembly-actions { justify-content: flex-start; }
-.catalogue-support .assembly-actions button { min-height: var(--studio-touch-target); }
-.catalogue-support .start-guide li { overflow-wrap: anywhere; }
-.catalogue-support:focus-visible, .rate-register-summary h2:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+@media (min-width: 1080px) {
+  .catalogue-navigation {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 10px;
+  }
+  .catalogue-navigation .catalogue-switch { flex: none; border: 0; margin: 0; }
+  .catalogue-navigation .catalogue-utilities { justify-content: flex-end; margin-bottom: 4px; }
+}
+.catalogue-utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.catalogue-utilities > button { min-height: var(--studio-touch-target); }
+.shell .catalogue-utilities :is(.latest-additions, .catalogue-assembly),
+.department-workspace .department-tools {
+  margin: 0;
+  padding: 0 10px;
+}
+.catalogue-utilities summary, .department-tools summary {
+  align-content: center;
+  cursor: pointer;
+  min-height: var(--studio-touch-target);
+  padding-block: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+.catalogue-utilities :is(.latest-additions, .catalogue-assembly)[open],
+.department-workspace .department-tools[open] { padding-bottom: 8px; }
+.catalogue-utilities details[open] { max-width: 100%; }
+.recent-product-list { max-height: min(320px, 45vh); overflow: auto; }
+.recent-product-list button { min-height: var(--studio-touch-target); }
+.shell .catalogue-utilities .assembly-actions { justify-content: flex-start; }
+.catalogue-utilities .assembly-actions button { min-height: var(--studio-touch-target); }
+.department-workspace { display: grid; gap: 10px; align-items: start; }
+.department-workspace .directory .folder { min-height: var(--studio-touch-target); }
+.department-workspace .department-tools .quick { max-width: 360px; padding: 0 0 8px; }
+.rate-register-summary h2:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 
 .catalogue-search-row { display: flex; align-items: stretch; gap: 8px; }
 .catalogue-search-row .searchpad { flex: 1; min-width: 0; }
@@ -108,13 +144,6 @@
 .shell .catalogue-toolbar .catalogue-toolbar-end { gap: 6px; }
 .shell .catalogue-view-toggle button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 
-@media (min-width: 1260px) {
-  .workspace-browse:has(.catalogue-support) { grid-template-columns: minmax(0, 1fr) 252px; }
-  .catalogue-support .assembly-actions button { justify-content: flex-start; width: 100%; text-align: start; }
-  .catalogue-support .start-guide ol { grid-template-columns: minmax(0, 1fr); }
-  .catalogue-support .start-guide li { display: grid; grid-template-columns: 24px minmax(0, 1fr); }
-  .catalogue-support .start-guide li button { grid-column: 2; justify-self: start; }
-}
 @media (max-width: 800px) {
   .shell .rail { display: contents; }
   .shell .rail .brand { display: none; }
@@ -181,7 +210,11 @@
   .workspace-page .heading-actions:has(.entry-photo-pickers) > .show-guide { grid-area: 1 / 3; padding-inline: 4px; }
   .workspace-page .heading-actions > .entry-photo-pickers { grid-column: 1 / -1; }
   .workspace-page .heading-actions > .entry-photo-pickers .photo-drop-buttons { width: 100%; }
-  .shell .catalogue-switch { margin-bottom: 10px; flex-wrap: nowrap; gap: 2px; }
+  .shell .catalogue-switch { margin-bottom: 8px; flex-wrap: nowrap; gap: 2px; }
+  .catalogue-utilities { gap: 4px; }
+  .shell .catalogue-utilities > button { padding-inline: 7px; font-size: 12px; }
+  .shell .catalogue-utilities :is(.latest-additions, .catalogue-assembly) { padding-inline: 7px; }
+  .shell .catalogue-utilities summary { font-size: 12px; }
   .shell .catalogue-switch button { flex: 1 0 auto; padding-inline: 4px; font-size: 12px; text-align: center; }
   .shell .catalogue-switch .taxonomy-launch { flex: 0 0 44px; min-width: 44px; }
   .shell .catalogue-toolbar .catalogue-toolbar-end > small { flex: 0 1 auto; }

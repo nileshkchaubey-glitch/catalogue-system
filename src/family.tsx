@@ -253,23 +253,26 @@ export function FamilyForm({
               </select>
             </label>
           </div>
-          <div className="pills">
-            {(["Department", "Category", "Collection"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => {
-                  add(kind);
-                  taxonomyFeedback.reset();
-                  N("");
-                  K("");
-                  E("");
-                }}
-              >
-                + {kind}
-              </button>
-            ))}
-          </div>
+          <details className="fold">
+            <summary>Add a department, category or collection</summary>
+            <div className="pills">
+              {(["Department", "Category", "Collection"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => {
+                    add(kind);
+                    taxonomyFeedback.reset();
+                    N("");
+                    K("");
+                    E("");
+                  }}
+                >
+                  + {kind}
+                </button>
+              ))}
+            </div>
+          </details>
           {adding && (
             <section className="sizebox">
               <label>

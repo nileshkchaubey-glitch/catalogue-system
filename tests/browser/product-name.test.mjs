@@ -18,6 +18,7 @@ test("name suggestion is opt-in, protects brand and size labels, and persists on
    await fill(page,field,name);await waitFor(()=>page.visible(button("Use suggested name")),"suggestion");
    assert.equal(await page.evaluate(el(field)+".value"),name);
    assert.equal(JSON.stringify(app.rows.get(owner.id).document),before);
+   await page.click('document.querySelector(".entry-variant-more summary")');
    const brand='.fast-entry-row input[data-field="brand"]',size='.fast-entry-row input[data-field="size"]';
    await fill(page,brand,"Paper");await waitFor(async()=>!await page.visible(button("Use suggested name")),"protected brand");
    await fill(page,brand,"xL Brand");await fill(page,size,"250 ml net");
