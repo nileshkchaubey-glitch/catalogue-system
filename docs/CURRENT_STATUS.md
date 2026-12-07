@@ -2,6 +2,13 @@
 
 Last verified: 2026-12-08 IST. This is the current checkpoint.
 
+## Photo entry production release (2026-12-08 IST)
+
+- The approved application commit `41ebb7546316884bfdbdbbdf3a540e590c90faa7` is live as Worker 18 at 100% traffic. Version `f57ac9fd-edc1-43bb-8dbf-dc8c9fc83d4b`, deployment `6b9fce15-f659-4a6a-88d3-9216596f8513`, active from 01:11 IST. The uploaded bundle matches SHA-256 `169ee90dd8d96be1638ebf585e9dc0dd75b880cbf59183ad4d6049f4496df02d`.
+- Cloudflare readback matched all five bindings, the runtime configuration and the Worker handlers to the previous release. Worker 17 `3dbf5f0c-ff11-47ee-b781-5c6288495384` is available for rollback. Preview URLs remain disabled. The release required no migrations or production catalogue writes.
+- Live smoke passed for the root and 16 assets, all seven signed-out protected API checks, the public share shell, invalid test-share rejection and invalid-login rejection. Using an existing signed-in Chrome session, Products loaded and Fast Entry displayed Department, Category, Product name, Paste image, Selling price, Add size and Save & Next. The blank form was closed without saving.
+- The owner will review the physical-phone flow. Native image copying and authenticated hosted photo saving were not exercised. Local targeted acceptance used synthetic records. Release evidence is under `C:/dev/Catalogue-Studio/04-Release-Artifacts/category-photo-entry-41ebb75`. The [operator workflow](team-guide.md#enter-a-category-from-web-photos) describes the live entry process.
+
 ## Photo entry approval checkpoint (2026-12-08 IST)
 
 - Owner approved the tested photo-entry candidate, application commit `41ebb7546316884bfdbdbbdf3a540e590c90faa7`. Dell's packaged Worker hash matches the recorded test artifact.
@@ -35,12 +42,12 @@ Last verified: 2026-12-08 IST. This is the current checkpoint.
 | --- | --- |
 | Repository | nileshkchaubey-glitch/catalogue-system (private) |
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
-| Live Worker | 17 at 100% traffic. Version 3dbf5f0c-ff11-47ee-b781-5c6288495384, deployment 1cc2e269-bf1d-41bb-a5ba-fb9296be9b58. Cloudflare deployment and live JavaScript hash checked on 2026-12-07 IST. Worker 14 is the retained rollback. |
-| Released source | 7901c9bc55a22082ec0712495d62ec624cc5a7b1 |
+| Live Worker | 18 at 100% traffic. Version f57ac9fd-edc1-43bb-8dbf-dc8c9fc83d4b, deployment 6b9fce15-f659-4a6a-88d3-9216596f8513. Immediate rollback is Worker 17. |
+| Released source | 41ebb7546316884bfdbdbbdf3a540e590c90faa7 |
 | Development source | `41ebb7546316884bfdbdbbdf3a540e590c90faa7` on `feat/category-photo-entry`. Focused local verification passed. |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
-| Release gate | Owner approval received for the photo-entry candidate. Hosted, native clipboard and physical-device acceptance remain pending. |
+| Release | Approved and deployed. Owner physical-phone review is pending. |
 
 ## Final Premium UI release candidate (2026-12-06 IST)
 
@@ -121,7 +128,7 @@ All current catalogue records are confirmed test data (renewed 2026-12-04, issue
 
 ## Next work
 
-1. Complete signed-in hosted, native clipboard and physical Android acceptance before rolling out the owner-approved category photo entry candidate.
+1. Record the owner’s physical-phone review of live photo entry and any follow-up from native image copying.
 2. Issue #8: record owner review against the [acceptance matrix](premium-ui-acceptance-20261206.md). Configurable branding and general custom-form design remain separate feature work.
 3. Issue #11: customer-specific catalogue, buying list, quoted-product history, recipient-reviewed WhatsApp handoff and consent lifecycle are live since Worker 13. Remaining named lists, verified purchase evidence, follow-up and larger full-stack benchmark; do not conflate quotation with purchase.
 4. Issue #9: manual AI Exchange is live, supplier extraction and review of actual source evidence next after core UX. Issue #12: zero-cost catalogue export/AI automation feasibility. Issue #10: designated TEST handoff live; no actual WhatsApp delivery asserted. All these issues remain open.
