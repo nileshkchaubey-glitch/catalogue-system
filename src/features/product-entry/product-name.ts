@@ -1,3 +1,5 @@
+export const normalizeProductName = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
+
 // Opt-in display-name suggestion. Never title-case tokens or infer brand spelling.
 const genericWords=new Set(["areca","bag","bamboo","bowl","box","catering","cleaning","container","cotton","cup","disposable","dustbin","foil","food","glass","glove","kraft","lid","napkin","packaging","paper","plastic","plate","silver","spoon","steel","straw","tissue","tray","wooden"]);
 export function suggestProductName(name:string,brands:readonly string[]=[]):string|null {

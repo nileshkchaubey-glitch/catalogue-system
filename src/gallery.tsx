@@ -6,10 +6,11 @@ import { uploadImage } from "./model";
 import { Dialog, MoreMenu } from "./ui";
 import "./organization.css";
 
-export function Gallery({ pictures, change, busy, setBusy, profileId, title = "Product gallery", heading, limit = 31 }: {
+export function Gallery({ pictures, change, busy, setBusy, profileId, title = "Product gallery", heading, limit = 31, clipboard = false }: {
   title?: string;
   heading?: string;
   limit?: number;
+  clipboard?: boolean;
   pictures: string[];
   change: (pictures: string[]) => void;
   busy: boolean;
@@ -128,7 +129,7 @@ export function Gallery({ pictures, change, busy, setBusy, profileId, title = "P
     <section className="fold photo-gallery" ref={gallery}>
       <h3>{heading ?? title}</h3>
       {pictures.length > 1 && <small className="muted">Drag to reorder or use a photo’s actions.</small>}
-      <PhotoDropPicker multiple limit={limit} disabled={busy}
+      <PhotoDropPicker multiple clipboard={clipboard} limit={limit} disabled={busy}
         galleryLabel="Add photos" onFiles={files => void upload(files)}/>
       <input type="file" hidden ref={replacement} accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>{
         const file = event.target.files?.[0];

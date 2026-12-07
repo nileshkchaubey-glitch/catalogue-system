@@ -26,7 +26,7 @@ export type PhotoQueue = {
   active?: string;
   drafts: Record<string, PhotoDraft>;
   carry: boolean;
-  defaults?: { category: string; brand: string; unit: SellingUnit };
+  defaults?: { brand: string; unit: SellingUnit };
 };
 
 export const emptyQueue = (): PhotoQueue => ({ revision: 0, items: [], drafts: {}, carry: false });

@@ -1,7 +1,7 @@
 import { validSku } from "../../editor";
 import { validPrice } from "../../pricing";
 import { aboveMrp } from "../../../shared/mrp.mjs";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import type { PhotoEntryControls } from "./PhotoFirstEntry";
 import { Gallery } from "../../gallery";
@@ -17,7 +17,7 @@ import { confirmAction } from "../../confirm";
 import { departmentNames, departmentOf } from "../../model";
 import { useEntryFieldFeedback } from "./field-feedback";
 import type { Workspace } from "../../model";
-import { copyRowSetup, duplicateEntry, newEntry, newRow, parseVariantPaste, prepareNewProduct, sellingUnits } from "./entry";
+import { copyRowSetup, duplicateEntry, matchingEntryFamilies, newEntry, newRow, parseVariantPaste, prepareNewProduct, rememberEntryCategory, sellingUnits, suggestedEntryCollections } from "./entry";
 import type { EntryRow, ProductEntry, SellingUnit } from "./entry";
 
 export function FastEntryForm({ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel, photo, photoPanel, skipPhoto }: {
@@ -36,7 +36,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   }, [photo, draft, unit, paste, remember]);
   const feedback = useEntryFieldFeedback();
   const nameRef = useRef<HTMLInputElement>(null);
-  const categoryRef = useRef<HTMLSelectElement>(null);
+  const matchHint = useId();
   const gridRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<string | null>(null);
@@ -49,6 +49,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   const saving = useRef(false);
   const [editingPhoto, setEditingPhoto] = useState<{ id: string; ref: string }>();
   const [brandRow, setBrandRow] = useState("");
+  const [entryVersion, setEntryVersion] = useState(0);
   const patch = (next: Partial<ProductEntry>) => { setDraft(old => ({ ...old, ...next })); setDirty(true); setIssue(""); };
   const rowPatch = (id: string, next: Partial<EntryRow>) => {
     setDraft(old => ({ ...old, rows: old.rows.map(r => r.id === id ? { ...r, ...next } : r) }));
@@ -114,6 +115,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         category: draft.category, unit, sizes: [...new Set(draft.rows.map(r => r.variant.trim()).filter(Boolean))].slice(0, 40),
       }];
       await onSave(result, "Product saved as draft.");
+      rememberEntryCategory(profileId, draft.category);
       if (photo) {
         await photo.completed({ entry: draft, unit, paste, remember });
         if (!next) close();
@@ -122,6 +124,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       if (!next) { close(); return; }
       feedback.reset();
       setDraft(newEntry(draft.category, draft.collections, unit));
+      setEntryVersion(version => version + 1);
       setPaste(""); setSource(""); setReuse(false); setRecoveryStamp(undefined); setDirty(false);sizeUpload.clear();setBrandRow("");
       setNotice("Saved. Enter the next product.");
       requestAnimationFrame(() => nameRef.current?.focus());
@@ -155,6 +158,12 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     } catch (error) { setIssue(error instanceof Error ? error.message : "Invalid paste."); }
   }
   const department = departmentOf(workspace.departments, draft.category);
+  const nameMatches = useMemo(() => matchingEntryFamilies(workspace.families, draft.name), [workspace.families, draft.name]);
+  const collectionSuggestions = useMemo(() => suggestedEntryCollections(workspace, draft.category), [workspace, draft.category]);
+  const otherCategories = [...new Set(nameMatches.map(family => family.category))].slice(0, 3);
+  const matchMessage = nameMatches.some(family => family.category === draft.category)
+    ? "This product name already exists in this category. Edit the existing product."
+    : otherCategories.length ? "This name also appears in " + otherCategories.join(", ") + ". Check the product and category." : "";
   const preview = photo?.preview(draft) ?? draft;
   return <form className={"entry-workspace fast-entry-workspace" + (photo ? " photo-first-form" : "")} ref={formRef} noValidate
     data-dirty={photo ? photo.checkpointBlocked : dirty || !!paste.trim()} data-working={busy || !!photo?.busy || !!photo?.checkpointPending}
@@ -175,25 +184,26 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         sizeUpload.clear();setBrandRow("");setDraft(recovered); setRecoveryStamp(recovery.savedAt); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
       <div className="entry-top"><section className="sizebox product-details" aria-label="Product details">
+        <div className="pair">
+          <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
+            {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
+          <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
+            {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
+        </div>
         <div className={photo && preview.photo ? "photo-name-row" : undefined}>
         {photo && preview.photo && <img src={preview.photo} alt="Selected product photo" width="48" height="48"/>}
         <label>Product name<input enterKeyHint={photo ? "next" : undefined} onKeyDown={event => {
           if (photo && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            categoryRef.current?.focus();
+            gridRef.current?.querySelector<HTMLInputElement>('input[data-field="size"]')?.focus();
           }
-        }} required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
+        }} required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" aria-describedby={matchMessage ? matchHint : undefined} ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
         </div>
         <NameSuggestion name={draft.name} brands={draft.rows.map(r=>r.brand??"")} apply={name=>patch({name})} disabled={busy}/>
-        <div className="pair">
-          <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
-            {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
-          <label>Category<select ref={categoryRef} value={draft.category} onChange={e => patch({ category: e.target.value })}>
-            {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
-        </div>
+        {matchMessage && <p id={matchHint} className="muted" role="status">{matchMessage}</p>}
       </section>{!photo && <div className="entry-photo-stack fast-entry-shared">
-        <Gallery profileId={profileId} pictures={[draft.photo, ...draft.gallery].filter(Boolean)}
-          change={([photo = "", ...gallery]) => patch({ photo, gallery })} busy={busy} setBusy={setBusy} heading="Photos"/>
+        <Gallery key={entryVersion} profileId={profileId} pictures={[draft.photo, ...draft.gallery].filter(Boolean)}
+          change={([photo = "", ...gallery]) => patch({ photo, gallery })} busy={busy} setBusy={setBusy} heading="Photos" clipboard/>
       </div>}</div>
       {photoPanel}
       <section className="sizebox entry-pricing">
@@ -280,8 +290,11 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       {!draft.rows.some(row => row.id === brandRow && row.brand?.trim()) && <BrandGallery brands={draft.rows.map(row=>row.brand??"")} sets={draft.brandImages}
         change={brandImages=>patch({brandImages})} profileId={profileId} busy={busy} setBusy={setBusy}/>}
       <details className="fold"><summary>Collections ({draft.collections.length})</summary>
-        {workspace.collections.map(c => <label className="check" key={c}><input type="checkbox" checked={draft.collections.includes(c)}
-          onChange={e => patch({ collections: e.target.checked ? [...draft.collections,c] : draft.collections.filter(x => x !== c) })}/>{c}</label>)}
+        {[...collectionSuggestions, ...workspace.collections.filter(name => !collectionSuggestions.includes(name))].map(c =>
+          <label className="check" key={c}><input type="checkbox" checked={draft.collections.includes(c)}
+            onChange={e => patch({ collections: e.target.checked ? [...draft.collections,c] : draft.collections.filter(x => x !== c) })}/>
+            <span>{c}{collectionSuggestions.includes(c) && <small className="muted"> (Suggested)</small>}</span>
+          </label>)}
       </details>
     </fieldset>
     {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}

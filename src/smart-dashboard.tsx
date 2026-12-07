@@ -262,7 +262,7 @@ export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,
   return <main className="workspace-page smart-dashboard" id="workspace-content" tabIndex={-1}>
     <header className="smart-dashboard-heading"><div><h1>Dashboard</h1><p>Prepare, review and share your catalogue.</p></div><div className="smart-dashboard-actions">
       {loaded && <button type="button" className="secondary" onClick={()=>{const heading=queueRef.current?.querySelector("h2");heading?.focus({preventScroll:true});queueRef.current?.scrollIntoView({block:"start",behavior:"instant"})}}><ListChecks size={16} aria-hidden="true"/> Work queue</button>}
-      {loaded && <EntryPhotoPickers onFiles={photoEntry}/>}
+      {loaded && <EntryPhotoPickers clipboard onFiles={photoEntry}/>}
       {loaded && <MoreMenu name="Dashboard layout" actions={[
         { label: "Resume photo entry", run: () => photoEntry([]) },
         { label: actionsFirst ? "Show readiness first" : "Show quick actions first", run: () => updatePanelOrder(!actionsFirst) },

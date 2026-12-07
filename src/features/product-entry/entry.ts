@@ -1,6 +1,39 @@
 import { conflictingSku, prepareFamily } from "../../editor.ts";
+import { departmentOf } from "../../model.ts";
+import { masterEntryStatus } from "../taxonomy/master-labels.ts";
+import { normalizeProductName } from "./product-name.ts";
 import { parsePackingQuantity } from "../../../shared/packing.mjs";
 import type { BrandImages, Family, Variant, Workspace } from "../../model.ts";
+
+const recentCategoryKey = (profileId: string) => "catalogue-recent-entry-category:" + profileId;
+
+export function recentEntryCategory(workspace: Workspace, profileId: string) {
+  try {
+    const category = localStorage.getItem(recentCategoryKey(profileId)) ?? "";
+    if (departmentOf(workspace.departments, category)) return category;
+  } catch { /* The current form can still keep its category. */ }
+}
+
+export function rememberEntryCategory(profileId: string, category: string) {
+  try { localStorage.setItem(recentCategoryKey(profileId), category); }
+  catch { /* A browser preference must not affect saving a draft. */ }
+}
+
+export function matchingEntryFamilies(families: Family[], name: string) {
+  const key = normalizeProductName(name);
+  return key ? families.filter(family => normalizeProductName(family.name) === key) : [];
+}
+
+export function suggestedEntryCollections(workspace: Workspace, category: string) {
+  const counts = new Map<string, number>();
+  for (const family of workspace.families) {
+    if (family.category !== category || !family.variants.some(variant => variant.ready)) continue;
+    for (const collection of new Set(family.collections)) counts.set(collection, (counts.get(collection) ?? 0) + 1);
+  }
+  return workspace.collections.filter(name => counts.has(name) && !masterEntryStatus(workspace.departments, "collection", name))
+    .sort((left, right) => counts.get(right)! - counts.get(left)!)
+    .slice(0, 3);
+}
 
 export const sellingUnits = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"] as const;
 export type SellingUnit = typeof sellingUnits[number];
@@ -48,7 +81,8 @@ export function prepareNewProduct(workspace: Workspace, draft: ProductEntry, at:
   if (draft.name.trim().length > 100 || draft.rows.some(r => r.variant.trim().length > 100)) throw Error("Product and size names must be up to 100 characters.");
   if (new Set(draft.rows.map(r => r.id)).size !== draft.rows.length) throw Error("Variant IDs must be distinct.");
   if (draft.collections.some(c => !workspace.collections.includes(c))) throw Error("Choose existing collections.");
-  if (workspace.families.some(f => f.category === draft.category && f.name.trim().toLowerCase() === draft.name.trim().toLowerCase())) throw Error("A product with this name already exists in this category. Edit the existing product.");
+  if (matchingEntryFamilies(workspace.families, draft.name).some(family => family.category === draft.category))
+    throw Error("A product with this name already exists in this category. Edit the existing product.");
   const existingIds = new Set(workspace.families.flatMap(f => [f.id, ...f.variants.map(v => v.id)]));
   if (draft.rows.some(r => existingIds.has(r.id) || !sellingUnits.includes(r.unit))) throw Error("Invalid or existing variant ID or unit.");
   if (existingIds.has(familyId) || draft.rows.some(row => row.id === familyId)) throw Error("This product entry was already saved. Reopen the photo queue.");

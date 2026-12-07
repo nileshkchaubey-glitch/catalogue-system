@@ -1,11 +1,11 @@
 import {excelColumns} from "../../catalogue-excel.ts";
 import type {Workspace} from "../../model.ts";
 import {readCataloguePasteCells} from "./catalogue-paste.ts";
+import {normalizeProductName as normalized} from "./product-name.ts";
 
 export const aiReviewColumns=excelColumns.slice(2);
 export const aiReviewUnits=["Piece","Pack","Box","Carton","Roll","Set"];
 export type AIReviewRow={id:number;cells:string[];include:boolean};
-const normalized=(value:string)=>value.trim().toLowerCase().replace(/\s+/g," ");
 export function readAIReview(source:string):AIReviewRow[]{
  const [header,...rows]=readCataloguePasteCells(source);
  if(header.length!==8||!aiReviewColumns.every((col,i)=>header[i]===col))throw Error("Use the exact eight-column AI import header, without product or variant IDs.");

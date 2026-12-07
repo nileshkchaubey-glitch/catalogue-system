@@ -53,6 +53,7 @@ import { QuotationForm } from "./quotations";
 import { BulkPricingForm } from "./bulk-pricing";
 import { CatalogueExcelDialog } from "./catalogue-excel-dialog";
 import { FastEntryForm } from "./features/product-entry/FastEntryForm";
+import { recentEntryCategory } from "./features/product-entry/entry";
 import { EntryPhotoPickers } from "./features/product-entry/EntryPhotoPickers";
 import { PhotoFirstEntry } from "./features/product-entry/PhotoFirstEntry";
 import { RateGridForm } from "./features/pricing/RateGridForm";
@@ -428,9 +429,13 @@ function App({ profile, signOut, checkSession }: {
   const visualProducts = tab === labels.products && browseMode !== "departments";
   const browseCategory = browseFilters.category && productDepartment(browseFilters.category) ? browseFilters.category :
     browseFilters.department ? departments[browseFilters.department]?.[0] : undefined;
-  const entryCategory = visualProducts && browseCategory ? browseCategory :
+  const scopedEntryCategory = visualProducts && browseCategory ? browseCategory :
     scope === "category" && productDepartment(filter) ? filter :
-      (scope === "department" && departments[filter]?.[0]) || departments[orderedDepartments[0]]?.[0] || "";
+      scope === "department" ? departments[filter]?.[0] : undefined;
+  const entryCategory = scopedEntryCategory || departments[orderedDepartments[0]]?.[0] || "";
+  const fastEntryCategory = modal?.kind === "fast-entry"
+    ? scopedEntryCategory || recentEntryCategory(data, profile.id) || entryCategory
+    : entryCategory;
   const entryCollection = visualProducts && browseFilters.collection && data.collections.includes(browseFilters.collection) ? browseFilters.collection :
     scope === "collection" && data.collections.includes(filter) ? filter : undefined;
   const isDepartment = tab === labels.products && scope === "department" && !!filter;
@@ -674,7 +679,7 @@ function App({ profile, signOut, checkSession }: {
                 <Plus size={18} aria-hidden="true" />
                 {tab === labels.customers ? labels.addCustomer : labels.newProduct}
               </button>
-              {tab === labels.products && <EntryPhotoPickers disabled={!revision} onFiles={files => open({ kind: "fast-entry", photoFiles: files })}/>}
+              {tab === labels.products && <EntryPhotoPickers clipboard disabled={!revision} onFiles={files => open({ kind: "fast-entry", photoFiles: files })}/>}
               <MoreMenu actions={tab === labels.customers ? [{
                 label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
               }] : [
@@ -1153,10 +1158,10 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "fast-entry" && (modal.photoFiles ?
             <PhotoFirstEntry formRef={productForm} workspace={data} profileId={profile.id}
               seed={modal.photoFiles} consumeSeed={() => D(current => current?.kind === "fast-entry" ? { ...current, photoFiles: [] } : current)}
-              initialCategory={entryCategory} initialCollection={entryCollection}
+              initialCategory={fastEntryCategory} initialCollection={entryCollection}
               onSave={save} close={() => D(null)} cancel={()=>void closeDialog()}/> :
             <FastEntryForm formRef={productForm} workspace={data} profileId={profile.id}
-              initialCategory={entryCategory}
+              initialCategory={fastEntryCategory}
               initialCollection={entryCollection}
               onSave={save} close={() => D(null)} cancel={()=>void closeDialog()} />
           )}

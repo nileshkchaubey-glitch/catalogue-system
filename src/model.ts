@@ -107,9 +107,15 @@ export const digits = (s: string) => {
 };
 export const buyerLink = (collection: Collection) =>
   location.origin + "/buyer?collection=" + encodeURIComponent(collection);
+export const photoFormats = ["image/jpeg", "image/png", "image/webp"];
+export function photoFileIssue(file: File): string | undefined {
+  if (!photoFormats.includes(file.type)) return "Choose a JPG, PNG or WebP image.";
+  if (file.size > 16 * 1024 * 1024) return "The photo exceeds 16 MB. Choose a smaller image.";
+}
+
 export async function preparePhoto(file: File, queued = false): Promise<{ image: Blob; thumb?: Blob; alternateImage?: Blob; alternateThumb?: Blob; autoFit?: boolean }> {
-  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 16 * 1024 * 1024)
-    throw Error("Choose a JPG, PNG or WebP image under 16 MB.");
+  const issue = photoFileIssue(file);
+  if (issue) throw Error(issue);
   const bitmap = await createImageBitmap(file).catch(() => { throw Error("This photo could not be opened. Choose another image."); });
   const canvas = document.createElement("canvas");
   function encode(edge: number, quality: number, bounds?: ReturnType<typeof catalogueBounds>): Promise<Blob> {

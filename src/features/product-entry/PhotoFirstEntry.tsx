@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { confirmAction } from "../../confirm";
-import { departmentOf, preparePhoto, uploadPreparedPhoto } from "../../model";
+import { preparePhoto, uploadPreparedPhoto } from "../../model";
 import type { Workspace } from "../../model";
 import { FastEntryForm } from "./FastEntryForm";
 import { EntryPhotoPickers } from "./EntryPhotoPickers";
@@ -98,9 +98,8 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     if (!id || state.drafts[id]) return { ...state, active: id };
     const start = initial.current;
     const defaults = state.carry ? state.defaults : undefined;
-    const category = defaults && departmentOf(workspace.departments, defaults.category) ? defaults.category : start.initialCategory;
     const unit = defaults?.unit ?? "Piece";
-    const entry = newEntry(category, start.initialCollection ? [start.initialCollection] : [], unit);
+    const entry = newEntry(start.initialCategory, start.initialCollection ? [start.initialCollection] : [], unit);
     if (defaults?.brand) entry.rows[0].brand = defaults.brand;
     return { ...state, active: id, drafts: { ...state.drafts, [id]: { entry, unit, paste: "", remember: false } } };
   }
@@ -398,13 +397,19 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
       await store(state => state);
     },
     async completed(draft) {
+      initial.current.initialCategory = draft.entry.category;
       const brand = draft.entry.rows[0]?.brand?.trim() ?? "";
       await store(state => {
         const finished = finishProduct(state, activeId);
+        const nextId = finished.active;
+        const nextDraft = nextId ? finished.drafts[nextId] : undefined;
+        if (nextId && nextDraft && !nextDraft.touched) {
+          finished.drafts[nextId] = { ...nextDraft, entry: { ...nextDraft.entry, category: draft.entry.category } };
+        }
         return withActive({
           ...finished,
           defaults: state.carry ? {
-            category: draft.entry.category, brand, unit: draft.entry.rows[0]?.unit ?? draft.unit,
+            brand, unit: draft.entry.rows[0]?.unit ?? draft.unit,
           } : undefined,
         }, finished.active);
       });
@@ -464,7 +469,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
   const locked = processing || writing || !!editingPhoto;
   const offer = freshPhotoGroup(queue, groupOffer);
   const queuePanel = <section className="photo-entry-panel" aria-label="Photo queue">
-    <EntryPhotoPickers more disabled={processing || loading || !!loadError} onFiles={files => void addPhotos(files)}/>
+    <EntryPhotoPickers more clipboard disabled={processing || loading || !!loadError} onFiles={files => void addPhotos(files)}/>
     <p className="photo-queue-summary" role="status">{uploadProgress || (loading ? "Opening photo queue…" : processing ? "Preparing photos…" :
       unfinished ? unfinished + " unfinished · " + savedCount + " saved" + (failedCount ? " · " + failedCount + " failed" : "") :
       savedCount ? "All photos saved." : "Choose photos to start.")}</p>
@@ -473,7 +478,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
     {storageError && <div role="alert"><p>{storageError}</p><button className="secondary" type="button" disabled={writing} onClick={() => void store(state => state).catch(() => {})}>Retry local storage</button></div>}
     {activeId && <details className="fold photo-queue-shared">
       <summary>Shared photos ({sharedPhotos.length})</summary>
-      <PhotoDropPicker multiple disabled={locked} dropLabel="Drop shared photos here" galleryLabel="Add shared photos" cameraLabel="Take shared photo"
+      <PhotoDropPicker multiple clipboard disabled={locked} dropLabel="Drop shared photos here" galleryLabel="Add shared photos" cameraLabel="Take shared photo"
         inputLabel="Choose shared photos" onFiles={files => void addPhotos(files, undefined, { productId: activeId })}/>
       {sharedPhotos.map(item => <div className="queued-photo-card" key={item.id}>
         <Thumbnail item={item}/>
@@ -519,7 +524,7 @@ export function PhotoFirstEntry({ seed, consumeSeed, formRef, workspace, profile
       <p className="muted">Unfinished entries resume in this browser. Assign photos to the open product or a size.</p>
       <label className="check"><input type="checkbox" checked={queue.carry} disabled={locked}
         onChange={event => void store(state => ({ ...state, carry: event.target.checked, defaults: undefined })).catch(() => {})}/>
-        Use this product’s category, first brand and unit for new entries</label>
+        Also reuse this product’s first brand and selling unit for new entries</label>
       <input ref={replacePicker} hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="Replace queued photo"
         onChange={event => {
           const file = event.currentTarget.files?.[0];

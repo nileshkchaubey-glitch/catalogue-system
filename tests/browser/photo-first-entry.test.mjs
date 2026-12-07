@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { join } from "node:path";
 import axe from "axe-core";
+import { buyerProducts } from "../../shared/buyer-projection.mjs";
 import { createLocalFixture, owners } from "./local-fixture.mjs";
 import { launchChromium, waitFor } from "./chromium.mjs";
 
@@ -497,5 +498,191 @@ test("Desktop file drops use explicit queue, shared and size targets", { timeout
     assert.ok(![result.photo, ...result.gallery].includes(result.variants[1].overridePhoto));
     assert.deepEqual(page.errors, []);
     assert.deepEqual(page.outside, []);
+  } finally { await page.close(); }
+});
+
+test("Web image paste uses the private queue and carries the chosen category through Save & Next", { timeout: 60000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
+  const intake = ".heading-actions .photo-drop-picker";
+  const queuePicker = editor + " .entry-photo-pickers .photo-drop-picker";
+  const department = editor + " .product-details .pair label:nth-child(1) select";
+  const category = editor + " .product-details .pair label:nth-child(2) select";
+  const nameStatus = editor + " .product-details [role=status]";
+  const record = () => app.rows.get(owners.desktop.id).document;
+
+  async function paste(selector, type, oversized = false) {
+    await page.focus(el(selector));
+    return page.evaluate("(async () => {" +
+      "const target = document.activeElement, data = new DataTransfer();" +
+      "data.setData('text/plain', 'https://example.invalid/reference-only');" +
+      "if (" + JSON.stringify(type) + ") {" +
+        "let bytes;" +
+        "if (" + oversized + ") bytes = new Uint8Array(16 * 1024 * 1024 + 1);" +
+        "else if (" + JSON.stringify(type) + " === 'image/png') {" +
+          "const canvas = document.createElement('canvas'); canvas.width = 240; canvas.height = 180;" +
+          "const ctx = canvas.getContext('2d'); ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,240,180);" +
+          "ctx.fillStyle = '#14626a'; ctx.fillRect(38,32,158,100); ctx.fillStyle='#6ff4ce'; ctx.fillRect(52,46,130,12);" +
+          "bytes = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));" +
+        "} else bytes = '<svg xmlns=\"http://www.w3.org/2000/svg\"/>';" +
+        "data.items.add(new File([bytes], 'synthetic-source', { type: " + JSON.stringify(type) + " }));" +
+      "}" +
+      "return !target.dispatchEvent(new ClipboardEvent('paste', { clipboardData:data, bubbles:true, cancelable:true }));" +
+    "})()");
+  }
+
+  try {
+    await signIn(page);
+    assert.equal(await paste(intake, ""), false, "A copied link keeps default paste behavior.");
+    await waitFor(() => page.evaluate(el(intake + " [role=alert]") + "?.textContent.includes('Copy image')"), "copied URL guidance");
+    assert.equal(await paste(intake, "image/svg+xml"), true);
+    await waitFor(() => page.evaluate(el(intake + " [role=alert]") + "?.textContent.includes('JPG, PNG or WebP')"), "unsupported image feedback");
+    assert.equal(await paste(intake, "image/png", true), true);
+    await waitFor(() => page.evaluate(el(intake + " [role=alert]") + "?.textContent.includes('16 MB')"), "oversize feedback");
+    assert.equal(await page.visible(el(editor)), false);
+
+    await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable:true, value:{ read: async () => { throw new DOMException('Denied', 'NotAllowedError'); } } })");
+    await page.click(el(intake + " .photo-paste-button"));
+    await waitFor(() => page.evaluate(el(intake + " [role=alert]") + "?.textContent.includes('Clipboard unavailable')"), "permission denial fallback");
+    await page.focus(el(intake + " .photo-browse-button"));
+    await page.key("Tab", 8);
+    assert.equal(await page.evaluate(el(intake) + ".matches(':focus-visible')"), true);
+    await snap(page, "web-photo-paste-desktop-intake");
+
+    await page.evaluate("window.photoPosts = 0; const original = window.fetch; window.fetch = (...args) => {" +
+      "if (args[0] === '/api/photos' && args[1]?.method === 'POST') window.photoPosts++;" +
+      "return original(...args); }");
+    assert.equal(await paste(intake, "image/png"), true);
+    await waitFor(() => page.visible(el(".photo-name-row img")), "private preview before upload");
+    await waitFor(() => ready(page), "pasted photo prepared");
+    assert.match(await page.evaluate(el(".photo-name-row img") + ".src"), /^blob:/);
+    assert.equal(await page.evaluate("window.photoPosts"), 0);
+
+    const originalDepartment = await page.evaluate(el(department) + ".value");
+    if (originalDepartment === "Food Packaging") await setSelect(page, department, "Cleaning");
+    assert.equal(await paste(name, ""), false, "Product input owns text paste.");
+    await fill(page, name, "Desktop   Fixture Tray");
+    await waitFor(() => page.evaluate(el(nameStatus) + "?.textContent.includes('Check the product and category')"), "same name under a different category");
+    await setSelect(page, department, "Food Packaging");
+    await setSelect(page, category, "Silver foil containers");
+    await page.click(button("Save Draft", editor));
+    await waitFor(() => page.evaluate(el(".photo-save-error") + "?.textContent.includes('already exists')"), "duplicate blocked before a write");
+    assert.equal(record().families.length, 1);
+
+    await page.evaluate(el(name) + ".select()");
+    await fill(page, name, "Synthetic pasted tray");
+    await fill(page, row(1, "size"), "250 ml");
+    await page.click(button("Add size", editor));
+    await fill(page, row(2, "size"), "500 ml");
+    await waitFor(() => page.evaluate("document.querySelectorAll('.entry-variant-photo img').length === 2"), "both size rows show the shared photo");
+    const collections = "[...document.querySelectorAll('.photo-first-form summary')].find(s=>s.textContent === 'Collections (0)')";
+    await page.click(collections);
+    const suggestion = "(" + collections + ").parentElement.querySelector('label:has(.muted)')";
+    await waitFor(() => page.visible(suggestion), "collection suggestion shown");
+    assert.match(await page.evaluate(suggestion + ".textContent"), /Restaurant & Takeaway.*Suggested/);
+    assert.equal(await page.evaluate(suggestion + ".querySelector('input').checked"), false);
+    await page.click(suggestion + ".querySelector('input')");
+
+    await page.click(button("Use original", editor));
+    await page.click(button("Auto fit", editor));
+    await audit(page);
+    await page.evaluate("document.querySelector('.photo-first-dialog').scrollTop = 0");
+    await snap(page, "web-photo-paste-desktop-review");
+    assert.equal(await paste(queuePicker, "image/png"), true);
+    await waitFor(() => ready(page), "next photo prepared");
+    const identities = record().families.map(family => family.id);
+    await save(page, "Save & Next");
+    await waitFor(() => selected(page, name, ""), "next product opened");
+    assert.equal(await selected(page, category, "Silver foil containers"), true);
+    assert.equal(await selected(page, row(1, "size"), ""), true);
+    assert.equal(await selected(page, row(1, "rate"), ""), true);
+    const workspace = record();
+    assert.deepEqual(workspace.families.slice(0, -1).map(family => family.id), identities);
+    const draft = workspace.families.at(-1);
+    assert.equal(draft.name, "Synthetic pasted tray");
+    assert.match(draft.photo, /^\/api\/photos\/[a-f0-9]{64}$/);
+    assert.deepEqual(draft.collections, ["Restaurant & Takeaway"]);
+    assert.deepEqual(draft.variants.map(size => [size.overridePhoto, size.ready, size.rate, size.brand]), [
+      ["", false, "", undefined], ["", false, "", undefined],
+    ]);
+    assert.deepEqual(buyerProducts(workspace, "Restaurant & Takeaway").map(product => product.name), ["Desktop fixture tray"]);
+    assert.equal(await page.evaluate("window.photoPosts"), 1, "Variants inherited a single uploaded cover.");
+    assert.deepEqual(page.errors, []);
+    assert.deepEqual(page.outside, []);
+  } finally { await page.close(); }
+});
+
+test("Paste image button accepts a browser ClipboardItem and Fast Entry remembers the saved category", { timeout: 45000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 1366, height: 900 });
+  const manual = ".fast-editor-dialog";
+  const picker = manual + " .photo-drop-picker[tabindex]";
+  const category = manual + " .product-details .pair label:nth-child(2) select";
+  const department = manual + " .product-details .pair label:nth-child(1) select";
+  const product = manual + ' input[placeholder="Enter product name"]';
+
+  try {
+    await signIn(page);
+    await page.click(button("New product"));
+    await setSelect(page, department, "Cleaning");
+    await setSelect(page, category, "Dustbins");
+    await page.evaluate("(async () => {" +
+      "const canvas = document.createElement('canvas'); canvas.width=180; canvas.height=110;" +
+      "const ctx=canvas.getContext('2d'); ctx.fillStyle='#5b3db7'; ctx.fillRect(0,0,180,110);" +
+      "const blob = await new Promise(resolve=>canvas.toBlob(resolve, 'image/png'));" +
+      "Object.defineProperty(navigator, 'clipboard', { configurable:true, value:{" +
+      "read: async () => [new ClipboardItem({'image/png':blob})] } }); })()");
+    await page.click(el(picker + " .photo-paste-button"));
+    await waitFor(() => page.visible(el(manual + ' .photo-gallery img[alt="Cover photo"]')), "gallery shows pasted photo");
+    await fill(page, product, "Synthetic dustbin");
+    await page.click(button("Save & Next", manual));
+    await page.click(button("Confirm", "dialog[data-confirm]"));
+    await waitFor(() => selected(page, product, ""), "fast entry reset");
+    assert.equal(await selected(page, category, "Dustbins"), true);
+    assert.equal(await page.visible(el(manual + " .photo-gallery img")), false);
+    await page.click(button("Cancel", manual));
+    await waitFor(async () => !await page.visible(el(manual)), "fast entry closed");
+    await page.navigate();
+    await waitFor(() => page.visible(button("New product")), "workspace reloaded");
+    await page.click(button("New product"));
+    assert.equal(await selected(page, category, "Dustbins"), true);
+    await page.click(button("Cancel", manual));
+    await waitFor(async () => !await page.visible(el(manual)), "recent category form closed");
+    await page.click(button("Filters"));
+    await setSelect(page, '[aria-label="Filter by category"]', "Silver foil containers");
+    await page.click(button("New product"));
+    assert.equal(await selected(page, category, "Silver foil containers"), true, "An explicit category filter wins over the recent category.");
+    assert.deepEqual(page.errors, []);
+    assert.deepEqual(page.outside, []);
+  } finally { await page.close(); }
+});
+
+test("320px gallery fallback opens the queue without horizontal overflow", { timeout: 50000 }, async t => {
+  const app = await createLocalFixture(t, { relational: true });
+  const browser = await launchChromium();
+  t.after(() => browser.close());
+  const page = await browser.newPage(app.origin, { width: 320, height: 700, mobile: true });
+  try {
+    await signIn(page);
+    await pick(page, ".heading-actions input[multiple]", el(".heading-actions .photo-browse-button:enabled"),
+      [{ name: "synthetic-gallery.jpg", color: "#22605b" }]);
+    await fill(page, name, "Synthetic narrow gallery");
+    await fill(page, row(1, "size"), "250 ml");
+    await page.evaluate("document.querySelector('.photo-first-dialog').scrollTop = 0");
+    await snap(page, "web-photo-gallery-320");
+    assert.deepEqual(await page.evaluate("(() => {" +
+      "const dialog = document.querySelector('.photo-first-dialog');" +
+      "const button = [...dialog.querySelectorAll('button')].find(e => e.textContent === 'Save & Next');" +
+      "const r = button.getBoundingClientRect();" +
+      "return [dialog.scrollWidth <= dialog.clientWidth + 1, r.height >= 44, r.bottom <= innerHeight + 1];" +
+    "})()"), [true, true, true]);
+    await audit(page);
+    await save(page, "Save Draft");
+    await waitFor(async () => !await page.visible(el(editor)), "draft saved");
+    assert.ok(app.rows.get(owners.desktop.id).document.families.some(family => family.name === "Synthetic narrow gallery"));
   } finally { await page.close(); }
 });
