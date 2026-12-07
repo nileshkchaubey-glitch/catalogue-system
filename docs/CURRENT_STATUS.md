@@ -1,6 +1,11 @@
 # Current project status
 
-Last verified: 2026-12-06 IST. This is the current checkpoint.
+Last verified: 2026-12-07 IST. This is the current checkpoint.
+
+## XL Traders daily workspace candidate (2026-12-07 IST)
+
+- Separate branch `feat/xl-traders-daily-workspace` with tested application commit `5427126a1f851bea582cce4ce922b07f2e8226ae`. Products, Departments, and Collections use independent layouts, with quicker access to recent products, the builder, and buyer-ready collection counts. Mobile entry keeps daily fields in view and groups optional details.
+- Strict TypeScript and hosted-format build passed. Focused Chromium covered desktop, mobile and a narrow collection viewport with synthetic records. See the [daily workspace checkpoint](xl-traders-daily-workspace-20261207.md) for scope and screenshots. Production still runs the previously approved release.
 
 ## Release and development
 
@@ -10,7 +15,7 @@ Last verified: 2026-12-06 IST. This is the current checkpoint.
 | Live application | https://catalogue-studio.nileshk-chaubey.workers.dev/ |
 | Live Worker | 14, 4976e817-bbdf-48f4-8a25-fc8c887641d2; deployment 312d8ee4-51d8-4886-b9fa-a3d4861d5624; 100% traffic |
 | Released source | ff2f44b93d69de1113ea1434e6f6e5be2f325e96 |
-| Development source | [`7901c9bc55a22082ec0712495d62ec624cc5a7b1`](https://github.com/nileshkchaubey-glitch/catalogue-system/commit/7901c9bc55a22082ec0712495d62ec624cc5a7b1) on `feat/global-ui-design-system`. Final Premium UI passed local QA and is pending hosted and owner acceptance. |
+| Development source | `5427126a1f851bea582cce4ce922b07f2e8226ae` on `feat/xl-traders-daily-workspace`, based on the Final Premium UI candidate. Focused local verification passed. |
 | Dell daily checkout | C:\dev\Catalogue-Studio\Development |
 | Database | Existing Supabase relational workspace. Hosted migration 20261204151627 customer_share_consent_lifecycle maps to tracked 20261204114441_customer_share_consent_lifecycle.sql. Previous TEST mapping: hosted 20261204081038 to tracked 20261203193516_catalogue_test_handoff.sql. Compare names and verified source mapping, not timestamps alone. |
 | Release gate | P0 deployed with explicit owner approval. Main is not the source of truth for live release. |
