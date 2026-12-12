@@ -63,7 +63,7 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
     <p>Paste Name, international phone number, Collection, City, Area, Business Type, and Customer Status from a spreadsheet (last five columns optional). Confirm consent individually before preparing a quotation.</p>
     {review ? <section className="checks" aria-label="Customers to import">
       {review.map(customer => <p key={customer.id}>{customer.name} · +{customer.phone} · {customer.collection}{[customer.businessType,customer.area,customer.city,customer.customerStatus].filter(Boolean).map(value=>" · "+value).join("")}</p>)}
-    </section> : <label>Customer rows<textarea autoFocus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":undefined} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
+    </section> : <label>Customer rows<textarea data-dialog-focus rows={6} maxLength={200000} data-field-state={text.trim()?"filled":undefined} placeholder="Paste customer rows here" value={text} onChange={event => setText(event.target.value)} /></label>}
     {issue && <p role="alert">{issue}</p>}
     <footer>{review && <button className="secondary" type="button" data-dialog-back disabled={busy} onClick={() => setReview(null)}>Back to paste</button>}
       <button className="primary" disabled={busy || !text.trim()}>{review ? `Import ${review.length} customers` : "Review import"}</button></footer>

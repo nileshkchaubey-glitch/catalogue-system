@@ -3,7 +3,7 @@ import type { Family } from "./model.ts";
 import { packingQuantityError } from "../shared/packing.mjs";
 import { mrpFields } from "../shared/mrp.mjs";
 import { validBrand, variantKey, effectiveMedia, brandNeedsReview } from "../shared/brands.mjs";
-import { normalizeRate, validPrice } from "./pricing.ts";
+import { cleanPriceInput, normalizeRate, validPrice } from "./pricing.ts";
 
 type PreparedFamily = { family: Family } | { error: string; variantId?: string };
 
@@ -48,7 +48,9 @@ export function updateFamilyPhotos(family: Family, next: Family): Family {
   };
 }
 
-export function prepareFamily(family: Family, original: Family | undefined, at: string): PreparedFamily {
+export function prepareFamily(input: Family, original: Family | undefined, at: string): PreparedFamily {
+  // Safe tidy-up of typed prices (₹, Rs, "/-", clear thousands commas) before the strict check below.
+  const family: Family = { ...input, variants: input.variants.map(v => ({ ...v, purchase: cleanPriceInput(v.purchase), rate: cleanPriceInput(v.rate), ...(v.mrp !== undefined ? { mrp: cleanPriceInput(v.mrp) } : {}) })) };
   const name = family.name.trim();
   if (!name) return { error: "Product name is required." };
   if (!english(name)) return { error: "Enter the product name in English." };

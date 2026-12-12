@@ -1,5 +1,5 @@
 import type { Workspace } from "../../model.ts";
-import { normalizeRate, validPrice } from "../../pricing.ts";
+import { cleanPriceInput, normalizeRate, validPrice } from "../../pricing.ts";
 import { mrpFields } from "../../../shared/mrp.mjs";
 
 export type RateEdit = { id: string; purchase: string; rate: string; mrp?: string };
@@ -15,7 +15,7 @@ export function previewRateGrid(workspace: Workspace, edits: RateEdit[]): RateCh
     const match = byId.get(edit.id);
     if (!match) throw Error("A selected variant no longer exists. Reopen the rate grid.");
     const { f, v } = match;
-    const cost = edit.purchase.trim(), rate = edit.rate.trim(), mrp = edit.mrp?.trim() ?? "";
+    const cost = cleanPriceInput(edit.purchase), rate = cleanPriceInput(edit.rate), mrp = cleanPriceInput(edit.mrp ?? "");
     if ((cost && !validPrice(cost)) || (rate && !validPrice(rate)) || (mrp && !validPrice(mrp))) throw Error(f.name + " / " + v.variant + ": enter a positive price with up to two decimal places.");
     const purchase = cost ? normalizeRate(cost, v.purchase) : v.purchase;
     const selling = rate ? normalizeRate(rate, v.rate) : v.rate;

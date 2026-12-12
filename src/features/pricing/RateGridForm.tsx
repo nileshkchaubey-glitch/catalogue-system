@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { aboveMrp } from "../../../shared/mrp.mjs";
 import type { Ref } from "react";
 import type { Workspace } from "../../model";
-import { validPrice } from "../../pricing";
+import { belowCost, belowCostMessage, validPrice } from "../../pricing";
 import { money, variantsOf } from "../../model";
 import { applyRateGrid, previewRateGrid } from "./rate-grid";
 import type { RateChange, RateEdit } from "./rate-grid";
@@ -41,7 +41,7 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
   return <form ref={formRef} data-dirty={editCount>0} data-working={busy} noValidate onSubmit={e=>{e.preventDefault();if(!preview)review();else void confirm();}}>
     {!preview ? <>
       <p className="muted">Enter new prices in INR. Blank fields keep the current prices. Review changes before saving.</p>
-      <label>Find variant<input autoFocus value={query} onChange={e=>{Q(e.target.value);P(0);}}/></label>
+      <label>Find variant<input data-dialog-focus value={query} onChange={e=>{Q(e.target.value);P(0);}}/></label>
       <p className="scope-note">{visible.length} of {candidates.length} available variants · {editCount} edited</p>
       {!visible.length && <p className="muted">No variants match this search.</p>}
       <div className="fast-entry-grid">
@@ -55,7 +55,7 @@ export function RateGridForm({ workspace, variantIds, formRef, save, close, canc
       {pages > 1 && <div className="card-actions rate-pagination"><button type="button" className="secondary" disabled={!page} onClick={()=>P(p=>p-1)}>Previous</button><span>Page {page+1} of {pages}</span><button type="button" className="secondary" disabled={page+1>=pages} onClick={()=>P(p=>p+1)}>Next</button></div>}
       </> : <><h3 ref={previewHeading} tabIndex={-1}>Review rate changes</h3><p>{preview.length} {preview.length === 1 ? "variant" : "variants"} will change. Confirm to save the prices shown below.</p>
       <div className="checks">{preview.slice(previewPage*pageSize,(previewPage+1)*pageSize).map(r=><div className="sizebox" key={r.id}><strong>{variantLabel(r)} · {r.unit}</strong>
-        <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small><small>MRP: {r.beforeMrp?money(r.beforeMrp):"Unknown"} → {r.mrp?money(r.mrp):"Unknown"}</small>{aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}</div>)}</div>
+        <small>Cost: {money(r.beforePurchase)} → {money(r.purchase)}</small><small>Rate: {money(r.beforeRate)} → {money(r.rate)}</small><small>MRP: {r.beforeMrp?money(r.beforeMrp):"Unknown"} → {r.mrp?money(r.mrp):"Unknown"}</small>{aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}{belowCost(r.rate,r.purchase)&&<small className="mrp-warning">{belowCostMessage}</small>}</div>)}</div>
       {preview.length > pageSize && <nav className="card-actions rate-pagination" aria-label="Rate review pages">
         <button type="button" className="secondary" disabled={!previewPage} onClick={() => { setPreviewPage(previewPage-1); previewHeading.current?.focus(); }}>Previous</button>
         <span role="status">Page {previewPage+1} of {Math.ceil(preview.length/pageSize)}</span>

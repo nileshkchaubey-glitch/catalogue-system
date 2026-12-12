@@ -1,5 +1,5 @@
 import { validSku } from "../../editor";
-import { validPrice } from "../../pricing";
+import { belowCost, belowCostMessage, cleanPriceInput, validPrice } from "../../pricing";
 import { aboveMrp } from "../../../shared/mrp.mjs";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
@@ -36,6 +36,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
   }, [photo, draft, unit, paste, remember]);
   const feedback = useEntryFieldFeedback();
   const nameRef = useRef<HTMLInputElement>(null);
+  // Only desktop-style pointers get the name box focused on open; on phones it would pop the keyboard up.
+  const finePointer = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: fine)").matches;
   const matchHint = useId();
   const gridRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -195,7 +197,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             event.preventDefault();
             gridRef.current?.querySelector<HTMLInputElement>('input[data-field="size"]')?.focus();
           }
-        }} required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" aria-describedby={matchMessage ? matchHint : undefined} ref={nameRef} autoFocus maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
+        }} required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" aria-describedby={matchMessage ? matchHint : undefined} ref={nameRef} data-dialog-focus={finePointer ? "" : undefined} maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
         <NameSuggestion name={draft.name} brands={draft.rows.map(r=>r.brand??"")} apply={name=>patch({name})} disabled={busy}/>
         {matchMessage && <p id={matchHint} className="muted" role="status">{matchMessage}</p>}
       </section>{!photo && <div className="entry-photo-stack fast-entry-shared">
@@ -237,7 +239,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             return <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
             <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" enterKeyHint="next" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label><span className="entry-cell-label">Selling price</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Selling price</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" onBlur={e => { const c = cleanPriceInput(e.target.value); if (c !== e.target.value) rowPatch(r.id, {rate: c}); }} data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
             {photo ? <details className="entry-size-photo-fold" data-error={status?.failed || undefined}>
               <summary>{status?.failed ? "Check size photo" : queued || r.overridePhoto ? "Size photo added" : "Size photo"}</summary>
               {sizePhoto}
@@ -246,8 +248,8 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
               <summary>{r.brand?.trim() ? `More details · ${r.brand.trim()}` : "More details"}</summary>
               <div className="entry-variant-fields">
             <label><span className="entry-cell-label">Brand <small>Optional</small></span><input aria-label={"Brand"+" for variant "+(i+1)} data-field="brand" enterKeyHint="next" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
-            <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" enterKeyHint="next" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
-            <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" data-field-state={r.mrp?.trim()?(validPrice(r.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" enterKeyHint="next" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" onBlur={e => { const c = cleanPriceInput(e.target.value); if (c !== e.target.value) rowPatch(r.id, {purchase: c}); }} data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" enterKeyHint="next" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
+            <label><span className="entry-cell-label">MRP <small>Optional</small></span><input aria-label={"MRP"+" for variant "+(i+1)} data-field="mrp" onBlur={e => { const c = cleanPriceInput(e.target.value); if (c !== e.target.value) rowPatch(r.id, {mrp: c}); }} data-field-state={r.mrp?.trim()?(validPrice(r.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" enterKeyHint="next" inputMode="decimal" value={r.mrp??""} onChange={e => rowPatch(r.id,{mrp:e.target.value})}/></label>
             <div className="entry-row-actions"><button type="button" className="secondary iconbtn" title="Copy brand and unit into a new row" aria-label={"Copy setup for variant "+(i+1)} disabled={draft.rows.length>=200} onClick={()=>appendRow(r)}><Copy size={16} aria-hidden="true"/></button><button type="button" className="secondary iconbtn remove-entry" title="Remove draft variant" disabled={draft.rows.length===1} aria-label={"Remove variant "+(i+1)} onClick={async () => { if (photo?.assignedVariant(r.id)) { setIssue("Move this size’s queued photo before removing the size."); return; } if (await confirmAction("Remove this draft variant?")) patch({ rows:draft.rows.filter(x=>x.id!==r.id) }); }}><Trash2 size={16} aria-hidden="true"/></button></div>
             <label className="fast-entry-sku">SKU <small>Optional</small><input aria-label={"SKU for variant "+(i+1)} data-field="sku" maxLength={64} aria-invalid={!!r.sku && !validSku(r.sku)} data-field-state={!r.sku?"optional":validSku(r.sku)?"filled":"invalid"} value={r.sku??""} onChange={event=>rowPatch(r.id,{sku:event.target.value})}/></label>
             <PackingFields value={r} onChange={next=>rowPatch(r.id,next)} label={"variant "+(i+1)} compact/>
@@ -256,6 +258,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
               </div>
             </details>
             {aboveMrp(r.rate,r.mrp)&&<small className="mrp-warning">Selling rate exceeds MRP. Review both prices.</small>}
+            {belowCost(r.rate,r.purchase)&&<small className="mrp-warning">{belowCostMessage}</small>}
           </div>;
           })}
         </div>

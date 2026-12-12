@@ -15,7 +15,7 @@ import { prepareFamily, updateFamilyPhotos, validSku } from "./editor";
 import { duplicateVariant } from "./product-actions";
 import { MoreMenu } from "./ui";
 import { MobileSectionNav } from "./mobile-section-nav";
-import { markedUp, normalizeRate, validPrice } from "./pricing";
+import { belowCost, belowCostMessage, markedUp, normalizeRate, validPrice } from "./pricing";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
 import { Plus } from "lucide-react";
@@ -439,6 +439,7 @@ export function FamilyForm({
             </label>
           <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
+          {belowCost(v.rate,v.purchase)&&<p className="mrp-warning">{belowCostMessage}</p>}
           {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
             <summary>Calculate selling price</summary>
