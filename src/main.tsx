@@ -47,6 +47,7 @@ import { CollectionBuilder } from "./collection-builder";
 import { saveCollectionOrder, deleteCollectionDraft, publishCollectionDraft, saveCollectionDraft } from "../shared/collection-order.mjs";
 import { Snapshot } from "./snapshot";
 import { confirmAction, chooseEntryExit } from "./confirm";
+import { nextInQueue } from "./features/complete-queue";
 import { SessionBoundary } from "./session";
 import type { OwnerProfile } from "./session";
 import { QuotationForm } from "./quotations";
@@ -83,7 +84,7 @@ import "./styles/mobile-workspace.css";
 import "./styles/rates-send.css";
 import "./styles/dialog-layout.css";
 type Modal =
-  | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean }
+  | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean; queue?: string[]; queueTotal?: number }
   | { kind: "archive-products"; ids: string[] }
   | { kind: "collection"; current?: string; copyFrom?: string; draftId?: string; familyIds?: string[] }
   | { kind: "snapshot"; id?: string }
@@ -296,6 +297,12 @@ function App({ profile, signOut, checkSession }: {
   }
   function quickEdit(family: Family, variantId?: string) {
     open({ kind: "product", family, variantId, drawer: true });
+  }
+  // Complete one by one: open the next incomplete product, or close when the queue is done.
+  function openQueued(families: Family[], queue: string[], total: number) {
+    const next = nextInQueue(families, queue);
+    if (!next) { D(null); A("All products in this list are done or skipped."); return; }
+    open({ kind: "product", family: next.family, drawer: true, queue: next.rest, queueTotal: total });
   }
   const productActions = {
     duplicate: (family: Family) => open({ kind: "product", family: duplicateProduct(family, data.families), copy: true, drawer: true }),
@@ -617,6 +624,7 @@ function App({ profile, signOut, checkSession }: {
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
           rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={quickEdit} productActions={productActions}
+          complete={ids=>openQueued(data.families,ids,ids.length)}
           board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)} builder={()=>open({kind:"collection"})}/>
         : tab === labels.send ? (
           <main className="send-page" id="workspace-content" tabIndex={-1}>
@@ -1009,8 +1017,19 @@ function App({ profile, signOut, checkSession }: {
               modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor fast-editor-dialog"
             : modal.kind==="collection"?"workspace-dialog wide-tool-dialog collection-editor-dialog": ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
+          {modal.kind === "product" && modal.queue && (
+            <div className="complete-bar" role="status">
+              <span>Completing {(modal.queueTotal ?? 0) - modal.queue.length} of {modal.queueTotal}</span>
+              <button type="button" className="secondary" onClick={async () => {
+                if (editorDialog.current?.querySelector('[data-dirty="true"]') && !(await confirmAction("Skip this product? Changes you have not saved will be lost."))) return;
+                openQueued(data.families, modal.queue ?? [], modal.queueTotal ?? 0);
+              }}>Skip</button>
+              <button type="button" className="secondary" onClick={() => void closeDialog()}>Stop</button>
+            </div>
+          )}
           {modal.kind === "product" && (
             <FamilyForm
+              key={modal.family?.id ?? "new"}
               formRef={productForm}
               profileId={profile.id}
               initial={modal.family}
@@ -1027,21 +1046,15 @@ function App({ profile, signOut, checkSession }: {
               onSave={async (family, nextDepartments, collections, departmentOrder) => {
                 const conflict = conflictingSku(data.families, [family]);
                 if (conflict) throw Error("The SKU " + conflict.sku + " is already in use.");
+                const families = modal.family && !modal.copy
+                  ? data.families.map((f) => f.id === family.id ? family : f)
+                  : [...data.families, family];
                 await save(
-                  {
-                    ...data,
-                    departments: nextDepartments,
-                    departmentOrder,
-                    collections,
-                    families: modal.family && !modal.copy
-                      ? data.families.map((f) =>
-                          f.id === family.id ? family : f,
-                        )
-                      : [...data.families, family],
-                  },
+                  { ...data, departments: nextDepartments, departmentOrder, collections, families },
                   modal.copy ? "Product draft created." : "Product saved.",
                 );
-                D(null);
+                if (modal.queue) openQueued(families, modal.queue, modal.queueTotal ?? 0);
+                else D(null);
               }}
             />
           )}
