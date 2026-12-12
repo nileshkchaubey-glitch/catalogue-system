@@ -31,6 +31,10 @@ export type Variant = {
   piecesPerUnit?: number;
   itemsPerPack?: number;
   packsPerCarton?: number;
+  lidIncluded?: boolean;
+  minOrder?: number;
+  minOrderUnit?: string;
+  stockStatus?: "In stock" | "On order" | "Discontinued";
 };
 export type BrandImages = { brand: string; pictures: string[] };
 export type Family = {

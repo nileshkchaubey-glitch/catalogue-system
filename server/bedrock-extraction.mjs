@@ -1,4 +1,5 @@
 import {validExtractionProposal} from "../shared/extraction-proposal.mjs";
+import { sellingUnits } from "../shared/units.mjs";
 
 // Preparation/validation only. No transport, credentials or public endpoint.
 // The future authenticated caller must reserve a durable request budget before
@@ -10,7 +11,7 @@ export const BEDROCK_MODELS=Object.freeze({
 });
 export const BEDROCK_LIMITS=Object.freeze({maxImageBytes:1048576,maxPixels:4000000,maxSide:3000,maxTokens:2048,maxProducts:10,maxVariants:30,reserveUsd:5,maxPlanAgeMs:60000});
 const kinds=["supplier-sheet","invoice","product-photo"];
-const units=["Piece","Pack","Box","Carton","Roll","Set"];
+const units = sellingUnits;
 const keys=(o,names)=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.hasOwn(o,k));
 const fail=message=>{throw Error(message)};
 export function assertFreePlan(plan,checkedAt,now=Date.now()){

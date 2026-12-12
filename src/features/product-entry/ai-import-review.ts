@@ -2,9 +2,10 @@ import {excelColumns} from "../../catalogue-excel.ts";
 import type {Workspace} from "../../model.ts";
 import {readCataloguePasteCells} from "./catalogue-paste.ts";
 import {normalizeProductName as normalized} from "./product-name.ts";
+import { sellingUnits } from "../../../shared/units.mjs";
 
 export const aiReviewColumns=excelColumns.slice(2);
-export const aiReviewUnits=["Piece","Pack","Box","Carton","Roll","Set"];
+export const aiReviewUnits=[...sellingUnits];
 export type AIReviewRow={id:number;cells:string[];include:boolean};
 export function readAIReview(source:string):AIReviewRow[]{
  const [header,...rows]=readCataloguePasteCells(source);

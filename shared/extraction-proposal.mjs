@@ -1,8 +1,9 @@
 import { packingQuantityError } from "./packing.mjs";
 import { validBrandImages } from "./brands.mjs";
+import { sellingUnits } from "./units.mjs";
 const id = /^[A-Za-z0-9-]{1,64}$/;
 const digest = /^[a-f0-9]{64}$/;
-const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
+const units = sellingUnits;
 const sourceKinds = ["supplier-sheet", "invoice", "product-photo"];
 const obj = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const text = (value, limit) => typeof value === "string" && value.length <= limit;

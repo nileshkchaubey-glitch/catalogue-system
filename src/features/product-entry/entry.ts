@@ -2,8 +2,9 @@ import { conflictingSku, prepareFamily } from "../../editor.ts";
 import { departmentOf } from "../../model.ts";
 import { masterEntryStatus } from "../taxonomy/master-labels.ts";
 import { normalizeProductName } from "./product-name.ts";
-import { parsePackingQuantity } from "../../../shared/packing.mjs";
+import { parsePackingQuantity, type VariantExtras } from "../../../shared/packing.mjs";
 import type { BrandImages, Family, Variant, Workspace } from "../../model.ts";
+import { sellingUnits, type SellingUnitName } from "../../../shared/units.mjs";
 
 const recentCategoryKey = (profileId: string) => "catalogue-recent-entry-category:" + profileId;
 
@@ -35,9 +36,11 @@ export function suggestedEntryCollections(workspace: Workspace, category: string
     .slice(0, 3);
 }
 
-export const sellingUnits = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"] as const;
-export type SellingUnit = typeof sellingUnits[number];
-export type EntryRow = { id: string; variant: string; unit: SellingUnit; purchase: string; rate: string; mrp?: string; sku?: string; brand?: string; overridePhoto?: string; itemsPerPack?: number; packsPerCarton?: number };
+export { sellingUnits };
+// Copy only the optional details that are set; blank stays unknown.
+export const extrasOf = (r: VariantExtras): VariantExtras => ({ ...(r.lidIncluded!==undefined?{lidIncluded:r.lidIncluded}:{}), ...(r.minOrder!==undefined?{minOrder:r.minOrder}:{}), ...(r.minOrderUnit?{minOrderUnit:r.minOrderUnit}:{}), ...(r.stockStatus?{stockStatus:r.stockStatus}:{}) });
+export type SellingUnit = SellingUnitName;
+export type EntryRow = { id: string; variant: string; unit: SellingUnit; purchase: string; rate: string; mrp?: string; sku?: string; brand?: string; overridePhoto?: string; itemsPerPack?: number; packsPerCarton?: number } & VariantExtras;
 export type ProductEntry = { name: string; category: string; collections: string[]; photo: string; gallery: string[]; brandImages?: BrandImages[]; rows: EntryRow[] };
 export const newRow = (unit: SellingUnit = "Piece"): EntryRow => ({ id: crypto.randomUUID(), variant: "", unit, purchase: "", rate: "" });
 // Copy setup only; never copy a size, prices, media or an existing ID.
@@ -86,7 +89,7 @@ export function prepareNewProduct(workspace: Workspace, draft: ProductEntry, at:
   const existingIds = new Set(workspace.families.flatMap(f => [f.id, ...f.variants.map(v => v.id)]));
   if (draft.rows.some(r => existingIds.has(r.id) || !sellingUnits.includes(r.unit))) throw Error("Invalid or existing variant ID or unit.");
   if (existingIds.has(familyId) || draft.rows.some(row => row.id === familyId)) throw Error("This product entry was already saved. Reopen the photo queue.");
-  const variants: Variant[] = draft.rows.map(r => ({ id: r.id, variant: r.variant, unit: r.unit, purchase: r.purchase, rate: r.rate, ...(r.mrp ? {mrp:r.mrp} : {}), ...(r.sku ? {sku:r.sku} : {}), ...(r.brand?{brand:r.brand}:{}), ...(r.itemsPerPack!==undefined?{itemsPerPack:r.itemsPerPack}:{}), ...(r.packsPerCarton!==undefined?{packsPerCarton:r.packsPerCarton}:{}), ready: false, history: [], overridePhoto: r.overridePhoto ?? "" }));
+  const variants: Variant[] = draft.rows.map(r => ({ id: r.id, variant: r.variant, unit: r.unit, purchase: r.purchase, rate: r.rate, ...(r.mrp ? {mrp:r.mrp} : {}), ...(r.sku ? {sku:r.sku} : {}), ...(r.brand?{brand:r.brand}:{}), ...(r.itemsPerPack!==undefined?{itemsPerPack:r.itemsPerPack}:{}), ...extrasOf(r), ...(r.packsPerCarton!==undefined?{packsPerCarton:r.packsPerCarton}:{}), ready: false, history: [], overridePhoto: r.overridePhoto ?? "" }));
   const family: Family = { id: familyId, name: draft.name, category: draft.category, collections: [...new Set(draft.collections)], photo: draft.photo, gallery: [...draft.gallery], ...(draft.brandImages?.length?{brandImages:draft.brandImages}:{}), variants };
   const prepared = prepareFamily(family, undefined, at);
   if ("error" in prepared) {

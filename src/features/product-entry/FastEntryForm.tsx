@@ -19,6 +19,7 @@ import { useEntryFieldFeedback } from "./field-feedback";
 import type { Workspace } from "../../model";
 import { copyRowSetup, duplicateEntry, matchingEntryFamilies, newEntry, newRow, parseVariantPaste, prepareNewProduct, rememberEntryCategory, sellingUnits, suggestedEntryCollections } from "./entry";
 import type { EntryRow, ProductEntry, SellingUnit } from "./entry";
+import { firstPickableCategory, legacyCategoryHint, pickableCategories } from "../taxonomy/master-labels";
 
 export function FastEntryForm({ formRef, workspace, profileId, initialCategory, initialCollection, onSave, close, cancel, photo, photoPanel, skipPhoto }: {
   formRef: Ref<HTMLFormElement>; workspace: Workspace; profileId: string; initialCategory: string;
@@ -187,10 +188,10 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       }}>Restore saved private entry</button>}
       <div className="entry-top"><section className="sizebox product-details" aria-label="Product details">
         <div className="pair">
-          <label>Department<select value={department} onChange={e => patch({ category: workspace.departments[e.target.value][0] })}>
+          <label>Department<select value={department} onChange={e => patch({ category: firstPickableCategory(workspace.departments, e.target.value) })}>
             {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
           <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
-            {(workspace.departments[department] ?? []).map(c => <option key={c}>{c}</option>)}</select></label>
+            {pickableCategories(workspace.departments, department, draft.category).map(c => <option key={c}>{c}</option>)}</select>{legacyCategoryHint(workspace.departments, draft.category) && <small className="mrp-warning">{legacyCategoryHint(workspace.departments, draft.category)}</small>}</label>
         </div>
         <label>Product name<input enterKeyHint={photo ? "next" : undefined} onKeyDown={event => {
           if (photo && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {

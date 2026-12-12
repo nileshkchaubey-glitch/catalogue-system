@@ -2107,3 +2107,11 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .complete-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:0 0 8px;border-radius:10px;background:var(--surface-muted,#eef2ff);font-weight:600}
 .complete-bar span{flex:1 1 auto}
 .smart-queue>header>button.primary{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+/* Neutral loading screen while the session check runs */
+.session-loading{display:grid;place-content:center;justify-items:center;gap:14px;min-height:100vh;text-align:center}
+.session-loading img{width:96px;height:auto}
+.session-spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--line,#d5dcf3);border-top-color:var(--primary,#4f46e5);animation:session-spin .8s linear infinite}
+@keyframes session-spin{to{transform:rotate(360deg)}}
+.packing-line{display:block;font-weight:600}
+.size-cleanup table{width:100%;border-collapse:collapse}.size-cleanup td,.size-cleanup th{padding:6px 8px;border-bottom:1px solid var(--line,#d5dcf3);text-align:left}

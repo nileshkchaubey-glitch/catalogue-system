@@ -4,7 +4,7 @@ import { validCustomerArchive } from "../shared/customer-archive.mjs";
 import { validBuyingList, validBuyingListTransition } from "../shared/customer-buying-list.mjs";
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
-import { packingQuantityError } from "../shared/packing.mjs";
+import { packingQuantityError, variantExtrasError } from "../shared/packing.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
 import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
 import { validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
@@ -12,6 +12,7 @@ import { validMrp, validMrpTransition, validWorkspaceMrpTransition } from "../sh
 import { validBrand, variantKey, effectiveMedia, validBrandImages, validBrandTransition } from "../shared/brands.mjs";
 import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
 import { buyerProducts } from "../shared/buyer-projection.mjs";
+import { validUnit } from "../shared/units.mjs";
 export { buyerProducts };
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
@@ -130,9 +131,7 @@ export function valid(doc) {
             eligibleName(v.variant) &&
             (v.brand === undefined || validBrand(v.brand) && !!v.brand) &&
             (f.variants.length === 1 || v.variant.trim()) &&
-            ["Piece", "Pack", "Box", "Carton", "Roll", "Set"].includes(
-              v.unit,
-            ) &&
+            validUnit(v.unit) && !variantExtrasError(v) &&
             typeof v.ready === "boolean" &&
             (v.sku === undefined || typeof v.sku === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/.test(v.sku)) &&
             (v.piecesPerUnit === undefined || v.unit !== "Piece" && Number.isInteger(v.piecesPerUnit) &&

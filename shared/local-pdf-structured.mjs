@@ -1,4 +1,5 @@
 import {mergePdfPageResults,pdfBatchSource} from "./pdf-page-proposals.mjs";
+import { sellingUnits } from "./units.mjs";
 
 // Only explicit labeled blocks; unsupported layout, missing coverage, or a
 // conflicting field stops the whole proposal. No inferred category or price.
@@ -7,7 +8,7 @@ export function parseLocalPdfProducts(source,pages,categories){
  const fail=(page)=>{throw Error("Page "+page+": unsupported or incomplete local product layout. Use manual evidence review.")};
  if(!Array.isArray(pages)||pages.length!==expected.pageCount||!Array.isArray(categories)||categories.some(x=>typeof x!=="string"))throw Error("Complete local page evidence is required.");
  const seen=new Set(),results=[];
- const units=["Piece","Pack","Box","Carton","Roll","Set"];
+ const units = sellingUnits;
  const fields={"size":"size","unit":"unit","category":"category","purchase price":"purchase","selling price":"selling"};
  const missing=()=>({value:null,locator:null});
  for(const p of pages){

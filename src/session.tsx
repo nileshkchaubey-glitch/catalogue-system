@@ -108,6 +108,13 @@ export function SessionBoundary({ children }: { children: (session: SessionProps
   }
 
   if (profile) return children({ profile, signOut, checkSession });
+  if (checking && !issue) return (
+    <main className="session-page session-loading" aria-busy="true">
+      <img src="/logo.png" alt="XL Traders" />
+      <span className="session-spinner" aria-hidden="true" />
+      <p role="status">Loading Catalogue Studio…</p>
+    </main>
+  );
   return (
     <main className="session-page">
       <section className="panel sign-in" aria-labelledby="sign-in-title">

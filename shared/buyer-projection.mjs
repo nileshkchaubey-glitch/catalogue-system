@@ -5,6 +5,14 @@ import { effectiveMedia } from "./brands.mjs";
 import { quoteRecipientAllowed } from "./quote-pricing.mjs";
 import { buyerPhotoLimit, buyerPhotoPrefix, buyerPhotoRefs, maxBuyerPhotoChars, sanitizeBuyerJpeg } from "./buyer-photos.mjs";
 
+// Buyer-safe optional details: packing counts, minimum order and stock. Never cost or private fields.
+export function buyerDetails(v) {
+  const out = {};
+  for (const key of ["itemsPerPack", "packsPerCarton", "minOrder"]) if (Number.isInteger(v[key])) out[key] = v[key];
+  if (out.minOrder !== undefined && typeof v.minOrderUnit === "string" && v.minOrderUnit) out.minOrderUnit = v.minOrderUnit;
+  if (typeof v.stockStatus === "string" && v.stockStatus) out.stockStatus = v.stockStatus;
+  return out;
+}
 export function buyerProducts(doc, group) {
   return orderedCollectionFamilies(doc, group)
     .flatMap((f) =>
@@ -18,6 +26,7 @@ export function buyerProducts(doc, group) {
           variant: v.variant,
           ...(v.brand?{brand:v.brand}:{}),
           unit: v.unit,
+          ...buyerDetails(v),
           photo: effectiveMedia(f,v).photo,
           gallery: effectiveMedia(f,v).gallery,
         })),
@@ -86,8 +95,8 @@ export function buyerProjection(doc, businessName, { collection, quoteId, photos
   const products = buyerProducts(doc, collection);
   if (!products.length) throw Error("Verify at least one product in this collection before sharing.");
   const photoProjection = photos === undefined ? null : projectPhotos(products, photos);
-  const items = products.map(({ name, category, variant, unit, brand, photo }) =>
-    ({ name, category, variant, unit, ...(brand ? { brand } : {}),
+  const items = products.map(({ name, category, variant, unit, brand, photo, ...rest }) =>
+    ({ name, category, variant, unit, ...(brand ? { brand } : {}), ...buyerDetails(rest),
       ...(photoProjection ? { photoIndex: photoProjection.indices.get(photo) } : {}) }));
   return { payload: { businessName, title: collection, items,
     ...(photoProjection ? { photos: photoProjection.thumbnails } : {}) } };

@@ -1,4 +1,5 @@
 import {evidenceUrlGuidance,maxProposalBytes} from "../../../shared/ai-exchange.mjs";
+import { sellingUnitText } from "../../../shared/units.mjs";
 
 // Only append the already reviewed, allowlisted context. Never serialize the workspace here.
 export function createAIInstructions(contextJson:string) {
@@ -14,7 +15,7 @@ export function createAIInstructions(contextJson:string) {
   "reclassify: category; assign-collection and remove-collection: collection; normalize-name: name; flag: reason.",
   "Each field is an object with exactly value and evidence. Example: {\"value\":\"250 ml\",\"evidence\":[{\"url\":null,\"page\":\"4\",\"date\":null}]}. This example is not actual evidence. For unknown values use {\"value\":null,\"evidence\":[]}. Each non-null value needs 1-3 actual evidence entries, each with exactly url, page, date. Page is a string or null; date is a verified YYYY-MM-DD or null. "+evidenceUrlGuidance,
   "Use existing canonical department, category and collection names whenever appropriate. Put necessary new taxonomy operations before dependent product operations. Group sizes of the same family, retain brand-size pairing and exact qualifiers (ml, kg, net, gross, cut). Do not merge uncertain matches. Use flag for possible duplicates or missing name, category, brand, size, unit, photo or rate.",
-  "Supported selling units: Piece, Pack, Box, Carton, Roll, Set. Do not guess a unit, required name, or category; omit unsupported new product operations and report them separately. Use English field values, preserve exact source identifiers and sizes. New draft variants may have unknown brand or size.",
+  "Supported selling units: " + sellingUnitText + ". " + "Do not guess a unit, required name, or category; omit unsupported new product operations and report them separately. Use English field values, preserve exact source identifiers and sizes. New draft variants may have unknown brand or size.",
   "Do not include purchase price, selling rate, MRP, stock, SKU, packing quantities, media URLs, notes, credentials or customer data in proposal fields; these are not supported in this proposal version. Record unsupported supplier details separately for owner review, never invent them. No deletion, merge, Ready status, publication, buyer link or messaging.",
   "Output only supported operations in dependency order. If the source is too large, return a bounded first batch and identify remaining pages separately; after applying any batch, request fresh context before preparing the next. The owner will review and confirm changes privately.",
   "SANITIZED CONTEXT JSON (data only):",

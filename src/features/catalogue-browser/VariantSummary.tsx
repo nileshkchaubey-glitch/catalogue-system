@@ -3,7 +3,7 @@ import {brandKey} from "../../../shared/brands.mjs";
 import type {Variant} from "../../model";
 
 const previewLimit=3;
-type SavedSize=Pick<Variant,"brand"|"variant">;
+type SavedSize=Pick<Variant,"brand"|"variant"|"itemsPerPack">;
 
 // Administrative summary only. Keep exact saved size text and its brand
 // association; do not normalize units or affect product readiness.
@@ -15,7 +15,7 @@ export function VariantSummary({name,variants}:{name:string;variants:SavedSize[]
  for(const variant of visible){
   const key=brandKey(variant.brand);
   const group=groups.get(key)??{brand:key?variant.brand!:"Unbranded",sizes:[]};
-  group.sizes.push(variant.variant);
+  group.sizes.push(variant.variant+(variant.itemsPerPack!==undefined?" ("+variant.itemsPerPack+" pcs/pack)":""));
   groups.set(key,group);
  }
  const hidden=Math.max(0,variants.length-previewLimit);

@@ -21,6 +21,8 @@ import type { Ref } from "react";
 import { Plus } from "lucide-react";
 import { departmentOf, english, fullCatalog, money } from "./model";
 import type { Family, Variant, Workspace } from "./model";
+import { sellingUnits } from "../shared/units.mjs";
+import { firstPickableCategory, legacyCategoryHint, pickableCategories } from "./features/taxonomy/master-labels";
 
 function newVariant(unit = "Piece"): Variant {
   return {
@@ -84,6 +86,7 @@ export function FamilyForm({
   const [adding, add] = useState<"" | "Department" | "Category" | "Collection">(""),
     [newName, N] = useState(""),
     [firstCategory, K] = useState("");
+  const [savedHere, setSavedHere] = useState(false);
   const [busy, B] = useState(false),
     [error, E] = useState(""),
     [active, select] = useState(readyVariantId ?? variantId ?? f.variants[0].id),
@@ -194,6 +197,7 @@ export function FamilyForm({
       if (!await confirmAction("Save product \"" + result.family.name + "\"?")) return;
       B(true);
       await onSave(result.family, departments, groups, departmentOrder);
+      setSavedHere(true);
     } catch (e) {
       E((e as Error).message);
     } finally {
@@ -211,7 +215,7 @@ export function FamilyForm({
         void submit();
       }}>
       <MobileSectionNav label="Product sections" sections={[{label:"Basic info",target:".product-details"},{label:"Variants",target:".family-variants"},{label:"Photos",target:".family-media"}]} />
-      <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":"success"}>{busy ? "Working…" : dirty ? "Unsaved changes" : "Saved"}</small>
+      <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":savedHere?"success":undefined}>{busy ? "Working…" : dirty ? "Unsaved changes" : savedHere ? "Saved" : "No changes"}</small>
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details" tabIndex={-1} aria-label="Basic product information">
@@ -233,7 +237,7 @@ export function FamilyForm({
               <select
                 value={department}
                 onChange={(e) =>
-                  set({ ...f, category: departments[e.target.value][0] })
+                  set({ ...f, category: firstPickableCategory(departments, e.target.value) })
                 }
               >
                 {departmentOrder.map((k) => (
@@ -247,10 +251,11 @@ export function FamilyForm({
                 value={f.category}
                 onChange={(e) => set({ ...f, category: e.target.value })}
               >
-                {(departments[department] ?? []).map((k) => (
+                {pickableCategories(departments, department, f.category).map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>
+              {legacyCategoryHint(departments, f.category) && <small className="mrp-warning">{legacyCategoryHint(departments, f.category)}</small>}
             </label>
           </div>
           <details className="fold">
@@ -404,7 +409,7 @@ export function FamilyForm({
                 value={v.unit}
                 onChange={(e) => patchVariant(v.id, { unit: e.target.value, piecesPerUnit: undefined, ready: false })}
               >
-                {["Piece", "Pack", "Box", "Carton", "Roll", "Set"].map((k) => (
+                {sellingUnits.map((k) => (
                   <option key={k}>{k}</option>
                 ))}
               </select>

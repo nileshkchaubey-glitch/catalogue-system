@@ -1,6 +1,7 @@
 import { validBrand, variantKey } from "./brands.mjs";
 import { sameValue } from "./workspace-records.mjs";
 import { planTaxonomy } from "../src/features/taxonomy/taxonomy.mjs";
+import { sellingUnits } from "./units.mjs";
 
 export const maxProposalBytes = 480_000;
 const maxOperations = 400;
@@ -20,7 +21,7 @@ const fieldsByType = {
   flag: ["reason"],
 };
 const familyTypes = new Set(["add-variant", "update-variant", "reclassify", "assign-collection", "remove-collection", "normalize-name", "flag"]);
-const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
+const units = sellingUnits;
 const flags = ["possible duplicate", "missing name", "missing category", "missing brand", "missing size", "missing unit", "missing photo", "missing rate"];
 const identifier = /^[A-Za-z0-9-]{1,64}$/;
 const opId = /^[A-Za-z0-9]{1,24}$/;

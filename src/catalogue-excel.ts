@@ -4,6 +4,7 @@ import type { Family, Variant, Workspace } from "./model.ts";
 import { parsePackingQuantity } from "../shared/packing.mjs";
 import { validPrice } from "./pricing.ts";
 import { sameValue } from "../shared/workspace-records.mjs";
+import { sellingUnits } from "../shared/units.mjs";
 
 export const productsSheet = "Products";
 export const excelColumns = ["Product ID", "Variant ID", "Product name", "Category", "Variant", "Unit", "Purchase price (INR)", "Selling price (INR)", "MRP (INR)", "Brand"];
@@ -11,7 +12,7 @@ export const packingExcelColumns = [...excelColumns, "Items per Pack", "Packs pe
 export const fullExcelColumns = [...packingExcelColumns, "SKU"];
 export const legacyExcelColumns = excelColumns.slice(0,8);
 export const mrpExcelColumns = excelColumns.slice(0,9);
-const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
+const units = sellingUnits;
 const maxWorkbookRows = 20_000;
 const maxChangedRows = 2_000;
 type ExcelRow = readonly unknown[];

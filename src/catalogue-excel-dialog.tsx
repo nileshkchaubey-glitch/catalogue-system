@@ -10,6 +10,7 @@ import { AIProposalReview } from "./features/product-entry/AIProposalReview";
 import { AIContextExport } from "./features/product-entry/AIContextExport";
 import { readAIReview, aiReviewTSV } from "./features/product-entry/ai-import-review";
 import type { AIReviewRow } from "./features/product-entry/ai-import-review";
+import { sellingUnitText } from "../shared/units.mjs";
 
 const maxFileBytes = 5 * 1024 * 1024;
 const previewLimit = 25;
@@ -77,7 +78,7 @@ export function CatalogueExcelDialog({ workspace, revision, profileId, records, 
     "Return only plain TSV in a code block, with the exact header below and one row per actual product variant. Keep all eight columns, including empty cells. Use English.",
     excelColumns.slice(2).join("\t"),
     "Allowed categories: " + Object.values(workspace.departments).flat().join("; "),
-    "Allowed units: Piece, Pack, Box, Carton, Roll, Set.",
+    "Allowed units: " + sellingUnitText + ".",
     "Only extract explicitly supported values. Never invent product names, sizes, brands, prices, MRP, or availability. Leave unknown purchase price, selling price, MRP and brand blank. Do not infer selling rate from MRP. Use blank category or unit when uncertain, so the owner can correct it. Keep prices as positive decimal numbers without currency symbols.",
     "Do not include customer information, business credentials, or private records unrelated to the source product list.",
   ].join("\n\n");

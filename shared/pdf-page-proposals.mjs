@@ -1,4 +1,5 @@
 import {validExtractionProposal} from "./extraction-proposal.mjs";
+import { sellingUnits } from "./units.mjs";
 const digest=/^[a-f0-9]{64}$/;
 const keys=(o,k)=>o!==null&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x));
 const kinds=["supplier-sheet","invoice","product-photo"];
@@ -37,7 +38,7 @@ export function mergePdfPageResults(source,result){
    products.push({name:field(p.name,page),category:field(p.category,page),variants:p.variants.map(v=>{
     if(!keys(v,["size","unit","purchase","selling"]))fail("Invalid page variant.");
     const row={size:field(v.size,page),unit:field(v.unit,page),purchase:field(v.purchase,page),selling:field(v.selling,page)};
-    if(row.unit.value!==null&&!["Piece","Pack","Box","Carton","Roll","Set"].includes(row.unit.value))fail("Invalid proposed unit.");
+    if(row.unit.value!==null&&!sellingUnits.includes(row.unit.value))fail("Invalid proposed unit.");
     for(const value of [row.purchase.value,row.selling.value])if(value!==null&&(!/^\d{1,12}(?:\.\d{1,2})?$/.test(value)||Number(value)<=0))fail("Invalid proposed price.");
     return row;
    })});

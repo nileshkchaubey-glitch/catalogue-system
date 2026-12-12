@@ -14,6 +14,7 @@ import { ExtractionReview } from "./features/product-entry/ExtractionReview";
 import { AIProviderManager } from "./features/product-entry/AIProviderManager";
 import { ArchiveProducts } from "./features/catalogue-browser/ArchiveProducts";
 import { sameValue } from "../shared/workspace-records.mjs";
+import { SizeTextCleanup } from "./features/product-entry/SizeTextCleanup";
 
 type Save = (workspace: Workspace, message: string) => Promise<void>;
 const toggle = (ids: string[], id: string, on: boolean) => on ? [...ids, id] : ids.filter(value => value !== id);
@@ -338,7 +339,7 @@ function Archive({ workspace, profileId, save, formRef }: { workspace: Workspace
   </section>;
 }
 
-const localTools = ["Catalogue health", "Bulk collections"] as const;
+const localTools = ["Catalogue health", "Bulk collections", "Clean size text"] as const;
 const recordTools = ["Image manager", "Archive and restore", "Extraction review", "AI providers"] as const;
 export type WorkspaceTool = typeof localTools[number] | typeof recordTools[number];
 
@@ -356,6 +357,7 @@ export function WorkspaceTools({ workspace, profileId, save, edit, records, tool
     }}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
     {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} formRef={formRef} />}
+    {tool === "Clean size text" && <SizeTextCleanup workspace={workspace} save={save} formRef={formRef} />}
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Extraction review" && <ExtractionReview workspace={workspace} profileId={profileId} save={save} />}

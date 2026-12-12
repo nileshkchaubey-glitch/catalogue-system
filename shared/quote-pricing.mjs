@@ -1,6 +1,7 @@
 import { validBrand } from "./brands.mjs";
 import { sameValue } from "./workspace-records.mjs";
 import { isCustomerArchived } from "./customer-archive.mjs";
+import { sellingUnits } from "./units.mjs";
 
 export const quoteDraftCopyLimit = 20;
 
@@ -9,7 +10,7 @@ const amount = /^\d{1,8}(\.\d{1,2})?$/;
 const quantity = /^[1-9]\d{0,5}$/;
 const markup = /^\d{1,5}(\.\d{1,2})?$/;
 const isoInstant = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
-const units = ["Piece", "Pack", "Box", "Carton", "Roll", "Set"];
+const units = sellingUnits;
 const validId = (value) => typeof value === "string" && identifier.test(value);
 const validQuantity = (value) => typeof value === "string" && quantity.test(value);
 const textField = (value) => typeof value === "string" && value.length <= 100;
