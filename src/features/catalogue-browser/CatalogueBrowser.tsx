@@ -81,7 +81,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
   const categories = filters.department ? workspace.departments[filters.department] ?? [] : departments.flatMap(name => workspace.departments[name] ?? []);
   const brands = useMemo(() => new Map(workspace.families.flatMap(family=>family.variants.filter(v=>v.brand).map(v=>[brandKey(v.brand),v.brand!] as const))), [workspace.families]);
-  const filterCount = [filters.department, filters.category, filters.brand, filters.collection, filters.readiness,
+  const filterCount = [filters.department, filters.category, filters.brand, filters.collection, filters.readiness, filters.issue,
     filters.sort && filters.sort !== "name-asc"].filter(Boolean).length;
   const filtered = !!(query.trim() || filterCount);
   const clear = () => {changeFilters({}); setQuery("");};
@@ -101,6 +101,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
           <label>Brand<select aria-label="Filter by brand" value={filters.brand??""} onChange={event=>changeFilters({...filters,brand:event.target.value})}><option value="">All brands</option><option value=":unbranded">Unbranded</option>{[...brands].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=><option key={key} value={"brand:"+key}>{name}</option>)}</select></label>
           <label>Collection<select aria-label="Filter by collection" value={filters.collection ?? ""} onChange={event => changeFilters({...filters,collection:event.target.value})}><option value="">All collections</option>{workspace.collections.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Status<select aria-label="Filter by status" value={filters.readiness ?? ""} onChange={event => changeFilters({...filters,readiness:event.target.value as CatalogueReadiness | ""})}><option value="">All statuses</option><option value="ready">Ready</option><option value="partial">Partly ready</option><option value="draft">Draft</option></select></label>
+          <label>Size issue<select aria-label="Filter by size issue" value={filters.issue ?? ""} onChange={event => changeFilters({...filters, issue: event.target.value as CatalogueFilters["issue"]})}><option value="">Any</option><option value="draft">Has draft sizes</option><option value="missing-photo">Sizes without photo</option><option value="review">Sizes need review</option></select></label>
           <label>Sort by<select aria-label="Sort products" value={filters.sort ?? "name-asc"} onChange={event => changeFilters({...filters, sort:event.target.value as CatalogueFilters["sort"]})}><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="category">Category</option></select></label>
         </div>
         <div className="catalogue-toolbar-end">

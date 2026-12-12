@@ -83,6 +83,7 @@ import "./styles/photo-entry.css";
 import "./styles/mobile-workspace.css";
 import "./styles/rates-send.css";
 import "./styles/dialog-layout.css";
+import { setTestTools, useTestTools } from "./test-tools";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean; queue?: string[]; queueTotal?: number }
   | { kind: "archive-products"; ids: string[] }
@@ -638,7 +639,8 @@ function App({ profile, signOut, checkSession }: {
               {status && !status.startsWith("Product saved: ") &&
                 <p className="status-message send-save-status" role="status" data-tone="success">{status}</p>}
               {revision && recordTransport.current
-                ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} initialCustomer={shareCustomer} edit={quickEdit} inline />
+                ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} initialCustomer={shareCustomer}
+                  openList={(issue, collection) => { setBrowseFilters({ ...browseFilters, issue, collection: collection === fullCatalog ? "" : collection }); T(labels.products); }} edit={quickEdit} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
@@ -1195,6 +1197,7 @@ function App({ profile, signOut, checkSession }: {
               ))}
             </ol>
             <StatusLegend />
+            <TestToolsSwitch />
             <section className="advanced-help" aria-label="Advanced workflows">
               <h3>Work faster with Catalogue Studio</h3>
               {[
@@ -1420,3 +1423,8 @@ createRoot(document.getElementById("root")!).render(
       : <App key={session.profile.id} {...session} />}
   </SessionBoundary>,
 );
+
+function TestToolsSwitch() {
+  const on = useTestTools();
+  return <label className="check test-tools-switch"><input type="checkbox" checked={on} onChange={e => setTestTools(e.target.checked)} /> Show test tools (TEST sample catalogue, designated contact link and test collections)</label>;
+}

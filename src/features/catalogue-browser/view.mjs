@@ -1,3 +1,12 @@
+import { effectiveMedia as issueMedia } from "../../../shared/brands.mjs";
+import { needsReadyReview } from "../../../shared/ready-gate.mjs";
+// Size-level problems used by the Send page counters.
+export function hasIssue(family, issue) {
+  if (issue === "draft") return family.variants.some(v => !v.ready);
+  if (issue === "missing-photo") return family.variants.some(v => !issueMedia(family, v).photo);
+  if (issue === "review") return family.variants.some(v => needsReadyReview(family, v) || !v.ready && !!issueMedia(family, v).photo);
+  return true;
+}
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 // Read-only owner catalogue projection. No persistence, public buyer fields or price changes.
 export function productReadiness(family) {
@@ -36,6 +45,7 @@ export function catalogueView(workspace, filters = {}) {
     if (filters.category && family.category !== filters.category) return false;
     if (filters.collection && filters.collection !== "Full catalog" && !family.collections.includes(filters.collection)) return false;
     if (filters.readiness && productReadiness(family) !== filters.readiness) return false;
+    if (filters.issue && !hasIssue(family, filters.issue)) return false;
     const variants = family.variants.filter(v=>!filters.brand || (filters.brand===":unbranded" ? !brandKey(v.brand) : "brand:"+brandKey(v.brand)===filters.brand));
     if (!variants.length) return false;
     const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();

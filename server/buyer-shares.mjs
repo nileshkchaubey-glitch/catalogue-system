@@ -55,6 +55,8 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
         return failure("Choose a saved collection or quotation and an expiry.", 400);
       if (Object.hasOwn(data, "photos") && Object.hasOwn(data, "quoteId"))
         return failure("Product photos are available for collection links only.", 422);
+      if (Object.hasOwn(data, "rates") && (data.rates !== true || typeof data.collection !== "string" || Object.hasOwn(data, "quoteId")))
+        return failure("Approved rates are available for collection links only.", 422);
       const current = await supabaseWorkspace(supabase, result, token, valid, undefined, true).get("");
       if (!current?.active) return failure("Save a catalogue record before preparing a link.", 409);
       if (data.expectedRevision !== undefined && data.expectedRevision !== current.etag)
@@ -72,7 +74,7 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
           recipientPhone && sha256Hex(encoder.encode(recipientPhone))]);
         args = { payload, customerId, recipientDigest, digest, days: data.days, revision: current.etag, sourceKind: selectedCustomer ? "customer" : data.quoteId ? "quotation" : "collection" };
         preparation = { revision: args.revision, content: selectedCustomer ? "customer:" + data.customerId : data.quoteId ? "quote:" + data.quoteId : "collection:" + data.collection,
-          days: args.days, photos: Object.hasOwn(data, "photos") };
+          days: args.days, photos: Object.hasOwn(data, "photos"), ...(data.rates === true ? { rates: true } : {}) };
       } catch (issue) {
         return failure(issue.message, 422);
       }

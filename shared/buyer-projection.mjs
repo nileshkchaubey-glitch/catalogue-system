@@ -3,7 +3,7 @@ import { orderedCollectionFamilies } from "./collection-order.mjs";
 import { isCustomerArchived } from "./customer-archive.mjs";
 import { validBuyingList } from "./customer-buying-list.mjs";
 import { effectiveMedia } from "./brands.mjs";
-import { quoteRecipientAllowed } from "./quote-pricing.mjs";
+import { quoteRecipientAllowed, validPrice } from "./quote-pricing.mjs";
 import { buyerPhotoLimit, buyerPhotoPrefix, buyerPhotoRefs, maxBuyerPhotoChars, sanitizeBuyerJpeg } from "./buyer-photos.mjs";
 
 // Buyer-safe optional details: packing counts, minimum order and stock. Never cost or private fields.
@@ -79,7 +79,7 @@ export function customerCatalogueProjection(doc, businessName, customerId) {
     customerId: customer.id, recipientPhone: customer.phone };
 }
 
-export function buyerProjection(doc, businessName, { collection, quoteId, photos }) {
+export function buyerProjection(doc, businessName, { collection, quoteId, photos, rates }) {
   if (quoteId !== undefined && photos !== undefined)
     throw Error("Product photos are available for collection links only.");
   if (quoteId) {
@@ -96,10 +96,15 @@ export function buyerProjection(doc, businessName, { collection, quoteId, photos
   const products = buyerProducts(doc, collection);
   if (!products.length) throw Error("Verify at least one product in this collection before sharing.");
   const photoProjection = photos === undefined ? null : projectPhotos(products, photos);
-  const items = products.map(({ name, category, variant, unit, brand, photo, ...rest }) =>
+  // Optional approved selling rates: only Ready sizes with a valid rate and no "Ask for quote".
+  // Never purchase cost or MRP.
+  const variantsById = new Map(doc.families.flatMap(f => f.variants.map(v => [v.id, v])));
+  const priced = id => { const v = variantsById.get(id); return v && v.askForQuote !== true && validPrice(v.rate ?? "") ? v.rate : ""; };
+  const items = products.map(({ id, name, category, variant, unit, brand, photo, ...rest }) =>
     ({ name, category, variant, unit, ...(brand ? { brand } : {}), ...buyerDetails(rest),
+      ...(rates === true ? (priced(id) ? { price: priced(id) } : { askForRate: true }) : {}),
       ...(photoProjection ? { photoIndex: photoProjection.indices.get(photo) } : {}) }));
-  return { payload: { businessName, title: collection, items,
+  return { payload: { businessName, title: collection, items, ...(rates === true ? { rates: true } : {}),
     ...(photoProjection ? { photos: photoProjection.thumbnails } : {}) } };
 }
 

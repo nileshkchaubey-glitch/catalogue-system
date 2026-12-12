@@ -1,15 +1,15 @@
 import type { Family, Variant, Workspace } from "../src/model";
-export type SharePayload = { businessName: string; title: string; date?: string; total?: string; photos?: string[];
+export type SharePayload = { businessName: string; title: string; rates?: boolean; date?: string; total?: string; photos?: string[];
   items: ({ name: string; category?: string; brand?: string; variant: string; unit: string;
     quantity?: string; rate?: string; subtotal?: string; photoIndex?: number } & BuyerDetails)[] };
-export type BuyerDetails = { itemsPerPack?: number; packsPerCarton?: number; minOrder?: number; minOrderUnit?: string; stockStatus?: string };
+export type BuyerDetails = { price?: string; askForRate?: boolean; itemsPerPack?: number; packsPerCarton?: number; minOrder?: number; minOrderUnit?: string; stockStatus?: string };
 export function buyerDetails(value: Record<string, unknown>): BuyerDetails;
 export function buyerProducts(workspace: Workspace, collection: string): ({
   id: string; familyId: string; name: string; category: string; brand?: string;
   variant: string; unit: string; photo: string; gallery: string[];
 } & BuyerDetails)[];
 export function buyerProjection(workspace: Workspace, businessName: string,
-  selection: { collection?: string; quoteId?: string; photos?: Record<string, string> }):
+  selection: { collection?: string; quoteId?: string; photos?: Record<string, string>; rates?: boolean }):
   { payload: SharePayload; customerId?: string; recipientPhone?: string };
 export function customerCatalogueProjection(workspace: Workspace, businessName: string, customerId: string):
   { payload: SharePayload; customerId: string; recipientPhone: string };

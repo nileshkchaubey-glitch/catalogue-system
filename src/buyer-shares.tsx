@@ -11,6 +11,7 @@ import { confirmAction } from "./confirm";
 import { prepareBuyerPhotos } from "./buyer-share-photos";
 import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
 import { DesignatedTestHandoff } from "./test-catalogue-handoff";
+import { isTestName, useTestTools } from "./test-tools";
 
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string; customerId?: string | null; sourceKind?: "collection" | "customer" | "quotation" | null; itemCount?: number | null;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
@@ -21,7 +22,7 @@ const activityFilters: { value: ActivityFilter; label: string }[] = [
   { value: "expired", label: "Expired" }, { value: "revoked", label: "Revoked" },
 ];
 
-type PreparedLink = { id: string; url: string; revision: string; content: string; days: number; expiresAt: string; photos: boolean };
+type PreparedLink = { id: string; url: string; revision: string; content: string; days: number; expiresAt: string; photos: boolean; rates?: boolean };
 
 function wasPrepared(share: ShareEvent) {
   return !!share.id && Date.parse(share.preparedAt) <= Date.now();
@@ -114,10 +115,11 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
   };
 }
 
-export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, initialCustomer, edit }: {
+export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, initialCustomer, edit, openList }: {
   revision: string;
   businessName: string;
   edit?: (family: Family, variantId: string) => void;
+  openList?: (issue: "draft" | "missing-photo" | "review", collection: string) => void;
   workspace: Workspace;
   profileId: string;
   activity: ReturnType<typeof useBuyerShareActivity>;
@@ -128,10 +130,12 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const { shares, refresh, prepared, setPrepared, rememberPreparation, whatsappHandoffs, recordWhatsAppHandoff } = activity;
   const [selection, select] = useState(() => initialCustomer ? "customer:"+initialCustomer : initialCollection ? "collection:"+initialCollection : prepared?.content ?? "collection:" + fullCatalog);
   const [days, setDays] = useState(() => prepared?.days ?? 7);
-  const [includePhotos, setIncludePhotos] = useState(false);
+  const [includePhotos, setIncludePhotos] = useState(true);
+  const [includeRates, setIncludeRates] = useState(false);
+  const showTestTools = useTestTools();
   const [preparingPhotos, setPreparingPhotos] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<{ revision: string; selection: string; withPhotos: boolean;
+  const [preview, setPreview] = useState<{ revision: string; selection: string; withPhotos: boolean; withRates: boolean;
     payload: SharePayload; photos?: Record<string, string> }>();
   const [reviewPage, setReviewPage] = useState(0);
   const [issue, setIssue] = useState("");
@@ -170,11 +174,11 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const prepareButton = useRef<HTMLButtonElement>(null);
   const nextFocus = useRef<"copy" | "prepare" | "activity" | null>(null);
   const activityHeading = useRef<HTMLHeadingElement>(null);
-  const groups = [fullCatalog, ...workspace.collections];
+  const groups = [fullCatalog, ...workspace.collections.filter(group => showTestTools || !isTestName(group))];
   const readyFamilies = workspace.families.filter(family => family.variants.some(variant => variant.ready));
   const readyVariants = new Set(readyFamilies.flatMap(family =>
     family.variants.filter(variant => variant.ready).map(variant => variant.id)));
-  const quotes = (workspace.quoteSnapshots ?? []).filter(quote => quoteRecipientAllowed(workspace, quote));
+  const quotes = (workspace.quoteSnapshots ?? []).filter(quote => quoteRecipientAllowed(workspace, quote) && (showTestTools || !isTestName(quote.customerName)));
   const buyingCustomers = workspace.customers.filter(c => !isCustomerArchived(c) && !!c.buyingVariantIds?.length);
   const options = [
     ...buyingCustomers.map(c => ({
@@ -199,13 +203,14 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const isQuote = content.value.startsWith("quote:");
   const isCustomerList = content.value.startsWith("customer:");
   const withPhotos = includePhotos && !isQuote && !isCustomerList;
+  const withRates = includeRates && !isQuote && !isCustomerList;
   const selectionId = content.value.slice(content.value.indexOf(":") + 1);
   const recipient = isCustomerList ? buyingCustomers.find(c => c.id === selectionId) : undefined;
   const targetRecipient = isQuote ? workspace.customers.find(c => c.id === quotes.find(q => q.id === selectionId)?.customerId) : recipient;
   const savedCount = recipient?.buyingVariantIds?.length ?? 0;
   const eligibleCount = recipient?.buyingVariantIds?.filter(id => readyVariants.has(id)).length ?? 0;
   const eligibility = useMemo(() => isQuote || isCustomerList ? null : collectionEligibility(workspace, selectionId), [workspace, isQuote, isCustomerList, selectionId]);
-  const viewed = preview?.revision === revision && preview.selection === content.value && preview.withPhotos === withPhotos ? preview : undefined;
+  const viewed = preview?.revision === revision && preview.selection === content.value && preview.withPhotos === withPhotos && preview.withRates === withRates ? preview : undefined;
   const reviewPageSize = 15;
   const reviewPageIndex = Math.min(reviewPage, Math.max(0, Math.ceil((eligibility?.review.length ?? 0) / reviewPageSize) - 1));
   const filteredShares = history.shares.filter(share => {
@@ -221,7 +226,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const canCopy = (link: PreparedLink, history: ShareEvent[]) =>
     Date.parse(link.expiresAt) > Date.now() && history.some(share => share.id === link.id && hasActiveShare(share));
   const matchingLink = prepared && prepared.content === content.value && prepared.days === days &&
-    prepared.photos === withPhotos && prepared.revision === revision ? prepared : null;
+    prepared.photos === withPhotos && !!prepared.rates === withRates && prepared.revision === revision ? prepared : null;
   const currentLink = matchingLink && !content.issue && activity.state === "loaded" &&
     canCopy(matchingLink, shares) ? matchingLink : null;
   const eligibleLink = useRef<PreparedLink | null>(null);
@@ -319,7 +324,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             typeof scope.content !== "string" || ![1, 3, 7, 30].includes(scope.days) || typeof scope.photos !== "boolean")
           throw Error("The prepared snapshot could not be verified. Check link activity and prepare a new link for the current view.");
         setPrepared({ id: value.id, content: scope.content, revision: scope.revision, days: scope.days,
-          expiresAt: value.expiresAt, url: `${location.origin}/share#${value.token}`, photos: scope.photos });
+          expiresAt: value.expiresAt, url: `${location.origin}/share#${value.token}`, photos: scope.photos, rates: scope.rates === true });
         rememberPreparation(true);
         setNotice(labels.shares.prepared);
         nextFocus.current = "copy";
@@ -342,10 +347,10 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
       if (withPhotos) setPreparingPhotos(true);
       const photos = withPhotos ? await prepareBuyerPhotos(workspace, selectionId, profileId) : undefined;
       const { payload } = isCustomerList ? customerCatalogueProjection(workspace, businessName, selectionId) :
-        buyerProjection(workspace, businessName, isQuote ? { quoteId: selectionId } : { collection: selectionId, photos });
+        buyerProjection(workspace, businessName, isQuote ? { quoteId: selectionId } : { collection: selectionId, photos, ...(withRates ? { rates: true } : {}) });
       if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 270_000)
         throw Error("Choose a smaller collection to preview this link.");
-      setPreview({ revision, selection: content.value, withPhotos, payload, photos });
+      setPreview({ revision, selection: content.value, withPhotos, withRates, payload, photos });
     } catch (error) { setIssue((error as Error).message); }
     finally { setPreparingPhotos(false); setBusy(false); }
   }
@@ -394,7 +399,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             }
           })();
         } else void action({ action: "prepare", days, expectedRevision: revision,
-          ...(isQuote ? { quoteId: selectionId } : { collection: selectionId }) }, withPhotos ? selectionId : undefined);
+          ...(isQuote ? { quoteId: selectionId } : { collection: selectionId, ...(withRates ? { rates: true } : {}) }) }, withPhotos ? selectionId : undefined);
       }}>
         <div className="pair">
           <label>{labels.shares.content}<select disabled={busy} value={content.value} onChange={event => {
@@ -427,13 +432,22 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             <input type="checkbox" checked={withPhotos} disabled={busy} onChange={event => changePhotoMode(event.target.checked)} />
             Include photos
           </label>
+          <label className="check share-rate-option">
+            <input type="checkbox" checked={withRates} disabled={busy} onChange={event => { setIncludeRates(event.target.checked); setPreview(undefined); }} />
+            Show approved selling rates
+          </label>
+          {withRates && <p className="muted share-photo-note">Only Ready sizes with a selling rate show a price; others show "Ask for rate". Purchase cost and MRP are never shared.</p>}
           {withPhotos && <p className="muted share-photo-note">Each Ready size needs a saved photo. Up to {maxBuyerPhotos} different photos. Buyers may keep copies even after you revoke the link.</p>}
         </>}
         {eligibility && <div className="fields share-selection-summary" aria-label="Selected collection eligibility">
           <strong className="share-collection-name">{selectionId}</strong>
           <p role="status" className="share-counts"><strong data-tone={eligibility.ready?"success":"missing"}>{eligibility.ready} Ready {eligibility.ready===1?"size":"sizes"}</strong><span>{eligibility.members} {eligibility.members===1?"product":"products"}</span></p>
           {!eligibility.members ? <p>{selectionId === fullCatalog ? "The catalogue is empty." : "No products in this collection. Add products in the builder."}</p> :
-            eligibility.draft > 0 && <p className="share-draft-summary">{eligibility.draft} {eligibility.draft===1?"draft":"drafts"} not shared{eligibility.missingPhoto>0?` · ${eligibility.missingPhoto} missing a photo`:""}{eligibility.photoReview>0?` · ${eligibility.photoReview} need review`:""}</p>}
+            eligibility.draft > 0 && <p className="share-draft-summary">
+              <CountLink count={eligibility.draft} text={(eligibility.draft===1?" draft size":" draft sizes")+" not shared"} open={openList && (() => openList("draft", selectionId))}/>
+              {eligibility.missingPhoto>0&&<> · <CountLink count={eligibility.missingPhoto} text={eligibility.missingPhoto===1?" size without photo":" sizes without photo"} open={openList && (() => openList("missing-photo", selectionId))}/></>}
+              {eligibility.photoReview>0&&<> · <CountLink count={eligibility.photoReview} text={eligibility.photoReview===1?" size needs review":" sizes need review"} open={openList && (() => openList("review", selectionId))}/></>}
+            </p>}
           {eligibility.draft > 0 && <details className="fold">
             <summary>Review drafts</summary>
             <ul>{eligibility.review.slice(reviewPageIndex * reviewPageSize, (reviewPageIndex + 1) * reviewPageSize)
@@ -502,8 +516,8 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
       {notice && (currentLink || notice === labels.shares.revoked || notice === labels.shares.markedSent) &&
         <p role="status">{notice}</p>}
     </div>
-    <TestCatalogueHandoff />
-    <DesignatedTestHandoff customers={workspace.customers} revision={revision} profileId={profileId} />
+    {showTestTools && <TestCatalogueHandoff />}
+    {showTestTools && <DesignatedTestHandoff customers={workspace.customers} revision={revision} profileId={profileId} />}
     <section aria-label={labels.shares.activity} className="fields link-activity">
       <header className="activity-header">
         <h2 ref={activityHeading} id={inline ? "send-link-activity" : undefined} tabIndex={-1}>{labels.shares.activity}</h2>
@@ -647,8 +661,14 @@ function ShareView({ snapshot, print = false, sample = false }: { snapshot: Shar
           <strong>{item.name}</strong>
           <p>{[item.category, item.brand, item.variant, item.unit].filter(Boolean).join(" · ")}</p>
           {item.rate && <p>{item.quantity} × {money(item.rate)} · {money(item.subtotal ?? "")}</p>}
+          {item.price && <p className="shared-price">{money(item.price)} / {item.unit.toLowerCase()}</p>}
+          {item.askForRate && <p className="shared-price" data-tone="muted">Ask for rate</p>}
         </li>;
       })}</ul>
       {snapshot.total && <p><strong>Total {money(snapshot.total)}</strong></p>}
   </>;
+}
+
+function CountLink({ count, text, open }: { count: number; text: string; open?: (() => void) | false }) {
+  return open ? <button type="button" className="link count-link" onClick={open}><strong>{count}</strong>{text}</button> : <span><strong>{count}</strong>{text}</span>;
 }
