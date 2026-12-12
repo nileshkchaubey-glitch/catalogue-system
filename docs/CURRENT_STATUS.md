@@ -1,5 +1,14 @@
 # Current project status
 
+## Release 2026-12-12 — Worker 20 (fixes 1–16 except 12)
+
+- Live: catalogue-studio version 7e734a4d-ae0e-40ae-8df3-47bf0e25383d at 100%, from feat/qr-code 9529e5e (stack of batches A–E + QR), owner approved in chat. Rollback: Worker 19 6b3c1de8-a03d-4281-a095-1bf0e39a3e5d.
+- Built on Dell with npm ci + build:hosted (worktree C:\Users\Nilesh\.codex\worktrees\xl-traders-daily-workspace\catalogue-system, local branch release/worker-20). Artifacts: 04-Release-Artifacts/fixes-1-16-9529e5e.
+- Pre-release data check: live workspace (48 products / 188 sizes) has no values that fail the new validators. 3 older Ready sizes now show under Needs review (rate pending).
+- Signed-in live smoke: workspace loads, Complete products (48), Needs review (3) chip, Send photos on, rates option, contact setting, test tools hidden. Not checked: physical phone.
+- On hold by owner: fix 12 (90-day / no-expiry links, needs Supabase migration).
+
+
 ## Fixes 1–16 (12 Dec 2026) — branches stacked on feat/complete-mode, not deployed
 
 - feat/batch-a-entry 71dc2ae: shared units (+Kg/Litre/Can), packing line, Clean size text tool, Lid/MOQ/Stock fields, legacy categories hidden, No changes pill, loading screen.
