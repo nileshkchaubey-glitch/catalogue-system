@@ -2122,3 +2122,7 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .photo-type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .photo-type-grid figure{margin:0;display:grid;gap:4px}
 .photo-type-grid img.thumb{width:100%;height:110px}
+.sheet-counts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.sheet-counts span{padding:3px 10px;border-radius:99px;background:var(--surface-muted,#eef2ff);font-weight:600;font-size:13px}
+.sheet-counts [data-status=blocked],.sheet-review tr[data-status=blocked] td:nth-child(2){color:#b3261e}
+.sheet-counts [data-status=review],.sheet-review tr[data-status=review] td:nth-child(2){color:#9a6500}

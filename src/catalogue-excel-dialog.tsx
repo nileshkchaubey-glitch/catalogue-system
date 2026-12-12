@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { confirmAction } from "./confirm";
 import type { SheetData } from "write-excel-file/browser";
 import type { Workspace } from "./model";
-import { excelColumns, excelReferenceRows, previewCatalogueExcel, productExcelRows, productsSheet } from "./catalogue-excel";
+import { excelColumns, excelReferenceRows, fullExcelColumns, legacyExcelColumns, mrpExcelColumns, packingExcelColumns, previewCatalogueExcel, productExcelRows, productsSheet } from "./catalogue-excel";
+const isTemplateHeader = (header: unknown[] | undefined) => [fullExcelColumns, packingExcelColumns, excelColumns, mrpExcelColumns, legacyExcelColumns].some(c => header?.length === c.length && c.every((col, i) => header[i] === col));
 import type { ExcelPreview } from "./catalogue-excel";
 import { previewCataloguePaste } from "./features/product-entry/catalogue-paste";
 import { AIImportReview } from "./features/product-entry/AIImportReview";
@@ -11,6 +12,7 @@ import { AIContextExport } from "./features/product-entry/AIContextExport";
 import { readAIReview, aiReviewTSV } from "./features/product-entry/ai-import-review";
 import type { AIReviewRow } from "./features/product-entry/ai-import-review";
 import { sellingUnitText } from "../shared/units.mjs";
+import { SheetImportPanel } from "./features/import/SheetImportPanel";
 
 const maxFileBytes = 5 * 1024 * 1024;
 const previewLimit = 25;
@@ -69,6 +71,8 @@ export function CatalogueExcelDialog({ workspace, revision, profileId, records, 
   const [showAssistant, setShowAssistant] = useState(assisted);
   const [previewPage, setPreviewPage] = useState(0);
   const [aiRows,setAIRows]=useState<AIReviewRow[]|null>(null);
+  const [sheetTable,setSheetTable]=useState<unknown[][]|null>(null);
+  const [sheetBusy,setSheetBusy]=useState(false);
   const issueRef = useRef<HTMLParagraphElement>(null);
   const previewRef = useRef<HTMLHeadingElement>(null);
   const newProducts = preview?.products.filter((product) => product.isNew).length ?? 0;
@@ -125,7 +129,10 @@ export function CatalogueExcelDialog({ workspace, revision, profileId, records, 
     setBusy("read");
     setIssue("");
     try {
-      const next = previewCatalogueExcel(workspace, await readWorkbook(file), new Date().toISOString());
+      const table = await readWorkbook(file);
+      // A workbook that is not the Catalogue Studio template goes to the flexible sheet review.
+      if (!isTemplateHeader(table[0])) { setSheetTable(table); setPreview(null); setShowPreview(false); return; }
+      const next = previewCatalogueExcel(workspace, table, new Date().toISOString());
       setAIRows(null); setShowRows(false);
       setPreviewPage(0); setPreview(next); setShowPreview(true);
       requestAnimationFrame(() => { previewRef.current?.focus(); previewRef.current?.scrollIntoView({block:"start"}); });
@@ -168,7 +175,7 @@ export function CatalogueExcelDialog({ workspace, revision, profileId, records, 
   }
 
   return (
-    <div className="excel-dialog" data-dirty={!!paste.trim()||!!preview||!!aiRows} data-working={!!busy}>
+    <div className="excel-dialog" data-dirty={!!paste.trim()||!!preview||!!aiRows||!!sheetTable} data-working={!!busy||sheetBusy}>
       <div className="import-intro"><h3>{assisted ? "Turn a source list into product drafts" : "Add products in bulk"}</h3><p>Import a spreadsheet, paste rows, or prepare them with ChatGPT. New items remain private drafts until you review them.</p></div>
       <section className="ai-import-panel">
         <button type="button" className="secondary ai-entry-action" aria-expanded={showAssistant} disabled={!!busy} onClick={()=>setShowAssistant(v=>!v)}>AI Exchange</button>
@@ -197,6 +204,7 @@ export function CatalogueExcelDialog({ workspace, revision, profileId, records, 
         }} />
       </label>
       <p className="muted">Use one row per variant. Leave IDs blank for new products. To edit existing rows, keep the IDs in your download. Blank prices keep existing prices. Use categories and units from the Reference sheet. Upload up to 20,000 rows and review up to 2,000 changed variants per import. Format SKUs as Text.</p></>}
+      {!assisted && <SheetImportPanel workspace={workspace} table={sheetTable} setTable={setSheetTable} save={save} close={close} busy={!!busy || sheetBusy} setBusy={setSheetBusy} />}
       <details className="fold" open={assisted || undefined}><summary>Paste multiple products from Excel or AI</summary>
         <p className="muted">{assisted ? "Paste the complete AI result, including its header and all tab-separated columns. Check every proposed value before confirming." : "Use the exported header when including Brand. For updates, retain both IDs. Blank rates, Brand, SKU and packing counts preserve existing values. Clear optional fields in Edit. Include blank cells and use tab-separated rows."}</p>
         <label>Product rows<textarea rows={7} data-field-state={paste.trim()?"filled":"optional"} placeholder="Paste product rows here" value={paste} disabled={!!busy} onChange={e=>{setPaste(e.target.value);setIssue("");}}/></label>
