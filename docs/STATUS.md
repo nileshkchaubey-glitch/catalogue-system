@@ -3,6 +3,7 @@
 **Live:** Worker 20 (`7e734a4d-ae0e-40ae-8df3-47bf0e25383d`), released 12 Dec 2026 from commit `9529e5e`.
 **Rollback:** Worker 19 (`6b3c1de8-a03d-4281-a095-1bf0e39a3e5d`) — code only, not a database restore.
 **Task list:** GitHub issue #14.
+**Code:** GitHub `main` only (all old branches merged into its history, then deleted). Dell: one checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
 ## Live features
 - Sign-in, private Supabase data and photos, quotations with history.

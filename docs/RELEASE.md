@@ -1,6 +1,6 @@
 # Release (owner approval required)
 
-1. On the Dell, in the single checkout, switch to the approved commit and run:
+1. On the Dell, in `C:\dev\Catalogue-Studio\catalogue-system`, switch to the approved commit and run:
    ```sh
    npm ci
    npm test
