@@ -1,5 +1,7 @@
 import type { Family, Variant, Workspace } from "../src/model";
-export type SharePayload = { businessName: string; title: string; rates?: boolean; date?: string; total?: string; photos?: string[];
+export type BuyerContact = { whatsapp?: string; city?: string };
+export function validBuyerContact(value: unknown): boolean;
+export type SharePayload = { businessName: string; title: string; rates?: boolean; contact?: BuyerContact; date?: string; total?: string; photos?: string[];
   items: ({ name: string; category?: string; brand?: string; variant: string; unit: string;
     quantity?: string; rate?: string; subtotal?: string; photoIndex?: number } & BuyerDetails)[] };
 export type BuyerDetails = { price?: string; askForRate?: boolean; itemsPerPack?: number; packsPerCarton?: number; minOrder?: number; minOrderUnit?: string; stockStatus?: string };

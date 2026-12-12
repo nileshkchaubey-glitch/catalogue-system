@@ -14,6 +14,7 @@ import { validBrand, variantKey, effectiveMedia, validBrandImages, validBrandTra
 import { jpegBytes, readBody, sha256Hex, uuid } from "./supabase.mjs";
 import { buyerProducts } from "../shared/buyer-projection.mjs";
 import { validUnit } from "../shared/units.mjs";
+import { validBuyerContact } from "../shared/buyer-projection.mjs";
 export { buyerProducts };
 const KEY = "catalog-studio/preview-v1.json";
 const FULL = "Full catalog";
@@ -97,6 +98,7 @@ export function valid(doc) {
   if(!doc.departments||typeof doc.departments!=="object"||Array.isArray(doc.departments))return false;
   const entries=Object.entries(doc.departments);if(!entries.length||!entries.every(([dept,cats])=>safeName(dept)&&Array.isArray(cats)&&cats.length&&cats.every(safeName)))return false;
   const categories=Object.values(doc.departments).flat();if(!unique(categories.map(c=>c.toLowerCase()))||!unique(Object.keys(doc.departments).map(c=>c.toLowerCase())))return false;
+  if (!validBuyerContact(doc.buyerContact)) return false;
   if (Object.hasOwn(doc, "departmentOrder")) {
     const order = doc.departmentOrder;
     if (!Array.isArray(order) || order.length !== entries.length || !unique(order) ||

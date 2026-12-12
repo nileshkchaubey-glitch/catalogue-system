@@ -640,6 +640,7 @@ function App({ profile, signOut, checkSession }: {
                 <p className="status-message send-save-status" role="status" data-tone="success">{status}</p>}
               {revision && recordTransport.current
                 ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} initialCustomer={shareCustomer}
+                  saveContact={contact => { formRevision.current = version.current; return save({ ...data, buyerContact: contact }, "Buyer page contact saved."); }}
                   openList={(issue, collection) => { setBrowseFilters({ ...browseFilters, issue, collection: collection === fullCatalog ? "" : collection }); T(labels.products); }} edit={quickEdit} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>

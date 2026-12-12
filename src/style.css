@@ -2126,3 +2126,40 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 .sheet-counts span{padding:3px 10px;border-radius:99px;background:var(--surface-muted,#eef2ff);font-weight:600;font-size:13px}
 .sheet-counts [data-status=blocked],.sheet-review tr[data-status=blocked] td:nth-child(2){color:#b3261e}
 .sheet-counts [data-status=review],.sheet-review tr[data-status=review] td:nth-child(2){color:#9a6500}
+
+/* Buyer catalogue (shared collection links): one card per product with size chips */
+.buyer-catalogue{display:grid;gap:14px}
+.buyer-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.buyer-tabs button,.size-chips button{flex:none;min-height:36px;padding:6px 12px;border-radius:99px;border:1px solid var(--line,#d5dcf3);background:var(--surface,#fff);color:inherit;font:inherit;cursor:pointer}
+.buyer-tabs button[aria-pressed=true],.size-chips button[aria-pressed=true]{background:var(--primary,#4f46e5);border-color:var(--primary,#4f46e5);color:#fff}
+.buyer-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.buyer-card{display:grid;grid-template-rows:auto 1fr;border:1px solid var(--line,#d5dcf3);border-radius:14px;overflow:hidden;background:var(--surface,#fff)}
+.buyer-card img,.buyer-card-nophoto{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--surface-muted,#eef2ff)}
+.buyer-card-body{display:grid;gap:6px;padding:12px}
+.buyer-card-body small{color:var(--muted,#5b6178)}
+.buyer-card-body strong{font-size:17px}
+.size-chips{display:flex;flex-wrap:wrap;gap:6px}
+.buyer-detail{font-size:14px;color:var(--muted,#5b6178);margin:0}
+.shared-price{font-weight:700;margin:0}
+.buyer-qty{display:grid;gap:4px;font-size:14px}
+.buyer-qty input{font-size:16px;min-height:44px}
+.buyer-print-sizes{display:none}
+.buyer-enquiry{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--surface,#fff);border:1px solid var(--line,#d5dcf3);box-shadow:0 -4px 18px rgba(0,0,0,.08)}
+.buyer-enquiry a.primary{text-decoration:none}
+.buyer-footer{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;padding:14px 0;border-top:1px solid var(--line,#d5dcf3);color:var(--muted,#5b6178)}
+.share-rate-option{margin-top:4px}
+.count-link{padding:0;font:inherit}
+
+@page{size:A4;margin:14mm 12mm 16mm}
+@page{@bottom-center{content:"Page " counter(page) " of " counter(pages);font-size:9pt;color:#555}}
+@media print{
+  html,body,.shared-catalogue{background:#fff!important}
+  .shared-catalogue{padding:0!important}
+  .shared-print,.buyer-tabs,.size-chips,.buyer-qty,.buyer-enquiry,.buyer-card-body>.buyer-detail,.buyer-card-body>.shared-price,.buyer-card-body>p{display:none!important}
+  .buyer-print-sizes{display:block;margin:0;padding-left:1.1em;font-size:10pt}
+  .buyer-cards{grid-template-columns:1fr 1fr;gap:8mm}
+  .buyer-card{break-inside:avoid;border-color:#bbb}
+  .buyer-card img,.buyer-card-nophoto{aspect-ratio:3/2}
+  .buyer-footer{border-top:1px solid #bbb;padding:3mm 0;font-size:9pt;break-inside:avoid}
+  .shared-hero{border-bottom:2px solid #000;margin-bottom:6mm}
+}

@@ -1,5 +1,16 @@
 # Current project status
 
+## Fixes 1–16 (12 Dec 2026) — branches stacked on feat/complete-mode, not deployed
+
+- feat/batch-a-entry 71dc2ae: shared units (+Kg/Litre/Can), packing line, Clean size text tool, Lid/MOQ/Stock fields, legacy categories hidden, No changes pill, loading screen.
+- feat/batch-b-ready f1a65b3: Ready gate with Ask for quote and Needs review queue, Match photos by name, photo types (AI samples never reach buyers).
+- feat/batch-c-import cdd29e9: Google Sheets / CSV import with review (new/skipped/blocked/check), Copy for Google Sheets, Download CSV.
+- feat/batch-d-send 58b3d1f: photos on by default, approved selling rates option, test tools behind Help switch, clickable size counters.
+- feat/batch-e-buyer: product cards with size chips, category tabs, quantity enquiry (copy + WhatsApp to owner number), contact footer, A4 print/PDF (2 per row, page numbers). Buyer page contact setting on Send.
+- Pending owner decision: fix 11 QR (needs qrcode-generator 1.4.4 dependency), fix 12 90-day/no-expiry links (needs Supabase migration: days list and nullable or far expiry).
+- Checks: tsc clean; full unit suite 180/180 (Node 22); browser checks per batch at 1366/390 (buyer page also 320). Physical phone not checked. No migration, no deploy.
+
+
 ## Release 2026-12-12 — Worker 19 (complete mode + 3 fixes)
 
 - Live: catalogue-studio version 6b3c1de8-a03d-4281-a095-1bf0e39a3e5d at 100%, deployed 2026-12-12 IST from feat/complete-mode 051aba5 (owner approved in chat). Rollback: Worker 18 f57ac9fd-edc1-43bb-8dbf-dc8c9fc83d4b.

@@ -14,6 +14,18 @@ export function buyerDetails(v) {
   if (typeof v.stockStatus === "string" && v.stockStatus) out.stockStatus = v.stockStatus;
   return out;
 }
+// Optional public contact shown on buyer pages: WhatsApp number (digits with country code) and city.
+export function validBuyerContact(c) {
+  if (c === undefined) return true;
+  return !!c && typeof c === "object" && !Array.isArray(c) && Object.keys(c).every(k => k === "whatsapp" || k === "city") &&
+    (c.whatsapp === undefined || typeof c.whatsapp === "string" && /^[1-9][0-9]{9,14}$/.test(c.whatsapp)) &&
+    (c.city === undefined || typeof c.city === "string" && c.city.trim().length > 0 && c.city.length <= 40);
+}
+export function buyerContact(doc) {
+  const c = doc.buyerContact;
+  if (!validBuyerContact(c) || !c || (!c.whatsapp && !c.city)) return {};
+  return { contact: { ...(c.whatsapp ? { whatsapp: c.whatsapp } : {}), ...(c.city ? { city: c.city.trim() } : {}) } };
+}
 export function buyerProducts(doc, group) {
   return orderedCollectionFamilies(doc, group)
     .flatMap((f) =>
@@ -104,7 +116,7 @@ export function buyerProjection(doc, businessName, { collection, quoteId, photos
     ({ name, category, variant, unit, ...(brand ? { brand } : {}), ...buyerDetails(rest),
       ...(rates === true ? (priced(id) ? { price: priced(id) } : { askForRate: true }) : {}),
       ...(photoProjection ? { photoIndex: photoProjection.indices.get(photo) } : {}) }));
-  return { payload: { businessName, title: collection, items, ...(rates === true ? { rates: true } : {}),
+  return { payload: { businessName, title: collection, items, ...(rates === true ? { rates: true } : {}), ...buyerContact(doc),
     ...(photoProjection ? { photos: photoProjection.thumbnails } : {}) } };
 }
 

@@ -82,6 +82,7 @@ export type Workspace = {
   schema: 3;
   departments: Record<string, string[]>;
   departmentOrder?: string[];
+  buyerContact?: { whatsapp?: string; city?: string };
   families: Family[];
   customers: Customer[];
   collections: string[];

@@ -12,6 +12,7 @@ import { prepareBuyerPhotos } from "./buyer-share-photos";
 import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
 import { DesignatedTestHandoff } from "./test-catalogue-handoff";
 import { isTestName, useTestTools } from "./test-tools";
+import { BuyerCatalogue } from "./features/sharing/BuyerCatalogue";
 
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string; customerId?: string | null; sourceKind?: "collection" | "customer" | "quotation" | null; itemCount?: number | null;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
@@ -115,11 +116,12 @@ export function useBuyerShareActivity(profileId: string, enabled: boolean, visib
   };
 }
 
-export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, initialCustomer, edit, openList }: {
+export function BuyerShares({ workspace, revision, businessName, profileId, activity, inline = false, initialCollection, initialCustomer, edit, openList, saveContact }: {
   revision: string;
   businessName: string;
   edit?: (family: Family, variantId: string) => void;
   openList?: (issue: "draft" | "missing-photo" | "review", collection: string) => void;
+  saveContact?: (contact: { whatsapp?: string; city?: string }) => Promise<void>;
   workspace: Workspace;
   profileId: string;
   activity: ReturnType<typeof useBuyerShareActivity>;
@@ -516,6 +518,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
       {notice && (currentLink || notice === labels.shares.revoked || notice === labels.shares.markedSent) &&
         <p role="status">{notice}</p>}
     </div>
+    {saveContact && <BuyerContactSettings contact={workspace.buyerContact} save={saveContact} />}
     {showTestTools && <TestCatalogueHandoff />}
     {showTestTools && <DesignatedTestHandoff customers={workspace.customers} revision={revision} profileId={profileId} />}
     <section aria-label={labels.shares.activity} className="fields link-activity">
@@ -653,6 +656,7 @@ function ShareView({ snapshot, print = false, sample = false }: { snapshot: Shar
         </div>
         {print && <button className="secondary shared-print" onClick={() => window.print()}>Print or save PDF</button>}
       </header>
+      {!snapshot.date ? <BuyerCatalogue snapshot={snapshot} sample={sample} print={false} /> :
       <ul className="shared-items" data-photos={!!snapshot.photos?.length}>{snapshot.items.map((item, index) => {
         const photo = typeof item.photoIndex === "number" && Number.isInteger(item.photoIndex) &&
           item.photoIndex >= 0 ? snapshot.photos?.[item.photoIndex] : undefined;
@@ -664,11 +668,36 @@ function ShareView({ snapshot, print = false, sample = false }: { snapshot: Shar
           {item.price && <p className="shared-price">{money(item.price)} / {item.unit.toLowerCase()}</p>}
           {item.askForRate && <p className="shared-price" data-tone="muted">Ask for rate</p>}
         </li>;
-      })}</ul>
+      })}</ul>}
       {snapshot.total && <p><strong>Total {money(snapshot.total)}</strong></p>}
   </>;
 }
 
 function CountLink({ count, text, open }: { count: number; text: string; open?: (() => void) | false }) {
   return open ? <button type="button" className="link count-link" onClick={open}><strong>{count}</strong>{text}</button> : <span><strong>{count}</strong>{text}</span>;
+}
+
+function BuyerContactSettings({ contact, save }: { contact?: { whatsapp?: string; city?: string }; save: (c: { whatsapp?: string; city?: string }) => Promise<void> }) {
+  const [whatsapp, setWhatsapp] = useState(contact?.whatsapp ?? "");
+  const [city, setCity] = useState(contact?.city ?? "Surat");
+  const [state, setState] = useState("");
+  const [busy, setBusy] = useState(false);
+  const digits = whatsapp.replace(/[^0-9]/g, "");
+  const validNumber = !digits || /^[1-9][0-9]{9,14}$/.test(digits);
+  return <details className="fold buyer-contact-settings">
+    <summary>Buyer page contact {contact?.whatsapp ? "· WhatsApp +" + contact.whatsapp : "· not set"}</summary>
+    <p className="muted">Shown on new buyer links: an enquiry button that opens WhatsApp to this number, and a footer with your city. Leave blank to hide the button.</p>
+    <div className="pair">
+      <label>Business WhatsApp number (with country code)<input inputMode="tel" placeholder="91XXXXXXXXXX" value={whatsapp} aria-invalid={!validNumber || undefined} onChange={e => { setWhatsapp(e.target.value); setState(""); }} /></label>
+      <label>City<input maxLength={40} value={city} onChange={e => { setCity(e.target.value); setState(""); }} /></label>
+    </div>
+    {!validNumber && <p className="mrp-warning">Enter 10–15 digits including the country code, for example 91 and your number.</p>}
+    <button type="button" className="secondary" disabled={busy || !validNumber} onClick={async () => {
+      setBusy(true); setState("");
+      try { await save({ ...(digits ? { whatsapp: digits } : {}), ...(city.trim() ? { city: city.trim() } : {}) }); setState("Saved. Prepare a new link to use it."); }
+      catch (error) { setState((error as Error).message); }
+      finally { setBusy(false); }
+    }}>Save contact</button>
+    {state && <p role="status">{state}</p>}
+  </details>;
 }
