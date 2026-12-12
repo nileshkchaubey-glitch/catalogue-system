@@ -8,7 +8,6 @@ import { prepareNewProduct, sellingUnits } from "./entry";
 import type { SellingUnit } from "./entry";
 import { reviewedProductToEntry, extractionPrompt } from "./extraction-contract";
 import { categorySuggestions } from "./ai-import-review";
-import { AIProviderManager } from "./AIProviderManager";
 import { LocalPdfInspection } from "./LocalPdfInspection";
 import type { ExtractionJob, ExtractionProposalV1, ProposedField } from "./extraction-contract";
 
@@ -20,7 +19,7 @@ async function sha256(source: Blob) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function ExtractionReview({ workspace, profileId, save }: { workspace: Workspace; profileId:string; save: Save }) {
+export function ExtractionReview({ workspace, save }: { workspace: Workspace; profileId?: string; save: Save }) {
   const [proposalText, setProposalText] = useState("");
   const [source, setSource] = useState<Blob | null>(null);
   const [sourceName,setSourceName]=useState("");
@@ -91,8 +90,7 @@ export function ExtractionReview({ workspace, profileId, save }: { workspace: Wo
   </section>;
   return <section className="fields" data-dirty={!!source || !!proposalText.trim()} data-working={busy}>
     <h3>Source evidence review</h3>
-    <details className="fold"><summary>AI provider settings</summary><AIProviderManager key={profileId} profileId={profileId} compact pilot={{source,kind,busy,setBusy,onProposal:proposal=>setProposalText(JSON.stringify(proposal,null,2))}} /></details>
-    <p>Manual path: choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. The manual path does not upload the source. The optional synthetic-image pilot sends a source only after explicit consent.</p>
+    <p>Manual path: choose an original file, generate a matching prompt, then use ChatGPT to prepare the proposal. The manual path does not upload the source.</p>
     <p className="muted">The checksum matches file bytes, not the accuracy of AI claims. Review every field against the original. This evidence format supports name, category, size, unit, purchase and selling prices; use guided TSV for brand and MRP.</p>
     <form className="fields" onSubmit={event => { event.preventDefault(); void importProposal(); }}>
       <label>Original source file<input type="file" disabled={busy} onChange={event => chooseSource(event.target.files?.[0] ?? null)} /></label>

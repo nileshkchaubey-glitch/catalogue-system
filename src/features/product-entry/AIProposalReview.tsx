@@ -180,7 +180,7 @@ export function AIProposalReview({ workspace, revision, profileId, updated, pare
       <details className="fold"><summary>JSON requirements</summary>
         <p>Use kind <code>catalogue-ai-proposal</code>, schemaVersion 1, a fresh proposalId UUID, the workspaceRevision from your export, and an operations array. Every proposed field has a value and evidence. A source has url, page and date. Use null for unknown values.</p>
         <p>{evidenceUrlGuidance}</p>
-        <p>The operation and field list is in <code>docs/ai-exchange.md</code>.</p>
+        <p>The operation and field list is in <code>docs/AI-EXCHANGE.md</code>.</p>
       </details>
       <label>Proposal JSON<textarea rows={6} value={source} maxLength={maxProposalBytes} disabled={disabled} readOnly={!!attempt} onChange={event => {
         setSource(event.target.value); setProposal(undefined);

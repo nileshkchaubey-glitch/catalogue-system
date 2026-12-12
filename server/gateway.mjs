@@ -3,8 +3,6 @@ import { catalogueRpc, ownerProfile, supabaseClient, supabaseWorkspace, validWor
 import { manageBuyerShare, openBuyerShare } from "./buyer-shares.mjs";
 import { manageTestCatalogue, openTestCatalogue } from "./test-catalogue.mjs";
 import { managePrivateNotes } from "./private-notes.mjs";
-import { getProviderStatus, configuredRegistry } from "./ai-provider-status.mjs";
-import { extractPilot } from "./ai-extract-route.mjs";
 import { manageAIExchange } from "./ai-exchange.mjs";
 
 const access = "catalogue_access";
@@ -142,13 +140,11 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
   const testGuest = relational && url.pathname === "/api/shared/test";
   const testManager = relational && url.pathname === "/api/shares/test";
   const notesManager = relational && url.pathname === "/api/notes";
-  const aiProviders = relational && url.pathname === "/api/ai/providers";
   const aiExchange = relational && url.pathname === "/api/ai/exchange";
-  const aiExtract = relational && url.pathname === "/api/ai/extract";
   if (
     url.pathname !== "/api/session" && url.pathname !== "/api/workspace" &&
     url.pathname !== "/api/buyer" && url.pathname !== "/api/photos" &&
-    !recordPage && !mediaList && !publicShare && !shareManager && !testGuest && !testManager && !notesManager && !aiProviders && !aiExtract && !aiExchange && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
+    !recordPage && !mediaList && !publicShare && !shareManager && !testGuest && !testManager && !notesManager && !aiExchange && !/^\/api\/photos\/[0-9a-f]{64}$/.test(url.pathname)
   ) return reply("Page unavailable.", 404);
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
     return reply("HTTPS required.", 403);
@@ -174,15 +170,6 @@ export async function handleProtectedAPI(request, env, fetchUpstream = fetch) {
     const workspaceWriteKey = workspaceSave || shareWrite || notesWrite || aiExchange ? env.CATALOGUE_WORKSPACE_WRITE_KEY : undefined;
     if ((workspaceSave || shareWrite || notesWrite || aiExchange) && !validWorkspaceWriteKey(workspaceWriteKey)) throw Error("Missing workspace write configuration");
     if (aiExchange) return await manageAIExchange(request, supabase, result, token, workspaceWriteKey);
-    if (aiExtract) {
-      if (expectedProfile !== result.profile.id) return reply("Reload the workspace.", 403);
-      return await extractPilot(request,env,result.ownerId,configuredRegistry(env),fetchUpstream);
-    }
-    if (aiProviders) {
-      if (request.method !== "GET") return reply("Method unavailable.", 405);
-      if (expectedProfile !== result.profile.id) return reply("Reload the workspace.", 403);
-      return Response.json(await getProviderStatus(env,result.ownerId),{headers:{"Cache-Control":"no-store"}});
-    }
     if (shareManager) return await manageBuyerShare(request, supabase, result, token, workspaceWriteKey);
     if (testManager) return await manageTestCatalogue(request, supabase, token, workspaceWriteKey);
     if (notesManager) return await managePrivateNotes(request, supabase, token, workspaceWriteKey);

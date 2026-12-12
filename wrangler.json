@@ -2,13 +2,29 @@
   "name": "xl-catalog-studio-preview",
   "main": "dist/server/index.js",
   "compatibility_date": "2026-05-01",
+  "keep_vars": true,
   "env": {
     "hosted-preview": {
       "assets": {
         "directory": "./dist/hosted-assets",
         "html_handling": "none",
         "not_found_handling": "none",
-        "run_worker_first": ["/api/*"]
+        "run_worker_first": [
+          "/api/*"
+        ]
+      }
+    },
+    "production": {
+      "name": "catalogue-studio",
+      "workers_dev": true,
+      "preview_urls": false,
+      "assets": {
+        "directory": "./dist/hosted-assets",
+        "html_handling": "none",
+        "not_found_handling": "none",
+        "run_worker_first": [
+          "/api/*"
+        ]
       }
     }
   }

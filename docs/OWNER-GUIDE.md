@@ -54,4 +54,4 @@ shows the latest 100 prepared links.
 - **Rates and photos:** edit MRP for a variant with a pending selling rate. To clear a saved selling rate, select **Clear selling rate** and confirm. The previous rate history is retained. A size that loses its last effective photo returns to Draft.
 - **Collection and customer selection:** select products and choose **Create collection from selection** to open the existing builder. The collection uses whole products and its buyer link includes Ready sizes. To select exact sizes for one customer, open their buying list, filter Ready variants or add the matching Ready variants, then save and preview before preparing a link.
 
-See [current status](CURRENT_STATUS.md) for the deployed version and the release candidate.
+See [STATUS.md](STATUS.md) for the live version.

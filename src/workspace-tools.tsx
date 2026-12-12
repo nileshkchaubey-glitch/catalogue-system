@@ -11,7 +11,6 @@ import { uploadImage } from "./model";
 import { PhotoDropPicker } from "./features/product-entry/PhotoDropPicker";
 import { parseCustomers } from "./features/customer-import";
 import { ExtractionReview } from "./features/product-entry/ExtractionReview";
-import { AIProviderManager } from "./features/product-entry/AIProviderManager";
 import { ArchiveProducts } from "./features/catalogue-browser/ArchiveProducts";
 import { sameValue } from "../shared/workspace-records.mjs";
 import { SizeTextCleanup } from "./features/product-entry/SizeTextCleanup";
@@ -341,7 +340,7 @@ function Archive({ workspace, profileId, save, formRef }: { workspace: Workspace
 }
 
 const localTools = ["Catalogue health", "Bulk collections", "Clean size text", "Photo types"] as const;
-const recordTools = ["Match photos by name", "Image manager", "Archive and restore", "Extraction review", "AI providers"] as const;
+const recordTools = ["Match photos by name", "Image manager", "Archive and restore", "Extraction review"] as const;
 export type WorkspaceTool = typeof localTools[number] | typeof recordTools[number];
 
 export function WorkspaceTools({ workspace, profileId, save, edit, records, tool, setTool, formRef }: { workspace: Workspace; profileId: string;
@@ -364,6 +363,5 @@ export function WorkspaceTools({ workspace, profileId, save, edit, records, tool
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Extraction review" && <ExtractionReview workspace={workspace} profileId={profileId} save={save} />}
-    {tool === "AI providers" && <AIProviderManager profileId={profileId} />}
   </div>;
 }
