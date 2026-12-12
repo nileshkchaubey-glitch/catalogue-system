@@ -1,5 +1,5 @@
 export type PackingCounts={itemsPerPack?:number;packsPerCarton?:number};
-export type VariantExtras={lidIncluded?:boolean;minOrder?:number;minOrderUnit?:string;stockStatus?:"In stock"|"On order"|"Discontinued"};
+export type VariantExtras={askForQuote?:boolean;lidIncluded?:boolean;minOrder?:number;minOrderUnit?:string;stockStatus?:"In stock"|"On order"|"Discontinued"};
 export const packingQuantityLimit:number;
 export function validPackingQuantity(value:unknown):boolean;
 export function packingQuantityError(value:PackingCounts):string;

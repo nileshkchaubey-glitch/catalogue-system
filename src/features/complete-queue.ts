@@ -1,10 +1,10 @@
 // "Complete one by one": open incomplete products in order, then move to the next after each save.
-import { variantsOf, type Family } from "../model.ts";
-import { validPrice } from "../pricing.ts";
+import type { Family } from "../model.ts";
+import { readyMissing } from "../../shared/ready-gate.mjs";
 
 // A product still needs work when any size lacks a photo, a valid selling rate or the Ready tick.
 export function needsWork(family: Family): boolean {
-  return variantsOf(family).some(v => !v.photo || !v.rate || !validPrice(v.rate) || !v.ready);
+  return family.variants.some(v => !v.ready || readyMissing(family, v).length > 0);
 }
 
 // Next product in the queue that still exists and still needs work, plus the queue after it.

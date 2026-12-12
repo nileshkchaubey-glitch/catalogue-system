@@ -23,6 +23,7 @@ import { departmentOf, english, fullCatalog, money } from "./model";
 import type { Family, Variant, Workspace } from "./model";
 import { sellingUnits } from "../shared/units.mjs";
 import { firstPickableCategory, legacyCategoryHint, pickableCategories } from "./features/taxonomy/master-labels";
+import { needsReadyReview, readyMissing } from "../shared/ready-gate.mjs";
 
 function newVariant(unit = "Piece"): Variant {
   return {
@@ -184,6 +185,9 @@ export function FamilyForm({
     feedback.revealAll();
     if (adding) return E("Finish adding the department, category or collection before saving.");
     if (!department) return E("Choose a department and category.");
+    const wasReady = new Set(original.family?.variants.filter(item => item.ready).map(item => item.id) ?? []);
+    const blocked = f.variants.find(item => item.ready && !wasReady.has(item.id) && readyMissing(f, item).length > 0);
+    if (blocked) { select(blocked.id); return E("Before marking " + (blocked.variant || "this size") + " Ready, add: " + readyMissing(f, blocked).join(", ") + "."); }
     const result = prepareFamily(f, original.family, new Date().toISOString());
     if ("error" in result) {
       if (result.variantId) select(result.variantId);
@@ -445,6 +449,7 @@ export function FamilyForm({
           <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
           {belowCost(v.rate,v.purchase)&&<p className="mrp-warning">{belowCostMessage}</p>}
+          <label className="check"><input type="checkbox" checked={v.askForQuote===true} onChange={e=>patchVariant(v.id,{askForQuote:e.target.checked?true:undefined})}/> Ask for quote (no rate shown; buyer asks for the rate)</label>
           {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
             <summary>Calculate selling price</summary>
@@ -466,12 +471,17 @@ export function FamilyForm({
               ? labels.readiness.check
               : labels.readiness.photoRequired}</p>
           )}
+          {!v.ready && readyMissing(f, v).length > 0 && (
+            <div className="ready-checklist" role="note"><strong>Before marking Ready, add:</strong>
+              <ul>{readyMissing(f, v).map(item => <li key={item}>{item}</li>)}</ul></div>
+          )}
+          {needsReadyReview(f, v) && <p className="mrp-warning">Needs review: this Ready size is missing {readyMissing(f, v).join(", ").toLowerCase()}.</p>}
           <label className="check">
             <input
               type="checkbox"
               data-dialog-focus={readyVariantId ? "" : undefined}
               checked={v.ready}
-              disabled={copiedVariant}
+              disabled={copiedVariant || (!v.ready && readyMissing(f, v).length > 0)}
               onChange={(e) => patchVariant(v.id, { ready: e.target.checked })}
             />
             {labels.readiness.attest}

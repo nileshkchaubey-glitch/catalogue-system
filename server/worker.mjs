@@ -5,6 +5,7 @@ import { validBuyingList, validBuyingListTransition } from "../shared/customer-b
 import { validQuoteTransition, validQuoteWorkspace } from "../shared/quote-pricing.mjs";
 import { applyRecordChanges, recordChanges, sameValue } from "../shared/workspace-records.mjs";
 import { packingQuantityError, variantExtrasError } from "../shared/packing.mjs";
+import { validPhotoTypeMap } from "../shared/ready-gate.mjs";
 import { validPrivateProductivity } from "../shared/extraction-proposal.mjs";
 import { workspaceMediaReferences } from "../shared/workspace-media.mjs";
 import { validCollectionOrder, validCollectionDrafts } from "../shared/collection-order.mjs";
@@ -118,7 +119,7 @@ export function valid(doc) {
         name(f.name) &&
         categories.includes(f.category) &&
         photo(f.photo) && Array.isArray(f.gallery) && f.gallery.every(pic=>pic&&photo(pic)) && unique(f.gallery) &&
-        validBrandImages(f, s=>urlPattern.test(s)) &&
+        validBrandImages(f, s=>urlPattern.test(s)) && validPhotoTypeMap(f.photoTypes) &&
         Array.isArray(f.collections) &&
         unique(f.collections) &&
         f.collections.every((g) => groups.includes(g)) &&

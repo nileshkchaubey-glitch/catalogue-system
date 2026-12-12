@@ -148,6 +148,7 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
               <div className="catalogue-card-meta">
                 <small><CategoryLabel category={family.category} departments={workspace.departments}/> · {shown.variants.length} {shown.variants.length === 1 ? "variant" : "variants"}</small>
                 {shown.variants.some(v=>!effectiveMedia(family,v).photo)&&<small className="product-missing" data-tone="missing">! Photo missing</small>}
+                {family.photo&&family.photoTypes?.[family.photo]&&family.photoTypes[family.photo]!=="Real product"&&<small className="product-missing" data-tone="missing">! Photo needs review</small>}
               </div>
               <VariantSummary name={family.name} variants={shown.variants} />
               <Rates family={shown} />

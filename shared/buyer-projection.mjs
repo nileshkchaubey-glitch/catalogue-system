@@ -1,3 +1,4 @@
+import { buyerPhoto } from "./ready-gate.mjs";
 import { orderedCollectionFamilies } from "./collection-order.mjs";
 import { isCustomerArchived } from "./customer-archive.mjs";
 import { validBuyingList } from "./customer-buying-list.mjs";
@@ -27,8 +28,8 @@ export function buyerProducts(doc, group) {
           ...(v.brand?{brand:v.brand}:{}),
           unit: v.unit,
           ...buyerDetails(v),
-          photo: effectiveMedia(f,v).photo,
-          gallery: effectiveMedia(f,v).gallery,
+          photo: buyerPhoto(f,v).photo,
+          gallery: buyerPhoto(f,v).gallery,
         })),
     );
 }

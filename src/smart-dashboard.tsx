@@ -17,6 +17,7 @@ import { confirmAction } from "./confirm";
 import type { PrivateNoteSync } from "./use-private-notes";
 import { maxNoteLength, maxNotes, noteTasks, validNoteTask } from "../shared/private-notes.mjs";
 import type { Note, NoteTask } from "../shared/private-notes.mjs";
+import { needsReadyReview } from "../shared/ready-gate.mjs";
 
 type NoteActions = Partial<Record<NoteTask, () => void>>;
 type NoteDock = "top" | "bottom";
@@ -198,7 +199,7 @@ function PrivateNotes({ sync, dock, toggleDock, actions }: {
   </section>;
 }
 
-type Queue = "all"|"photos"|"rates"|"review"|"ready";
+type Queue = "all"|"photos"|"rates"|"review"|"needs-review"|"ready";
 export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,refresh,newProduct,photoEntry,importProducts,aiImport,evidence,photos,review,rates,edit,productActions,board,products,collections,customers,share,builder,complete}:{workspace:Workspace;ownerId:string;noteSync:PrivateNoteSync;loaded:boolean;records:boolean;issue:string;refresh:()=>void;newProduct:()=>void;photoEntry:(files:File[])=>void;importProducts:()=>void;aiImport:()=>void;evidence:()=>void;photos:()=>void;review:()=>void;rates:(ids:string[])=>void;edit:(family:Family,variantId?:string)=>void;productActions:ProductActions;board:()=>void;products:()=>void;collections:()=>void;customers:()=>void;share:()=>void;builder:()=>void;complete?:(familyIds:string[])=>void}) {
   const [queue,Q]=useState<Queue>("all");
   const [search,S]=useState("");
@@ -241,9 +242,10 @@ export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,
   const ready=variants.filter(v=>v.ready&&!!v.photo);
   const percent=variants.length?Math.round(ready.length/variants.length*100):0;
   const familyById=useMemo(() => new Map(workspace.families.map(f=>[f.id,f])), [workspace.families]);
-  function status(v:Product){return [!v.photo?"Photo missing":"",!v.rate||!validPrice(v.rate)?"Rate pending":"",!v.ready?"Review size":""].filter(Boolean)}
+  function status(v:Product){return [!v.photo?"Photo missing":"",(!v.rate||!validPrice(v.rate))&&!v.askForQuote?"Rate pending":"",!v.ready?"Review size":"",readyReview.has(v.id)?"Needs review":""].filter(Boolean)}
+  const readyReview=new Set(workspace.families.flatMap(f=>f.variants.filter(v=>needsReadyReview(f,v)).map(v=>v.id)));
   const pendingFamilies=[...new Set(variants.filter(v=>status(v).length>0).map(v=>v.familyId))];
-  const candidates=variants.filter(v=>(queue==="photos"?!v.photo:queue==="rates"?!v.rate||!validPrice(v.rate):queue==="review"?!v.ready:queue==="ready"?v.ready&&!!v.photo:status(v).length>0)&&[v.name,v.brand,v.variant,v.category].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const candidates=variants.filter(v=>(queue==="photos"?!v.photo:queue==="rates"?(!v.rate||!validPrice(v.rate))&&!v.askForQuote:queue==="review"?!v.ready:queue==="needs-review"?readyReview.has(v.id):queue==="ready"?v.ready&&!!v.photo:status(v).length>0)&&[v.name,v.brand,v.variant,v.category].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const noteActions:NoteActions=loaded?{
     entry:newProduct,board,review,builder,customers,
     ...(records?{photos}:{}),
@@ -288,7 +290,7 @@ export function SmartDashboard({workspace,ownerId,noteSync,loaded,records,issue,
       <div className="smart-stat-grid">{stats.map(({label,value,detail,Icon,tone,run})=><button type="button" className="smart-stat" data-tone={tone} onClick={run} key={label}><span className="smart-stat-icon"><Icon size={19}/></span><span className="smart-stat-label">{label}</span><strong>{value.toLocaleString("en-IN")}</strong><small>{detail}</small></button>)}</div>
       <div className="smart-dashboard-mid" data-stack={stackPanels} data-actions-first={actionsFirst}>{actionsFirst ? [quickActions, readiness] : [readiness, quickActions]}</div>
       {dock==="top"&&<PrivateNotes key={ownerId} sync={noteSync} dock={dock} toggleDock={toggleDock} actions={noteActions}/>}
-      <section ref={queueRef} className="smart-panel smart-queue"><header><div><p className="smart-eyebrow">WORK QUEUE</p><h2 tabIndex={-1}>{queue==="ready"?"Ready variants":"What needs attention?"}</h2><p>{queue==="ready"?"Verified variants with a photo.":"Open a product to complete its actual details."}</p></div><span className="smart-queue-count">{candidates.length} variants</span>{complete&&queue!=="ready"&&candidates.length>0&&<button type="button" className="primary" onClick={()=>complete([...new Set(candidates.map(v=>v.familyId))])}><Pencil size={14}/> Complete one by one</button>}</header><div className="smart-queue-toolbar"><div className="smart-filter" role="group" aria-label="Work queue filters">{([["all","All pending"],["photos","Photos"],["rates","Rates"],["review","Review"],["ready","Ready"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={queue===id} onClick={()=>{Q(id);L(8)}}>{label}</button>)}</div><input aria-label="Search pending products" value={search} placeholder="Search pending products" onChange={e=>{S(e.target.value);L(8)}}/></div>
+      <section ref={queueRef} className="smart-panel smart-queue"><header><div><p className="smart-eyebrow">WORK QUEUE</p><h2 tabIndex={-1}>{queue==="ready"?"Ready variants":"What needs attention?"}</h2><p>{queue==="ready"?"Verified variants with a photo.":"Open a product to complete its actual details."}</p></div><span className="smart-queue-count">{candidates.length} variants</span>{complete&&queue!=="ready"&&candidates.length>0&&<button type="button" className="primary" onClick={()=>complete([...new Set(candidates.map(v=>v.familyId))])}><Pencil size={14}/> Complete one by one</button>}</header><div className="smart-queue-toolbar"><div className="smart-filter" role="group" aria-label="Work queue filters">{([["all","All pending"],["photos","Photos"],["rates","Rates"],["review","Review"],...(readyReview.size?[["needs-review","Needs review ("+readyReview.size+")"] as const]:[]),["ready","Ready"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={queue===id} onClick={()=>{Q(id);L(8)}}>{label}</button>)}</div><input aria-label="Search pending products" value={search} placeholder="Search pending products" onChange={e=>{S(e.target.value);L(8)}}/></div>
       {candidates.length?<div className="smart-queue-list">{candidates.slice(0,limit).map(v=><article className="smart-queue-item" key={v.id}>{v.photo?<img src={v.photo} alt="" loading="lazy"/>:<div className="smart-missing-photo"><ImagePlus size={22}/></div>}<div className="smart-item-info"><strong>{v.name}</strong><small>{[v.brand,v.variant,v.unit].filter(Boolean).join(" / ")}</small><CategoryLabel category={v.category} departments={workspace.departments}/><div className="smart-item-states">{queue==="ready"&&<span data-tone="success">Ready</span>}{status(v).map(label=><span key={label} data-tone={label==="Review size"?"pending":"missing"}>{label}</span>)}</div></div><button type="button" className="secondary edit-action" onClick={()=>{const family=familyById.get(v.familyId);if(family)edit(family,v.id)}}><Pencil size={14}/> Edit</button><ProductMenu {...productActions} family={familyById.get(v.familyId)!} rates={()=>rates([v.id])}/></article>)}</div>:<div className="smart-empty">{search?"No matching products.":queue==="ready"?"No ready variants yet.":variants.length?"No pending variants in this view.":"Add or import your first product to get started."}</div>}
       {candidates.length>limit&&<button type="button" className="secondary" onClick={()=>L(n=>n+12)}>Show more</button>}</section>
     </>}

@@ -2115,3 +2115,10 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
 @keyframes session-spin{to{transform:rotate(360deg)}}
 .packing-line{display:block;font-weight:600}
 .size-cleanup table{width:100%;border-collapse:collapse}.size-cleanup td,.size-cleanup th{padding:6px 8px;border-bottom:1px solid var(--line,#d5dcf3);text-align:left}
+.ready-checklist{border:1px solid var(--line,#d5dcf3);border-radius:10px;padding:8px 12px;margin:6px 0}
+.ready-checklist ul{margin:4px 0 0;padding-left:1.2em}
+.photo-match td img.thumb,.photo-types img.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.photo-match td small{display:block;max-width:14em;overflow-wrap:anywhere}
+.photo-type-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.photo-type-grid figure{margin:0;display:grid;gap:4px}
+.photo-type-grid img.thumb{width:100%;height:110px}

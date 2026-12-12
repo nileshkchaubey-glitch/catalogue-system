@@ -21,6 +21,7 @@ export function variantExtrasError(v){
  if(v.lidIncluded!==undefined&&typeof v.lidIncluded!=="boolean")return "Lid included must be Yes, No or blank.";
  if(v.minOrder!==undefined&&!validPackingQuantity(v.minOrder))return "Minimum order must be a whole number from 1 to 999999, or blank.";
  if(v.minOrderUnit!==undefined&&(v.minOrder===undefined||typeof v.minOrderUnit!=="string"||!v.minOrderUnit))return "Minimum order unit needs a minimum order quantity.";
+ if(v.askForQuote!==undefined&&typeof v.askForQuote!=="boolean")return "Ask for quote must be on, off or blank.";
  if(v.stockStatus!==undefined&&!stockStatuses.includes(v.stockStatus))return "Stock status must be In stock, On order, Discontinued or blank.";
  return "";
 }

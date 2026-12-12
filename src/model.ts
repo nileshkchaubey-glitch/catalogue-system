@@ -31,6 +31,7 @@ export type Variant = {
   piecesPerUnit?: number;
   itemsPerPack?: number;
   packsPerCarton?: number;
+  askForQuote?: boolean;
   lidIncluded?: boolean;
   minOrder?: number;
   minOrderUnit?: string;
@@ -44,6 +45,7 @@ export type Family = {
   photo: string;
   gallery: string[];
   brandImages?: BrandImages[];
+  photoTypes?: Record<string, "Real product" | "Stock or illustration" | "AI sample">;
   collections: string[];
   variants: Variant[];
 };
