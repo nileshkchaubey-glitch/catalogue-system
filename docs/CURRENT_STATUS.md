@@ -1,5 +1,13 @@
 # Current project status
 
+## Release 2026-12-12 — Worker 19 (complete mode + 3 fixes)
+
+- Live: catalogue-studio version 6b3c1de8-a03d-4281-a095-1bf0e39a3e5d at 100%, deployed 2026-12-12 IST from feat/complete-mode 051aba5 (owner approved in chat). Rollback: Worker 18 f57ac9fd-edc1-43bb-8dbf-dc8c9fc83d4b.
+- Changes: Dashboard "Complete products (N)" and work-queue "Complete one by one" open incomplete products in order (Skip/Stop bar); dialog first focus; typed price cleaning (Rs/INR/rupee sign, /-, clear thousands commas); below-cost soft warning.
+- Checks: tsc clean; full unit suite 166/166 (Node 22); browser flow on synthetic fixture at 1366/390 px; build:hosted on Dell; signed-in live smoke: workspace loads (28 products), Complete products (27) visible, no load error. Not checked: physical phone.
+- Note: plain `wrangler deploy` with repo wrangler.json targets xl-catalog-studio-preview; production uses the release-artifact config (04-Release-Artifacts/complete-mode-051aba5/wrangler.json) with versions upload + versions deploy.
+
+
 Last verified: 2026-12-08 IST. This is the current checkpoint.
 
 ## Photo entry production release (2026-12-08 IST)
