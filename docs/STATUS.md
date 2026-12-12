@@ -1,7 +1,7 @@
 # Status
 
-**Live:** Worker 20 (`7e734a4d-ae0e-40ae-8df3-47bf0e25383d`), released 12 Dec 2026 from commit `9529e5e`.
-**Rollback:** Worker 19 (`6b3c1de8-a03d-4281-a095-1bf0e39a3e5d`) — code only, not a database restore.
+**Live:** Worker 21 (`8fec8dce-f4cf-444e-beb1-0a1bbe7c8e75`), released 13 Dec 2026 from commit `42db745` (cleaned `main`, no feature change).
+**Rollback:** Worker 20 (`7e734a4d-ae0e-40ae-8df3-47bf0e25383d`) — code only, not a database restore.
 **Task list:** GitHub issue #14.
 **Code:** GitHub `main` only (all old branches merged into its history, then deleted). Dell: one checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
