@@ -1,7 +1,7 @@
 # Status
 
-**Live:** Worker 21 (`8fec8dce-f4cf-444e-beb1-0a1bbe7c8e75`), released 13 Dec 2026 from commit `42db745` (cleaned `main`, no feature change).
-**Rollback:** Worker 20 (`7e734a4d-ae0e-40ae-8df3-47bf0e25383d`) — code only, not a database restore.
+**Live:** Worker 22 (`609720ce-4921-4e0f-b2a0-2fa34cf6aa97`), released 13 Dec 2026 from commit `4eb8638` (Google Sheet bridge, phone Products header).
+**Rollback:** Worker 21 (`8fec8dce-f4cf-444e-beb1-0a1bbe7c8e75`) — code only, not a database restore.
 **Task list:** GitHub issue #14.
 **Code:** GitHub `main` only (all old branches merged into its history, then deleted). Dell: one checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
