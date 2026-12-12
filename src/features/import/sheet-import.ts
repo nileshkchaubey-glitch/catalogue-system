@@ -8,9 +8,10 @@ import { parsePackingQuantity, stockStatuses } from "../../../shared/packing.mjs
 import { sellingUnits } from "../../../shared/units.mjs";
 import { validPrice } from "../../pricing.ts";
 import { cleanPriceInput } from "../../pricing.ts";
+import { editableValues, rowCheck } from "./sheet-sync.ts";
 
 export type Field = "productId" | "variantId" | "name" | "department" | "category" | "size" | "unit" | "purchase" | "rate" | "mrp" | "brand"
-  | "itemsPerPack" | "packsPerCarton" | "lidIncluded" | "minOrder" | "minOrderUnit" | "stockStatus" | "photoFileName" | "sku";
+  | "itemsPerPack" | "packsPerCarton" | "lidIncluded" | "minOrder" | "minOrderUnit" | "stockStatus" | "photoFileName" | "sku" | "rowCheck";
 const aliases: Record<string, Field> = {
   "product id": "productId", "variant id": "variantId", "product name": "name", "product": "name", "item name": "name", "item": "name", "name": "name",
   "department": "department", "category": "category", "variant": "size", "size": "size", "unit": "unit", "selling unit": "unit",
@@ -18,8 +19,10 @@ const aliases: Record<string, Field> = {
   "items per pack": "itemsPerPack", "pcs per pack": "itemsPerPack", "pieces per pack": "itemsPerPack", "packs per carton": "packsPerCarton",
   "lid included": "lidIncluded", "lid": "lidIncluded", "minimum order": "minOrder", "min order": "minOrder", "moq": "minOrder",
   "minimum order unit": "minOrderUnit", "moq unit": "minOrderUnit", "stock status": "stockStatus", "stock": "stockStatus",
-  "photo file name": "photoFileName", "photo": "photoFileName", "image": "photoFileName", "sku": "sku",
+  "photo file name": "photoFileName", "photo": "photoFileName", "image": "photoFileName", "sku": "sku", "row check": "rowCheck",
 };
+// Read-only columns written by the Google Sheet export; skipped without a warning.
+const infoColumns = new Set(["status", "has photo", "ready"]);
 const headerKey = (h: unknown) => String(h ?? "").toLowerCase().replace(/\(inr\)|\(rs\.?\)|₹/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
 // CSV (quoted cells allowed) or tab-separated text, as pasted from Google Sheets or Excel.
@@ -70,7 +73,7 @@ export function previewSheetImport(workspace: Workspace, table: unknown[][], now
     const key = headerKey(h);
     const field = aliases[key];
     if (field && !columns.has(field)) columns.set(field, i);
-    else if (key) ignoredColumns.push(String(h) + (/price|rate|cost|amount/.test(key) ? " (price column not used)" : ""));
+    else if (key && !infoColumns.has(key)) ignoredColumns.push(String(h) + (/price|rate|cost|amount/.test(key) ? " (price column not used)" : ""));
   });
   if (!columns.has("name") && !columns.has("productId")) throw Error("Row 1 needs a header with at least Product name (and Category, Unit, Variant).");
   if (body.length > 2000) throw Error("Import up to 2,000 rows at a time.");
@@ -82,7 +85,7 @@ export function previewSheetImport(workspace: Workspace, table: unknown[][], now
   const familiesById = new Map(workspace.families.map(f => [f.id, f]));
   const familyByName = new Map(workspace.families.map(f => [norm(f.category) + "|" + norm(f.name), f]));
   const rows: ImportRow[] = [];
-  const groups = new Map<string, { family: Family; original?: Family; rowIndexes: number[]; review: boolean }>();
+  const groups = new Map<string, { family: Family; original?: Family; rowIndexes: number[]; review: boolean; renamed?: string; moved?: string }>();
   const fileKeys = new Set<string>();
 
   body.forEach((raw, index) => {
@@ -126,14 +129,34 @@ export function previewSheetImport(workspace: Workspace, table: unknown[][], now
         const previous = original?.variants.find(v => v.id === variantId);
         if (!original || !previous) return block("Product ID or Variant ID is unknown. Leave both blank to add a new product.");
         const group = groups.get(original.id) ?? { family: { ...original, variants: [...original.variants] }, original, rowIndexes: [], review: false };
+        // Product name and category apply to the whole product; every row of it must agree.
+        if (name && name !== original.name) {
+          if (name.length > 100 || !english(name)) return block("Enter a product name in English, up to 100 characters.");
+          if (group.renamed && group.renamed !== name) return block("Rows of the same product have different names.");
+          group.renamed = name;
+        }
+        if (out.category && out.category.toLowerCase() !== original.category.toLowerCase()) {
+          const moved = categoryByKey.get(out.category.toLowerCase());
+          if (!moved) { const hint = suggestCategory(out.category, categories); return block("Category \"" + out.category + "\" is not in your master." + (hint ? " Did you mean " + hint + "?" : "")); }
+          if (group.moved && group.moved !== moved) return block("Rows of the same product have different categories.");
+          group.moved = moved;
+        }
         const i = group.family.variants.findIndex(v => v.id === previous.id);
+        // A price equal in value (120 vs 120.00) is not a change.
+        for (const f of ["purchase", "rate", "mrp"] as const) if (details[f] !== undefined && previous[f] && Number(previous[f]) === Number(details[f])) details[f] = previous[f];
         const next = { ...group.family.variants[i], ...details, ...(size ? { variant: size } : {}), ...(unit ? { unit } : {}), ...(brand ? { brand } : {}) };
         if (next.variant !== previous.variant || next.unit !== previous.unit || (brand && brand !== previous.brand)) next.ready = false;
         group.family.variants[i] = next;
         group.rowIndexes.push(rows.length - 1);
         groups.set(original.id, group);
-        out.status = JSON.stringify(next) === JSON.stringify(previous) ? "unchanged" : "updated";
-        out.product = original.name; out.category = original.category;
+        const changed = JSON.stringify(next) !== JSON.stringify(previous) || (!!group.renamed && group.renamed !== original.name) || (!!group.moved && group.moved !== original.category);
+        out.status = changed ? "updated" : "unchanged";
+        out.product = group.renamed ?? original.name; out.category = group.moved ?? original.category;
+        // Changed in the app after the Sheet was sent: hold for review instead of overwriting.
+        const check = cell(raw, "rowCheck");
+        if (changed && check && check !== rowCheck(editableValues(workspace, original, previous))) {
+          group.review = true; out.status = "review"; out.note = "Changed in the app after the Sheet was sent. Check before saving.";
+        }
         return;
       }
 
@@ -171,12 +194,17 @@ export function previewSheetImport(workspace: Workspace, table: unknown[][], now
   const edits = new Map<string, Family>(), additions: Family[] = [];
   for (const group of groups.values()) {
     const included = includeReview || !group.review;
+    if (group.renamed) group.family.name = group.renamed;
+    if (group.moved) group.family.category = group.moved;
     const prepared = prepareFamily(group.family, group.original, now);
     if ("error" in prepared) {
       for (const i of group.rowIndexes) if (rows[i].status !== "blocked") { rows[i].status = "blocked"; rows[i].note = prepared.error; }
       continue;
     }
-    if (!included) continue;
+    if (!included) {
+      for (const i of group.rowIndexes) if (["new", "new size", "updated"].includes(rows[i].status)) { rows[i].status = "review"; rows[i].note ||= "Same product as a row marked Check."; }
+      continue;
+    }
     if (group.original) edits.set(group.original.id, prepared.family); else additions.push(prepared.family);
   }
   const counts = { new: 0, "new size": 0, updated: 0, unchanged: 0, skipped: 0, blocked: 0, review: 0 } as Record<ImportStatus, number>;

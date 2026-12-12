@@ -19,7 +19,7 @@ Browser (React, `src/main.tsx`) → same-origin Cloudflare Worker (`server/index
 | Departments, categories, collections | `src/features/taxonomy/`, `src/collection-builder.tsx`, `shared/taxonomy.json` |
 | Rates, MRP, quotes | `src/features/pricing/`, `src/pricing.ts`, `src/bulk-pricing.tsx`, `shared/mrp.mjs`, `shared/quote-pricing.mjs` |
 | Photos | `src/gallery.tsx`, `src/visual-photo-assignment.tsx`, `shared/workspace-media.mjs`, `shared/brands.mjs` |
-| Import / export | `src/catalogue-excel*.ts(x)` (template Excel), `src/features/import/` (Google Sheets / CSV), PDF/OCR in `src/features/product-entry/` |
+| Import / export | `src/catalogue-excel*.ts(x)` (template Excel), `src/features/import/` (Google Sheets / CSV, two-way Google Sheet bridge with `tools/google-sheet/Code.gs`, see `docs/GOOGLE-SHEET.md`), PDF/OCR in `src/features/product-entry/` |
 | Manual ChatGPT AI Exchange | `src/features/product-entry/AIProposalReview.tsx`, `server/ai-exchange.mjs`, `shared/ai-exchange.mjs`, `docs/AI-EXCHANGE.md` |
 | Dashboard and notes | `src/smart-dashboard.tsx`, `server/private-notes.mjs`, `shared/private-notes.mjs` |
 | Customers and quotations | `src/customer-actions.tsx`, `src/quotations.tsx`, `shared/customer-*.mjs` |

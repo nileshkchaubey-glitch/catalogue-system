@@ -60,5 +60,5 @@ test("export round trip updates only filled cells", () => {
   assert.equal(p.counts.updated, 1);
   const v = p.workspace.families[0].variants[0];
   assert.equal(v.rate, "12.00"); assert.equal(v.stockStatus, "On order"); assert.equal(v.itemsPerPack, 100); assert.equal(v.ready, false);
-  assert.ok(p.ignoredColumns.includes("Ready"));
+  assert.ok(!p.ignoredColumns.includes("Ready"), "Ready is a read-only info column");
 });
