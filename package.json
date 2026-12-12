@@ -17,6 +17,7 @@
     "lucide-react": "1.31.0",
     "motion": "14.14.0",
     "pdfjs-dist": "6.5.438",
+    "qrcode-generator": "1.4.4",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "read-excel-file": "9.3.20",

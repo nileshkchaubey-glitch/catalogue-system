@@ -2163,3 +2163,6 @@ label:has(> input[required]:not([type="checkbox"])):not(:has(.entry-cell-label))
   .buyer-footer{border-top:1px solid #bbb;padding:3mm 0;font-size:9pt;break-inside:avoid}
   .shared-hero{border-bottom:2px solid #000;margin-bottom:6mm}
 }
+.link-qr{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:8px}
+.link-qr canvas{width:160px;height:160px;border:1px solid var(--line,#d5dcf3);border-radius:8px;background:#fff}
+.link-qr-actions{display:grid;gap:6px;max-width:28em}

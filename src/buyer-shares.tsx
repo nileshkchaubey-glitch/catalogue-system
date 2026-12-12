@@ -13,6 +13,7 @@ import { buyerPhotoPrefix, maxBuyerPhotoChars, maxBuyerPhotos, sanitizeBuyerJpeg
 import { DesignatedTestHandoff } from "./test-catalogue-handoff";
 import { isTestName, useTestTools } from "./test-tools";
 import { BuyerCatalogue } from "./features/sharing/BuyerCatalogue";
+import { LinkQr } from "./features/sharing/LinkQr";
 
 type ShareEvent = { id: string; title: string; preparedAt: string; expiresAt: string; customerId?: string | null; sourceKind?: "collection" | "customer" | "quotation" | null; itemCount?: number | null;
   sentAt: string | null; openedAt: string | null; revokedAt: string | null };
@@ -489,6 +490,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
           }}>Share on WhatsApp</a>}
         </div>
         {!isQuote && !isCustomerList && <p className="muted">Choose the recipient in WhatsApp and send the link yourself.</p>}
+        {!isQuote && !isCustomerList && !busy && <LinkQr url={currentLink.url} title={selectionId} />}
         {targetRecipient && <section className="fields sizebox" aria-label="Customer WhatsApp handoff">
           <strong>Share with {targetRecipient.name}</strong>
           <label>Saved number format<select value={dialingFormat} disabled={busy} onChange={event => {
