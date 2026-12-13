@@ -86,6 +86,7 @@ export type Workspace = {
   families: Family[];
   customers: Customer[];
   collections: string[];
+  catalogueRules?: { name: string; category: string }[];
   collectionOrder?: { name: string; familyIds: string[] }[];
   collectionDrafts?: { id: string; name: string; familyIds: string[] }[];
   quoteDrafts?: QuoteDraft[];
