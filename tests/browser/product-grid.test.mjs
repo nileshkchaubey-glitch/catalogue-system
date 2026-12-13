@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {join} from "node:path";
+import {createLocalFixture,owners} from "./local-fixture.mjs";
+import {launchChromium,waitFor} from "./chromium.mjs";
+const button=(label,scope="body")=>'[...document.querySelectorAll('+JSON.stringify(scope+" button")+')].find(e=>e.textContent.trim()==='+JSON.stringify(label)+'&&!e.disabled&&e.getClientRects().length)';
+const el=s=>"document.querySelector("+JSON.stringify(s)+")";
+for (const width of [1366,390,320]) test("all product sheet at "+width,{timeout:90000},async t=>{
+ const app=await createLocalFixture(t,{relational:true}),browser=await launchChromium(),owner=owners.desktop;
+ t.after(()=>browser.close());
+ const doc=()=>app.rows.get(owner.id).document;
+ const f=doc().families[0];f.name="Paper Glass";
+ f.variants.push({...f.variants[0],id:"var-two",variant:"150 ml"});
+ doc().families.push({...structuredClone(f),id:"tissue",name:"Tissue",photo:"",variants:[{...f.variants[0],id:"var-three",variant:"Small",ready:false}]});
+ const page=await browser.newPage(app.origin,{width,height:width>800?900:820,mobile:width<=800});
+ const click=name=>page.click(button(name));
+ const count=n=>waitFor(()=>page.evaluate("document.querySelectorAll('.pg tbody tr').length==="+n),"rows "+n);
+ const fill=async(selector,value)=>{await page.focus(el(selector));await page.key("KeyA",2);await page.type(value)};
+ const save=async()=>{await page.key("KeyS",2);await click("Confirm");await waitFor(()=>page.evaluate("!document.querySelector('.pg [data-edited=true]')"),"saved sheet")};
+ try{
+  await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");
+  await page.focus(el("input[name=email]"));await page.type(owner.email);
+  await page.focus(el("input[name=password]"));await page.type(owner.password);
+  await click("Sign in");await click("Product sheet");await count(3);
+  if(process.env.CATALOGUE_SCREENSHOT_DIR)await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"grid-"+width+".png"));
+  assert.ok(await page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"));
+  await click("1 missing photo");await count(1);await click("Clear filters");await count(3);
+  await page.click(el(".pg tbody input[type=checkbox]"));
+  await click("Bulk edit");
+  await fill(".pg-editor input","25");
+  await click("Apply to sheet");await save();
+  assert.deepEqual(doc().families[0].variants.map(v=>Number(v.rate)),[25,10]);
+  await page.click(el(".pg tbody input[type=checkbox]"));
+  await click("Duplicate");await count(5);await save();assert.equal(doc().families.length,3);
+  const copy=doc().families.find(p=>p.name.includes("copy"));assert.equal(copy.variants.length,2);
+  assert.ok(copy.variants.every(v=>!v.ready&&!v.rate&&!v.purchase));
+  await fill(".pg input[type=search]","copy");await count(2);
+  await page.click(el(".pg tbody input[type=checkbox]"));await click("Bulk delete");
+  await page.click(button("Cancel","dialog"));assert.equal(doc().families.length,3);
+  await click("Bulk delete");await click("Archive product");await count(0);
+  assert.equal(doc().families.length,2);assert.equal(doc().families[0].name,"Paper Glass");
+  await click("Clear filters");await count(3);
+  if(width===1366){
+    const paste=async(text)=>page.evaluate("(()=>{const dt=new DataTransfer();dt.setData('text/plain',"+JSON.stringify(text)+");"+el(".pg input[data-cell=rate]")+".dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:dt}))})()");
+    await paste("13\n14");await save();
+    assert.deepEqual(doc().families[0].variants.map(v=>Number(v.rate)),[13,14]);
+    await page.click(el(".pg .pg-catalogues"));
+    await page.click(el(".pg-checks input:checked"));await click("Apply selection");await save();
+    assert.deepEqual(doc().families[0].collections,[]);
+    await page.evaluate(`(async()=>{
+      const canvas=document.createElement('canvas');canvas.width=120;canvas.height=80;
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg'));
+      const dt=new DataTransfer();dt.items.add(new File([blob],"photo.jpg",{type:"image/jpeg"}));
+      document.querySelector(".pg tbody tr:last-child").dispatchEvent(new ClipboardEvent("paste",{bubbles:true,clipboardData:dt}));
+    })()`);
+    await save();assert.ok(doc().families[1].variants[0].overridePhoto);
+    await page.click(el(".pg thead input"));await click("Duplicate");await count(6);await save();
+    assert.equal(doc().families.length,4);
+    await fill(".pg input[type=search]","copy");await count(3);
+    await page.click(el(".pg thead input"));await click("Bulk delete");await click("Archive products");await count(0);
+    assert.equal(doc().families.length,2);
+    await click("Clear filters");
+  }
+  await click("Add product");await count(4);
+  await fill(".pg tbody input[data-name]","New cup");
+  await page.evaluate(`[...document.querySelectorAll(".pg tbody tr:first-child select")].forEach(s=>{s.selectedIndex=1;s.dispatchEvent(new Event("change",{bubbles:true}))})`);
+  await save();assert.ok(doc().families.some(p=>p.name==="New cup"&&!p.variants[0].ready));
+  assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
+ }finally{await page.close()}
+});

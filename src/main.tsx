@@ -9,6 +9,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "re
 import { createRoot } from "react-dom/client";
 import {
   LibraryBig,
+  Table2,
   Tags,
   Users,
   Send,
@@ -105,6 +106,7 @@ type Modal =
   | { kind: "taxonomy" }
   | { kind: "customer-import" }
   | { kind: "rate-grid"; variantIds:string[] };
+const ProductGrid = React.lazy(() => import("./features/product-grid/ProductGrid").then(m => ({default:m.ProductGrid})));
 const navigation = [
   { name: "Dashboard", Icon: LayoutGrid },
   { name: labels.products, Icon: LibraryBig },
@@ -194,6 +196,7 @@ function App({ profile, signOut, checkSession }: {
     [listMode, M] = useState(false),
     [modal, D] = useState<Modal | null>(null);
   const privateNotes = usePrivateNotes(profile.id, checkSession, tab === "Dashboard");
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [browseMode, setBrowseMode] = useState<"products" | "collections" | "departments">("products");
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
   const [boardOnOpen,setBoardOnOpen]=useState(false);
@@ -531,6 +534,7 @@ function App({ profile, signOut, checkSession }: {
   const catalogueTools = isLibrary && browseMode !== "collections" && !!revision && (
     <div className="catalogue-utilities" aria-label="Product shortcuts">
       {latestAdditions}
+      <button type="button" className="secondary" onClick={()=>setSheetOpen(true)}><Table2 size={16} aria-hidden="true"/>Product sheet</button>
       <button type="button" className="secondary" onClick={() => open({kind:"collection"})}>Catalogue builder</button>
       <details className="panel catalogue-assembly">
         <summary>More tools</summary>
@@ -572,6 +576,14 @@ function App({ profile, signOut, checkSession }: {
           </ol>
         </section>
   );
+  if (sheetOpen) return <React.Suspense fallback={<p role="status">Opening product sheet…</p>}>
+    <ProductGrid workspace={data} revision={revision} records={recordTransport.current} profileId={profile.id}
+      leave={restore=>{setSheetOpen(false);if(restore)open({kind:"tools",initialTool:"Archive and restore"})}}
+      save={(next,msg,expected)=>{
+        formRevision.current=expected;
+        return save(next,msg);
+      }}/>
+  </React.Suspense>;
   return (
     <div className="shell">
       <a href="#workspace-content" className="workspace-skip">Skip to content</a>

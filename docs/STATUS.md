@@ -28,3 +28,10 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Auto-add Ready includes current matches and adds newly eligible families on subsequent app saves. One category per catalogue. No automatic removals, messaging or changes to prepared links. A renamed/deleted category or collection invalidates the corresponding rule.
 - Rules use existing owner settings and revision-checked writes. No schema migration. Source in `src/features/smart-sheet/` and `shared/catalogue-rules.mjs`.
 - QA on Dell with synthetic data: build passed, 21 scoped checks passed including browser intake at 320, 390 and 1366 px, sheet editing at 390 and 1366 px, 50 generated images, OCR and grouped save. Release checks passed with 166 unit tests, hosted build and both Smart Sheet browser tests. Next check the signed-in workspace and product count on a physical device.
+
+## Product sheet — in review, not deployed
+- Branch `feature/all-products-grid` from `c77d8e9`. Open Products → Product sheet for the whole library. Smart sheet remains the catalogue builder workflow.
+- 40 sizes per page. Filter by department, category, catalogue, missing photos, readiness or edits. Search names, SKU, brand and size. Filters use saved values until save to prevent rows from jumping. Changing filters clears the selection.
+- Edit inline. Enter / Shift+Enter move vertically, Alt+Left / Right between fields, Ctrl+S reviews the save. Paste one rate column into visible rows only. Click, drop or paste a photo on a row. Photos and rates target sizes. Names, categories and catalogues apply to the whole product.
+- Select rows to bulk edit, duplicate or delete. Copies are private drafts with blank rates, SKU, photos and memberships. Bulk delete uses the existing whole-product archive and a separate review. Restore opens Archive and restore. No migration.
+- Dell QA passed build/typecheck and 22 targeted tests (8 sheet and 14 regressions) with synthetic data. Checked 1366, 390 and 320 px and filter logic for 3,000 sizes. Merge and production release await owner approval.
