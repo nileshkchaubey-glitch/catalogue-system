@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImagePlus } from "lucide-react";
+import { ImagePlus, ImageUp, Undo2 } from "lucide-react";
 import { Dialog } from "../../ui";
 import { validPrice, cleanPriceInput } from "../../pricing";
 import type { Line } from "./grid";
 
-export function GridPhoto({row,onFile,preview}:{row:Line;onFile:(file:File)=>void;preview:(url:string)=>void}) {
+export function GridPhoto({row,onFile,preview,undo}:{row:Line;undo:()=>void;onFile:(file:File)=>void;preview:(url:string)=>void}) {
   const [src,show]=useState("");
   const input=useRef<HTMLInputElement>(null);
   useEffect(()=>{
@@ -13,15 +13,14 @@ export function GridPhoto({row,onFile,preview}:{row:Line;onFile:(file:File)=>voi
     return ()=>URL.revokeObjectURL(url);
   },[row.file]);
   const url=src||row.photo, title=[row.name,row.size].join(" ");
-  return <div className="pg-photo" onDragOver={e=>e.preventDefault()} onDrop={e=>{
-    e.preventDefault();if(e.dataTransfer.files[0])onFile(e.dataTransfer.files[0]);
-  }}>
+  return <div className="pg-photo">
     <input ref={input} type="file" hidden accept="image/jpeg,image/webp,image/png"
       onChange={e=>{if(e.target.files?.[0])onFile(e.target.files[0]);e.target.value=""}}/>
-    <button className="pg-shot" aria-label={(url?"Preview ":"Add photo for ")+title}
+    <button className="pg-shot" data-empty={!url} title={url?"Preview photo":"Drop image here or choose a file"} aria-label={(url?"Preview ":"Add photo for ")+title}
       onClick={()=>url?preview(url):input.current?.click()}>
-      {url?<img src={url} loading="lazy" alt=""/>:<Camera size={18}/>}
+      {url?<img src={url} draggable={false} loading="lazy" alt=""/>:<><ImageUp size={17}/><span>Drop</span></>}
     </button>
+    {row.file && <button className="pg-undo" aria-label={"Undo photo for "+title} title="Undo photo change" onClick={undo}><Undo2 size={14}/></button>}
     {url && <button className="pg-replace" title="Replace photo" aria-label={"Replace photo for "+title}
       onClick={()=>input.current?.click()}><ImagePlus size={14}/></button>}
   </div>;
