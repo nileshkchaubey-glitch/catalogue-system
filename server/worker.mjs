@@ -1,3 +1,4 @@
+import { validCatalogueRules } from "../shared/catalogue-rules.mjs";
 import taxonomy from "../shared/taxonomy.json" with { type: "json" };
 import { validCustomerBusiness } from "../shared/customer-business.mjs";
 import { validCustomerArchive } from "../shared/customer-archive.mjs";
@@ -166,7 +167,7 @@ export function valid(doc) {
     ) &&
     unique(doc.customers.map((c) => c.id)) &&
     unique(doc.customers.map((c) => c.phone)) &&
-    validQuoteWorkspace(doc) && validPrivateProductivity(doc) && validCollectionOrder(doc) && validCollectionDrafts(doc)
+    validQuoteWorkspace(doc) && validPrivateProductivity(doc) && validCollectionOrder(doc) && validCatalogueRules(doc) && validCollectionDrafts(doc)
   );
 }
 async function persistPhotos(doc, bucket) {

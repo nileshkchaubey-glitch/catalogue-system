@@ -147,7 +147,7 @@ for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844,
       await page.evaluate("(() => { const select = " + el(entry + ' select[data-field="unit"]') +
         "; select.value='Pack'; select.dispatchEvent(new Event('change',{bubbles:true})); })()");
       await fill(page, entry + ' input[data-field="rate"]', "45.50");
-      await page.click(button("Packing quantities", entry));
+      await page.click(el(entry + " .packing-toggle[aria-expanded=false]"));
       await fill(page, entry + ' input[aria-label="Items per Pack for variant 1"]', "12");
       await fill(page, entry + ' input[aria-label="Packs per Carton for variant 1"]', "4");
       await markTop(page, entry);

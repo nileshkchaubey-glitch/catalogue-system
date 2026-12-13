@@ -1,0 +1,36 @@
+.shell .smart-sheet { display:block; min-width:0; padding:0 16px 16px; overflow:auto; max-height:76dvh; color:#183e40; }
+.smart-sheet fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px 0; margin:0; min-width:0; border:0 }
+.smart-sheet .sheet-head { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; background:#eff9f6; padding:10px; border-bottom:1px solid #bddbd3; position:sticky; top:0; z-index:3 }
+.smart-sheet .sheet-head button { grid-column:2;grid-row:1/3 }
+.smart-sheet [role=alert] { grid-column:1/-1;color:#a32c19;overflow-wrap:anywhere }
+.smart-sheet label { display:grid; gap:3px; color:#345450; font-size:12px; font-weight:600; min-width:0 }
+.smart-sheet .sheet-line { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.smart-sheet .sheet-line :is(input,select) { flex:1 1 185px }
+.smart-sheet .sheet-tools { background:#f3f6fa; padding:10px; display:grid; gap:9px; border-radius:12px }
+.smart-sheet .sheet-row { display:grid; gap:6px; grid-template-columns:22px 46px minmax(0,1.6fr) minmax(0,1.4fr) repeat(3,minmax(0,1fr)) auto; align-items:center; border:1px solid #d7e2e0; padding:9px; border-radius:10px; scroll-margin-top:130px }
+.smart-sheet .sheet-row:focus-within { border-color:#187769; background:#f8fcfb }
+.smart-sheet small { font-size:13px; color:#476260; overflow-wrap:anywhere }
+.smart-sheet .sheet-row small { grid-column:3/-1 }
+.smart-sheet .sheet-row input[type=checkbox] { height:19px; width:19px; accent-color:#07645d }
+.smart-sheet :is(input:not([type=checkbox]),select) { width:100%; min-width:0; padding:6px; min-height:40px; font-weight:400; font-size:14px; color:#193a39; background:white; border:1px solid #bdcfcc; border-radius:7px }
+.smart-sheet input[hidden] { display:none }
+.smart-sheet .sheet-photo { padding:0; width:44px; height:44px; overflow:hidden }
+.smart-sheet .sheet-photo img { width:100%;height:100%;object-fit:contain }
+.smart-sheet .sheet-empty { display:grid;justify-items:center; padding:24px; gap:10px; text-align:center }
+.smart-sheet button[aria-pressed=true] { background:#d5f0e8;color:#11463e }
+@media (max-width:1030px) {
+  .smart-sheet .sheet-row {grid-template-columns:24px 46px minmax(0,1fr) minmax(0,1fr)}
+  .smart-sheet .sheet-row label:nth-of-type(3),.smart-sheet .sheet-row label:nth-of-type(5) {grid-column:1/4}
+  .smart-sheet .sheet-row small {grid-column:1/-1}
+}
+@media(max-width:600px){
+  .shell .smart-sheet { padding:0 10px 14px; max-height:calc(100dvh - 76px) }
+  .smart-sheet .sheet-row label:first-of-type {grid-column:3/-1}
+  .smart-sheet .sheet-row label:nth-of-type(2),.smart-sheet .sheet-row label:nth-of-type(4) {grid-column:1/4}
+  .smart-sheet .sheet-row label:nth-of-type(3),.smart-sheet .sheet-row label:nth-of-type(5) {grid-column:4}
+  .smart-sheet .sheet-row button:last-of-type {grid-column:1/-1}
+  .smart-sheet .sheet-head small {grid-column:1/-1}
+  .smart-sheet .sheet-head button {grid-row:1}
+  .smart-sheet :is(input:not([type=checkbox]),select) {font-size:16px;min-height:44px}
+}
+.smart-sheet .sheet-head button.stop-scan { grid-column:1/-1;grid-row:auto }

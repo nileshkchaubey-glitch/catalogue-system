@@ -1,3 +1,4 @@
+import { applyCatalogueRules } from "../shared/catalogue-rules.mjs";
 import { labels } from "./labels";
 import { CUSTOMER_STATUSES } from "../shared/customer-business.mjs";
 import { isCustomerArchived } from "../shared/customer-archive.mjs";
@@ -357,6 +358,7 @@ function App({ profile, signOut, checkSession }: {
   const selectedTool = modal?.kind === "tools" && (recordTransport.current || modal.initialTool === "Bulk collections")
     ? modal.initialTool ?? "Catalogue health" : "Catalogue health";
   async function save(next: Workspace, msg: string, intent?: "rates") {
+    if (!intent) next = applyCatalogueRules(data, next);
     if (writes.current) throw Error("A save is already in progress.");
     if (formRevision.current !== version.current)
       throw Error(

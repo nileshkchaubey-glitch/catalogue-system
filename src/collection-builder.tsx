@@ -1,3 +1,4 @@
+import { SmartSheet } from "./features/smart-sheet/SmartSheet";
 import { useCallback, useRef, useState } from "react";
 import type {RefObject} from "react";
 import {DndContext, KeyboardSensor, useSensors,useSensor,useDraggable,useDroppable,DragOverlay,pointerWithin,rectIntersection} from "@dnd-kit/core";
@@ -60,6 +61,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFam
  const [initial] = useState(() => item?.familyIds ??
    ((current || copyFrom) ? orderedCollectionFamilies(workspace,(current || copyFrom)!).map(f => f.id) : initialFamilyIds ?? []));
  const [name,N] = useState(initialName);
+ const [sheet, setSheet] = useState(false);
  const [ids,I] = useState(initial);
  const [find,F]=useState("");const [category,C]=useState("");const [readyOnly,R]=useState(false);
  const [limit,L]=useState(24);const [selectedLimit,SL]=useState(24);
@@ -169,6 +171,8 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFam
 
  const activeFamily=workspace.families.find(f=>f.id===active);
  const nameFeedback = feedback.field("name", name, true);
+ if (sheet) return <SmartSheet workspace={workspace} profileId={profileId} ids={ids} name={name} current={current}
+   dirty={dirty} formRef={formRef} save={saveProduct} back={()=>setSheet(false)} close={close} cancel={cancel}/>;
  return <><form className="collection-builder fields" ref={formRef} noValidate onSubmit={event => event.preventDefault()} data-dirty={dirty} data-working={busy}>
    <MobileSectionNav label="Collection sections" sections={[{label:"Library",target:"[data-builder-lane=builder-library]"},{label:"My collection",target:"[data-builder-lane=builder-selected]",count:selected.length},{label:"Preview",target:".builder-preview"}]} />
    <div className="builder-intro"><p>Only Ready sizes appear in buyer links.</p><div className="builder-counts"><span>{selected.length} products</span><span data-tone="success">{buyerItems.length} ready sizes</span></div></div>
@@ -181,6 +185,7 @@ export function CollectionBuilder({workspace,current,copyFrom,draftId,initialFam
      aria-describedby={nameIssue ? "collection-name-issue" : undefined}
      value={name} placeholder="Enter collection name" onChange={event => { N(event.target.value); setNameIssue(""); }}/></label>
    {nameIssue && <p id="collection-name-issue" role="alert">{nameIssue}</p>}
+   {!isDraft && <button type="button" className="secondary" disabled={busy} onClick={()=>setSheet(true)}>Smart sheet · Photos, rows and rules</button>}
    <section className="collection-intake" aria-labelledby="collection-intake-title">
      <div className="collection-intake-heading">
        <h3 id="collection-intake-title">Add products from photos</h3>
