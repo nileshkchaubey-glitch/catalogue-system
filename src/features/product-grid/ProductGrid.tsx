@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Plus, Save, Copy, Trash2, Pencil, Search, Undo2, ChevronRight, ChevronLeft, X, Check, ArrowDownUp, ImageOff } from "lucide-react";
+import { ArrowLeft, Plus, Save, Copy, Trash2, Pencil, Search, Undo2, ChevronRight, ChevronLeft, X, Check, ArrowDownUp, ImageOff, Keyboard, CircleCheck, FilePenLine, ImagePlus } from "lucide-react";
 import { sellingUnits } from "../../../shared/units.mjs";
 import { departmentOf, photoFileIssue, uploadImage, type Family, type Workspace } from "../../model";
 import { confirmAction } from "../../confirm";
@@ -8,6 +8,7 @@ import { ArchiveProducts } from "../catalogue-browser/ArchiveProducts";
 import { blankRow } from "../smart-sheet/rows";
 import { bulkChange, changed, clearFilters, filteredLines, linesFor, makeCopies, patchLines, pasteRates, prepareGrid, type Edit, type Filters, type Line } from "./grid";
 import { GridPhoto, Membership, BulkEditor } from "./GridTools";
+import { focusGridCell, imageFile, imageTransfer, nextMissing, sheetKey, Shortcuts, tone } from "./sheet-controls";
 import "./product-grid.css";
 
 type Props={
@@ -15,7 +16,7 @@ type Props={
   save:(next:Workspace,message:string,revision:string)=>Promise<void>;
   leave:(restore:boolean)=>void;
 };
-type WindowState={kind:"catalogues";row:Line}|{kind:"photo";row:Line;url:string}|{kind:"bulk"|"archive"};
+type WindowState={kind:"catalogues";row:Line}|{kind:"photo";row:Line;url:string}|{kind:"bulk"|"archive"|"shortcuts"};
 const pageSize=40;
 const label=(row:Line)=>[row.name,row.brand,row.size].filter(Boolean).join(" · ");
 export function ProductGrid({workspace,revision,profileId,records,save,leave}:Props) {
@@ -31,6 +32,11 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
   const [error,warn]=useState(""),[message,tell]=useState("");
   const scroller=useRef<HTMLDivElement>(null), archiveForm=useRef<HTMLFormElement>(null);
   const writing=useRef(false);
+  const search=useRef<HTMLInputElement>(null);
+  const lastRow=useRef("");
+  const dropTarget=useRef<HTMLTableRowElement|null>(null);
+  useEffect(()=>{if(window.matchMedia("(pointer:fine)").matches)search.current?.focus()},[]);
+
   const data=base.workspace;
   const original=useMemo(()=>new Map(data.families.flatMap(linesFor).map(r=>[r.id,r])),[data]);
   const edits=useMemo(()=>lines.filter(r=>changed(r,original.get(r.id))),[lines,original]);
@@ -71,13 +77,43 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
   useEffect(()=>{
     const prevent=(e:BeforeUnloadEvent)=>{if(dirty||busy||archiveForm.current?.dataset.working==="true"){e.preventDefault();e.returnValue=""}};
     const keys=(e:KeyboardEvent)=>{
-      if(dialog||busy||document.querySelector("dialog[open]"))return;
+      if(e.defaultPrevented||e.isComposing||dialog||busy||document.querySelector("dialog[open]"))return;
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();search.current?.focus();search.current?.select();return}
+      if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();newProduct();return}
+      if(e.key==="F8"){e.preventDefault();nextPhoto();return}
+      if(e.key==="F1"){e.preventDefault();open({kind:"shortcuts"});return}
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();void commit()}
       if(e.key==="Escape"){e.preventDefault();void exit(false)}
     };
     window.addEventListener("beforeunload",prevent);window.addEventListener("keydown",keys);
     return ()=>{window.removeEventListener("beforeunload",prevent);window.removeEventListener("keydown",keys)};
   });
+  function move(index:number,col:number) {
+    if(index<0||index>=shown.length)return;
+    const pageIndex=Math.floor(index/pageSize);
+    if(pageIndex!==current)jump(pageIndex);
+    requestAnimationFrame(()=>focusGridCell(scroller.current?.querySelectorAll("tbody tr")[index%pageSize] as HTMLElement|undefined,col));
+  }
+  function nextPhoto(){
+    const i=nextMissing(shown,shown.findIndex(r=>r.id===lastRow.current));
+    if(i<0){tell("No more missing photos in these results.");return}
+    move(i,1);
+  }
+  function newProduct(){
+    add([{...blankRow(filters.category),catalogues:filters.catalogue?[filters.catalogue]:[],sku:"",added:true}]);
+    tell("Enter product details. New products start in Draft.");
+  }
+  function highlight(row:HTMLTableRowElement|null){
+    if(dropTarget.current===row)return;
+    dropTarget.current?.removeAttribute("data-drop");
+    dropTarget.current=row;
+    if(row)row.dataset.drop="true";
+  }
+  function transfer(r:Line, data:DataTransfer){
+    if(busy||dialog)return;
+    try{file(r,imageFile(data))}
+    catch(e){warn(e instanceof Error?e.message:"Choose one image.");tell("")}
+  }
   function jump(n:number){go(n);scroller.current?.scrollTo(0,0)}
   function changeFilter(next:Partial<Filters>){filter({...filters,...next});jump(0);select(new Set())}
   function patch(r:Line,e:Edit){warn("");tell("");set(old=>patchLines(old,new Set([r.id]),e))}
@@ -85,12 +121,12 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
     if(busy)return;
     const issue=photoFileIssue(value);
     if(issue){warn(issue);return}
-    patch(r,{file:value});
+    patch(r,{file:value});lastRow.current=r.id;
+    tell("Photo staged for "+(label(r)||"new product")+". Review before saving.");
   }
   function paste(e:React.ClipboardEvent<HTMLTableRowElement>, r:Line){
     if(busy)return;
-    const f=e.clipboardData.files[0];
-    if(f){e.preventDefault();file(r,f);return}
+    if(e.clipboardData.files.length){e.preventDefault();transfer(r,e.clipboardData);return}
     const text=e.clipboardData.getData("text/plain");
     if(!/[\t\r\n]/.test(text))return;
     e.preventDefault();
@@ -159,18 +195,19 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
   }
   const options=categories.map(n=><option key={n}>{n}</option>);
   return <div className="shell pg-shell">
-    <main className="pg" aria-label="Product sheet" onDragOver={e=>e.preventDefault()} onDrop={e=>e.preventDefault()}>
+    <main className="pg" aria-label="Product sheet" onDragOver={e=>{e.preventDefault();highlight(null)}} onDrop={e=>{e.preventDefault();highlight(null);if(imageTransfer(e.dataTransfer))warn("Drop the photo directly on a product row.")}}>
       <header className="pg-top">
         <button className="secondary" disabled={busy} onClick={()=>void exit(false)}><ArrowLeft size={17}/>Products</button>
         <div className="pg-title"><h1>Product sheet</h1><small>{totals.size} {totals.size===1?"product":"products"} · {shown.length} {shown.length===1?"size":"sizes"}</small></div>
-        <button className="secondary" disabled={busy} onClick={()=>{
-          add([{...blankRow(filters.category),catalogues:filters.catalogue?[filters.catalogue]:[],sku:"",added:true}]);tell("Enter product details. New products start in Draft.");
-        }}><Plus size={17}/>Add product</button>
+        <button className="secondary pg-new" disabled={busy} title="Ctrl+Enter" onClick={newProduct}><Plus size={17}/>Add product</button>
         <button className="primary" disabled={busy||!dirty||stale} onClick={()=>void commit()}><Save size={16}/>{busy?"Saving…":dirty?"Save changes ("+edits.length+")":"Save changes"}</button>
       </header>
       <fieldset disabled={busy} className="pg-body">
         <div className="pg-filter">
-          <label><Search size={16}/><input type="search" placeholder="Product, SKU, size or brand" aria-label="Search product sheet" value={filters.search} onChange={e=>changeFilter({search:e.target.value})}/></label>
+          <label><Search size={16}/><input ref={search} type="search" placeholder="Search product, SKU, size or brand" title="Ctrl+K" onKeyDown={e=>{
+            if(e.key==="Enter"&&shown.length){e.preventDefault();move(0,2)}
+            if(e.key==="Escape"){e.preventDefault();if(filters.search)changeFilter({search:""});else search.current?.blur()}
+          }} aria-label="Search product sheet" value={filters.search} onChange={e=>changeFilter({search:e.target.value})}/></label>
           <select aria-label="Department filter" value={filters.department} onChange={e=>changeFilter({department:e.target.value,category:""})}>
             <option value="">All departments</option>{Object.keys(data.departments).map(n=><option key={n}>{n}</option>)}</select>
           <select aria-label="Category filter" value={filters.category} onChange={e=>changeFilter({category:e.target.value})}>
@@ -182,12 +219,14 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
           {active && <button className="pg-link" onClick={()=>changeFilter(clearFilters)}>Clear filters</button>}
         </div>
         <div className="pg-bar">
-          <button className="pg-link" aria-pressed={filters.status==="Missing photo"} onClick={()=>changeFilter({status:filters.status==="Missing photo"?"":"Missing photo"})}><ImageOff size={15}/>{missing} missing {missing===1?"photo":"photos"}</button>
+          <button className="pg-link pg-missing" aria-pressed={filters.status==="Missing photo"} onClick={()=>changeFilter({status:filters.status==="Missing photo"?"":"Missing photo"})}><ImageOff size={15}/>{missing} missing {missing===1?"photo":"photos"}</button>
+          <button className="pg-link pg-next" title="F8" onClick={nextPhoto}><ImagePlus size={16}/>Next photo <kbd>F8</kbd></button>
           <label><ArrowDownUp size={15}/><select aria-label="Sort products" value={sort} onChange={e=>{order(e.target.value as typeof sort);jump(0)}}>
             <option value="category">Category</option><option value="name">Product name</option><option value="rate">Rate ↑</option><option value="default">Original order</option></select></label>
           <span className="pg-spacer"/>
           {dirty && <><button className="pg-link" onClick={()=>changeFilter({...clearFilters,status:"Changed"})}>Review {edits.length} changes</button>
             <button className="pg-link" onClick={async()=>{if(await confirmAction("Discard all unsaved changes in this sheet?")){reset();tell("");changeFilter(clearFilters)}}}><Undo2 size={15}/>Discard</button></>}
+          <button className="pg-link pg-shortcuts" title="F1" onClick={()=>open({kind:"shortcuts"})}><Keyboard size={17}/>Shortcuts</button>
           {records && <button className="pg-link" onClick={()=>void exit(true)}>Restore</button>}
         </div>
         {!!selected.size && <div className="pg-selection">
@@ -205,33 +244,34 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
           <table aria-label="All product sizes">
             <thead><tr><th><input type="checkbox" aria-label="Select this page" checked={allPage} disabled={!visible.length} onChange={e=>toggle(visible,e.target.checked)}/></th>
               <th>Photo</th><th>Product</th><th>Category</th><th>Size</th><th>Unit</th><th>Rate ₹</th><th>Catalogue</th><th>State</th></tr></thead>
-            <tbody>{visible.map(r=>{
+            <tbody>{visible.map((r,i)=>{
               const title=label(r)||"New product";
-              return <tr key={r.id} data-selected={selected.has(r.id)} data-edited={editIds.has(r.id)}
+              const department=departmentOf(data.departments,r.category);
+              return <tr key={r.id} data-selected={selected.has(r.id)} data-edited={editIds.has(r.id)} data-photo={!!r.file}
+                onFocus={()=>{lastRow.current=r.id}}
+                onBlur={e=>{if(e.target instanceof HTMLElement)delete e.target.dataset.editing}}
+                onPointerDown={e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)e.target.dataset.editing="true"}}
+                onInput={e=>{if(e.target instanceof HTMLInputElement)e.target.dataset.editing="true"}}
+                onDragOver={e=>{
+                  if(!imageTransfer(e.dataTransfer)||busy)return;
+                  e.stopPropagation();e.preventDefault();e.dataTransfer.dropEffect="copy";highlight(e.currentTarget);
+                }}
+                onDragLeave={e=>{if(!(e.relatedTarget instanceof Node&&e.currentTarget.contains(e.relatedTarget)))highlight(null)}}
+                onDrop={e=>{e.preventDefault();e.stopPropagation();highlight(null);transfer(r,e.dataTransfer)}}
                 onPaste={e=>paste(e,r)}
-                onKeyDown={e=>{
-                  if(e.altKey && (e.key==="ArrowLeft"||e.key==="ArrowRight") && e.target instanceof HTMLElement){
-                    e.preventDefault();
-                    const fields=[...e.currentTarget.querySelectorAll<HTMLElement>("input[data-cell],select,button.pg-catalogues")];
-                    fields[fields.indexOf(e.target)+(e.key==="ArrowLeft"?-1:1)]?.focus();return;
-                  }
-                  if(e.key!=="Enter"||!(e.target instanceof HTMLInputElement)||e.target.type==="checkbox")return;
-                  e.preventDefault();
-                  const tr=e.shiftKey?e.currentTarget.previousElementSibling:e.currentTarget.nextElementSibling;
-                  tr?.querySelector<HTMLInputElement>('input[data-cell="'+e.target.dataset.cell+'"]')?.select();
-                }}>
+                onKeyDown={e=>sheetKey(e,current*pageSize+i,move)}>
                 <td><input type="checkbox" aria-label={"Select "+title} checked={selected.has(r.id)} onChange={e=>toggle([r],e.target.checked)}/></td>
-                <td><GridPhoto row={r} onFile={f=>file(r,f)} preview={url=>open({kind:"photo",row:r,url})}/></td>
+                <td><GridPhoto row={r} undo={()=>patch(r,{file:undefined})} onFile={f=>file(r,f)} preview={url=>open({kind:"photo",row:r,url})}/></td>
                 <td data-label="Product"><input data-name data-cell="name" aria-label={"Product name "+title} placeholder="Product name" maxLength={100} value={r.name} onChange={e=>patch(r,{name:e.target.value})}/>
                   {(r.brand||r.sku)&&<small>{[r.brand,r.sku].filter(Boolean).join(" · ")}</small>}</td>
-                <td data-label="Category"><select aria-label={"Category for "+title} value={r.category} onChange={e=>patch(r,{category:e.target.value})}>
-                  <option value="" disabled>Choose category</option>{options}</select><small>{departmentOf(data.departments,r.category)}</small></td>
-                <td data-label="Size"><input data-cell="size" aria-label={"Size for "+title} maxLength={100} placeholder="Size" value={r.size} onChange={e=>patch(r,{size:e.target.value})}/></td>
+                <td data-label="Category" data-tone-id={tone(department)}><select aria-label={"Category for "+title} value={r.category} onChange={e=>patch(r,{category:e.target.value})}>
+                  <option value="" disabled>Choose category</option>{options}</select><small>{department}</small></td>
+                <td data-label="Size" data-size={r.size||"This size"}><input data-cell="size" aria-label={"Size for "+title} maxLength={100} placeholder="Size" value={r.size} onChange={e=>patch(r,{size:e.target.value})}/></td>
                 <td data-label="Unit"><select aria-label={"Unit for "+title} value={r.unit} onChange={e=>patch(r,{unit:e.target.value})}>
                   <option value="" disabled>Unit</option>{sellingUnits.map(n=><option key={n}>{n}</option>)}</select></td>
                 <td data-label="Rate ₹"><input data-cell="rate" aria-label={"Rate for "+title} onFocus={e=>e.target.select()} placeholder="—" value={r.rate} inputMode="decimal" onChange={e=>patch(r,{rate:e.target.value})}/></td>
-                <td data-label="Catalogue"><button className="pg-catalogues" aria-label={"Catalogues for "+title} onClick={()=>open({kind:"catalogues",row:r})}>{r.catalogues.join(" · ")||"+ Assign"}</button></td>
-                <td><span className="pg-state" data-ready={r.ready&&!editIds.has(r.id)}>{editIds.has(r.id)?"Edited":r.ready?"Ready":"Draft"}</span>
+                <td data-label="Catalogue"><button className="pg-catalogues" aria-label={"Catalogues for "+title} onClick={()=>open({kind:"catalogues",row:r})}>{r.catalogues.length?r.catalogues.map(n=><span key={n} data-tone-id={tone(n)}>{n}</span>):"+ Assign"}</button></td>
+                <td><span className="pg-state" data-ready={r.ready&&!editIds.has(r.id)}>{editIds.has(r.id)?<><FilePenLine size={13}/>Edited</>:r.ready?<><CircleCheck size={13}/>Ready</>:"Draft"}</span>
                   {r.added&&<button className="pg-link" onClick={async()=>{if(await confirmAction("Discard this new product and all its sizes?")){
                     set(lines.filter(v=>v.familyId!==r.familyId));setCopies(copies.filter(f=>f.id!==r.familyId));select(new Set());
                   }}}>Remove draft</button>}</td>
@@ -241,12 +281,13 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
           {!visible.length&&<div className="pg-empty">{active?"No matching products. Clear filters to see all sizes.":"Add your first product to start the sheet."}</div>}
         </div>
         <div className="pg-foot">
-          <small><Check size={14}/> {dirty?"Pending edits · Ctrl+S to review":"Enter moves down · Paste photos or one column of rates"}</small>
+          <small><Check size={14}/> {dirty?"Pending edits · Ctrl+S to review":"Drop a photo anywhere on a row · Ctrl+K search · Ctrl+S save"}</small>
           <span className="pg-spacer"/><button className="secondary" disabled={current===0} aria-label="Previous page" onClick={()=>jump(current-1)}><ChevronLeft size={16}/></button>
           <b>{current+1} / {pages}</b><button className="secondary" aria-label="Next page" disabled={current+1>=pages} onClick={()=>jump(current+1)}><ChevronRight size={16}/></button>
         </div>
       </fieldset>
     </main>
+    {dialog?.kind==="shortcuts"&&<Shortcuts close={()=>open(null)}/>}
     {dialog?.kind==="catalogues"&&<Membership line={dialog.row} options={data.collections} close={()=>open(null)} apply={catalogues=>{patch(dialog.row,{catalogues});open(null)}}/>}
     {dialog?.kind==="photo"&&<Dialog title={label(dialog.row)||"Product photo"} close={()=>open(null)}><img className="pg-large" src={dialog.url} alt={label(dialog.row)}/></Dialog>}
     {dialog?.kind==="bulk"&&<BulkEditor count={selected.size} products={selectedProducts.size} categories={categories} options={data.collections}
