@@ -1,7 +1,7 @@
 # Status
 
-**Live:** Worker 23 (`5cbce8f8-697b-451e-a340-a0080fc2a615`), released 13 Dec 2026 from `b749912` (PR #15, same tree as merge `2119ca1`).
-**Rollback:** Worker 22 (`609720ce-4921-4e0f-b2a0-2fa34cf6aa97`), code only. No database migration.
+**Live:** Worker 24 (`83ad222f-7a08-4f99-8e74-410c1a611064`), released 13 Dec 2026 from `e2ac5c6` (PR #16, same tree as merge `7479f74`).
+**Rollback:** Worker 23 (`5cbce8f8-697b-451e-a340-a0080fc2a615`), code only. No database migration.
 **Task list:** GitHub issue #14.
 **Released code:** GitHub `main`. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
@@ -29,9 +29,9 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Rules use existing owner settings and revision-checked writes. No schema migration. Source in `src/features/smart-sheet/` and `shared/catalogue-rules.mjs`.
 - QA on Dell with synthetic data: build passed, 21 scoped checks passed including browser intake at 320, 390 and 1366 px, sheet editing at 390 and 1366 px, 50 generated images, OCR and grouped save. Release checks passed with 166 unit tests, hosted build and both Smart Sheet browser tests. Next check the signed-in workspace and product count on a physical device.
 
-## Product sheet — in review, not deployed
-- Branch `feature/all-products-grid` from `c77d8e9`. Open Products → Product sheet for the whole library. Smart sheet remains the catalogue builder workflow.
+## Product sheet (live)
+- Open Products → Product sheet for the whole library. Smart sheet remains the catalogue builder workflow.
 - 40 sizes per page. Filter by department, category, catalogue, missing photos, readiness or edits. Search names, SKU, brand and size. Filters use saved values until save to prevent rows from jumping. Changing filters clears the selection.
 - Edit inline. Enter / Shift+Enter move vertically, Alt+Left / Right between fields, Ctrl+S reviews the save. Paste one rate column into visible rows only. Click, drop or paste a photo on a row. Photos and rates target sizes. Names, categories and catalogues apply to the whole product.
 - Select rows to bulk edit, duplicate or delete. Copies are private drafts with blank rates, SKU, photos and memberships. Bulk delete uses the existing whole-product archive and a separate review. Restore opens Archive and restore. No migration.
-- Dell QA passed build/typecheck and 22 targeted tests (8 sheet and 14 regressions) with synthetic data. Checked 1366, 390 and 320 px and filter logic for 3,000 sizes. Merge and production release await owner approval.
+- Dell QA passed build/typecheck and 22 targeted tests (8 sheet and 14 regressions) with synthetic data. Checked 1366, 390 and 320 px and filter logic for 3,000 sizes. Release checks passed with 171 unit tests, a hosted build and 3 browser scenarios. Worker 24 serves 100% of traffic. Production HTML, core JS/CSS and ProductGrid JS/CSS matched the tested files by SHA-256. Anonymous workspace returned 401. Signed-in product count and physical phone check remain pending because the browser connection was unavailable.
