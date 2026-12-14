@@ -1,7 +1,7 @@
 # Status
 
-**Live:** Worker 24 (`83ad222f-7a08-4f99-8e74-410c1a611064`), released 13 Dec 2026 from `e2ac5c6` (PR #16, same tree as merge `7479f74`).
-**Rollback:** Worker 23 (`5cbce8f8-697b-451e-a340-a0080fc2a615`), code only. No database migration.
+**Live:** Worker 25 (`b27db4fc-ca49-4af2-b570-c47e68def816`), released 13 Dec 2026 from `d821d7d` (PR #17, same tree as merge `361c83f`).
+**Rollback:** Worker 24 (`83ad222f-7a08-4f99-8e74-410c1a611064`), code only. No database migration.
 **Task list:** GitHub issue #14.
 **Released code:** GitHub `main`. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
@@ -34,10 +34,10 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - 40 sizes per page. Filter by department, category, catalogue, missing photos, readiness or edits. Search names, SKU, brand and size. Filters use saved values until save to prevent rows from jumping. Changing filters clears the selection.
 - Edit inline. Enter / Shift+Enter move vertically, Alt+Left / Right between fields, Ctrl+S reviews the save. Paste one rate column into visible rows only. Click, drop or paste a photo on a row. Photos and rates target sizes. Names, categories and catalogues apply to the whole product.
 - Select rows to bulk edit, duplicate or delete. Copies are private drafts with blank rates, SKU, photos and memberships. Bulk delete uses the existing whole-product archive and a separate review. Restore opens Archive and restore. No migration.
-- Dell QA passed build/typecheck and 22 targeted tests (8 sheet and 14 regressions) with synthetic data. Checked 1366, 390 and 320 px and filter logic for 3,000 sizes. Release checks passed with 171 unit tests, a hosted build and 3 browser scenarios. Worker 24 serves 100% of traffic. Production HTML, core JS/CSS and ProductGrid JS/CSS matched the tested files by SHA-256. Anonymous workspace returned 401. Signed-in product count and physical phone check remain pending because the browser connection was unavailable.
+- Dell QA passed build/typecheck and 22 targeted tests (8 sheet and 14 regressions) with synthetic data. Checked 1366, 390 and 320 px and filter logic for 3,000 sizes. Release checks passed with 171 unit tests, a hosted build and 3 browser scenarios. Worker 24 was released on 13 Dec. Production HTML, core JS/CSS and ProductGrid JS/CSS matched the tested files by SHA-256. Anonymous workspace returned 401. Signed-in product count and physical phone check remain pending because the browser connection was unavailable.
 
-## Product sheet controls (in review)
-- Branch `feature/keyboard-photo-grid` from `32a04a3`. Drop one JPG, PNG or WebP anywhere in the target row. Check the green size highlight. Undo cancels a pending photo. Links and multi-file drops leave rows unchanged. Use Copy image then Ctrl+V for web images.
+## Product sheet controls (live)
+- Drop one JPG, PNG or WebP anywhere in the target row. Check the green size highlight. Undo cancels a pending photo. Links and multi-file drops leave rows unchanged. Use Copy image then Ctrl+V for web images.
 - Ctrl+K searches, Enter in search focuses the first result. Arrows move between cells and pages. F2 edits text or opens a dropdown. F8 advances to the next missing photo in filtered results. Alt+P picks a file, Ctrl+Enter adds a product, Ctrl+S reviews edits. F1 opens the shortcut guide.
 - Department and catalogue labels use stable colours. Draft, Ready, Edited and missing photos retain text or icons. No changes to upload APIs, storage or pricing.
-- Dell build/typecheck and 9 scoped tests passed with synthetic data. Includes a 42-size drop, undo, keyboard and save check, plus 1366, 390 and 320 px layouts. Pending owner approval before merge and deployment.
+- Dell build/typecheck and 9 scoped tests passed with synthetic data. Includes a 42-size drop, undo, keyboard and save check, plus 1366, 390 and 320 px layouts. Release checks passed with 171 unit tests and a hosted build. The first keyboard test timed out waiting for the Product sheet button after sign-in. All four browser scenarios passed on an unchanged rerun. Worker 25 serves 100% of traffic. On 14 Dec the live HTML, main JS/CSS and ProductGrid JS/CSS matched the tested build by SHA-256. Anonymous workspace access returned 401. Signed-in live verification is pending because the browser connection failed.
