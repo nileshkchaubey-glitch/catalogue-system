@@ -206,7 +206,7 @@ export function supabaseWorkspace(supabase, { ownerId }, token, valid, workspace
           headers: { "Content-Type": "image/jpeg", "x-upsert": "false" },
           body: data,
         });
-        if (response.ok) return;
+        if (response.ok) return { created: true };
         if (response.status === 409 || response.status === 400) {
           if (relational) {
             if (await verifyPhoto(photo[1])) return;

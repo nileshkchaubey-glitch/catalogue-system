@@ -137,3 +137,10 @@
   .shell .entry-workspace .entry-title { font-size: 15px; gap: 6px; }
   .entry-workspace .entry-extra-tools summary small { display: block; }
 }
+
+.active-variant-photo .size-photo-header { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.size-photo-header button { margin-inline-start:auto; min-height:44px; }
+.size-pending { color:#854400; background:#fff2ce; padding:3px 7px; border-radius:6px; width:fit-content; }
+.active-variant-photo .size-photo-drop { background:#f4f6ff; border-color:#827cce; }
+.active-variant-photo .entry-size-photo-control .size-photo-drop button { font-size:14px; color:#4338ca; }
+.active-variant-photo [role="alert"] { display:block; color:#9a3412; margin-block:6px; }

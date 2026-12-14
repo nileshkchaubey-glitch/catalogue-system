@@ -262,8 +262,9 @@ export async function handleAPI(request, bucket) {
    if(!bytes)return error("Photo too large.",413);
    if(bytes[0]!==255||bytes[1]!==216||(bucket.relational&&!jpegBytes(bytes)))return error("Choose a JPEG photo.",422);
    const digest=await sha256Hex(bytes);
-   await bucket.put("catalog-studio/photos/"+digest,bytes,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"image/jpeg"}});
-   return Response.json({photo:"/api/photos/"+digest});
+   const stored = await bucket.put("catalog-studio/photos/"+digest,bytes,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:"image/jpeg"}});
+   return Response.json({photo:"/api/photos/"+digest,
+     ...(request.headers.get("X-Size-Photo")==="1" ? {created:stored?.created===true} : {})});
   }
   if (urlPattern.test(url.pathname) && request.method === "GET") {
     const asset = await bucket.get(

@@ -5,6 +5,11 @@ export function confirmAction(message:string):Promise<boolean>{
 export function chooseEntryExit():Promise<"edit"|"discard"|"keep">{
  return decide("Your product entry has unsaved changes. Keep a private recovery draft for later, keep editing (and use Save Draft or Save & Next), or discard this entry.",[{label:"Keep editing",value:"edit"},{label:"Discard",value:"discard"},{label:"Keep for later",value:"keep"}],"edit");
 }
+export function chooseProductExit():Promise<"edit"|"discard"|"save"> {
+  return decide("You have unsaved edits. Save Draft saves the changes and sets edited sizes to Draft. Discard keeps the last saved product.", [
+    {label:"Keep Editing",value:"edit"}, {label:"Discard",value:"discard"}, {label:"Save Draft",value:"save"},
+  ], "edit");
+}
 function decide<T>(message:string,choices:{label:string;value:T}[],cancelValue:T):Promise<T>{
  if(document.querySelector('dialog[data-confirm]'))return Promise.resolve(cancelValue);
  return new Promise(resolve=>{

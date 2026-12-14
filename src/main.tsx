@@ -48,7 +48,7 @@ import { FamilyForm } from "./family";
 import { CollectionBuilder } from "./collection-builder";
 import { saveCollectionOrder, deleteCollectionDraft, publishCollectionDraft, saveCollectionDraft } from "../shared/collection-order.mjs";
 import { Snapshot } from "./snapshot";
-import { confirmAction, chooseEntryExit } from "./confirm";
+import { confirmAction, chooseEntryExit, chooseProductExit } from "./confirm";
 import { nextInQueue } from "./features/complete-queue";
 import { SessionBoundary } from "./session";
 import type { OwnerProfile } from "./session";
@@ -219,6 +219,7 @@ function App({ profile, signOut, checkSession }: {
   const orderedDepartments = departmentNames(departments, data.departmentOrder);
   const [lastAddedId, setLastAddedId] = useState("");
   const productForm = useRef<HTMLFormElement>(null);
+  const saveProductDraft = useRef<() => void>(null);
   const directorySearch = useRef<HTMLInputElement>(null);
   function clearSearch() {
     Q("");
@@ -351,7 +352,14 @@ function App({ profile, signOut, checkSession }: {
     const dirty = !!dlg.querySelector('[data-dirty="true"]');
     closePending.current=true;
     try {
-      if(dirty && modal?.kind==="fast-entry" && modal.photoFiles){
+      if (dirty && modal?.kind === "product") {
+        const choice = await chooseProductExit();
+        if (choice === "save") {
+          saveProductDraft.current?.();
+          return;
+        }
+        if (choice !== "discard") return;
+      } else if(dirty && modal?.kind==="fast-entry" && modal.photoFiles){
         if(!await confirmAction("This browser could not store the latest photo entry changes. Close and lose those unsaved changes?"))return;
       }else if(dirty&&modal?.kind==="fast-entry"){
         const choice=await chooseEntryExit();
@@ -1051,6 +1059,7 @@ function App({ profile, signOut, checkSession }: {
           )}
           {modal.kind === "product" && (
             <FamilyForm
+              saveDraft={saveProductDraft}
               key={modal.family?.id ?? "new"}
               formRef={productForm}
               profileId={profile.id}

@@ -49,3 +49,10 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Dashboard, Rates, Customers and Send use the updated controls. Send describes whether approved selling rates are included.
 - Dell hosted build and typecheck passed. 26 scoped unit tests and 34 browser scenarios passed across runs with synthetic data. An initial Chromium navigation timeout passed in isolation. The dashboard layout was corrected and retested. Checked 320 to 1500 px, keyboard, accessibility, photo drop, bulk actions and a 10,000-product fixture.
 - Next step is owner approval for merge and release, with the full test suite before release.
+
+## Size photos in Edit product (PR #18, in review)
+- One size panel switches by variant ID. Drop, Browse photo and cropping stage a local preview. Esc collapses the active panel first. Keep Editing preserves previews. Discard releases them. Save Draft saves edited sizes as Draft, leaving untouched sizes alone.
+- Save checks the form, uploads pending JPEGs and writes through the existing owner and revision checks. Retry reuses verified uploads. A lost upload response triggers a private read and SHA-256 check. The editor never deletes stored photos.
+- Failed upload receipts and dry-run safeguards are documented in [Size photo cleanup](SIZE-PHOTO-CLEANUP.md). Live inventory and removal were not run. No new dependencies or migration.
+- Dell hosted build, 46 scoped unit and security checks, and 9 browser scenarios passed across runs. At 1366 and 390 px, four same-filename images stayed separate through discard, forced upload and record failures, retry and reopen. A lost upload response also recovered without another Storage write.
+- No merge, release or production data changes. Worker 25 remains live.

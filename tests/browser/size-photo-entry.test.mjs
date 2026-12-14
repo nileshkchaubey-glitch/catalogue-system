@@ -69,13 +69,16 @@ test("Fast Entry size photos survive recovery and replacement without leaking to
    const selectedSize=el(".active-variant-photo .entry-variant-photo img");
    await waitFor(()=>page.evaluate(selectedSize+"?.getAttribute('src') !== "+JSON.stringify(replacement)),"adjusted size thumbnail");
    const edited=await page.evaluate(selectedSize+".getAttribute('src')");
-   assert.match(edited,/^\/api\/photos\/[a-f0-9]{64}$/);
+   assert.match(edited,/^blob:/);
    await page.click(el(".variant-picker button:nth-child(2)"));
    assert.equal(await page.evaluate(selectedSize+".getAttribute('src')"),second,"another size keeps its own photo");
    await page.click(button("Save product"));
    await page.click(button("Confirm"));
    await waitFor(async()=>!await page.visible(dialog),"edited product saved");
-   assert.deepEqual(app.rows.get(owner.id).document.families.find(f=>f.name===name).variants.map(v=>v.overridePhoto),[edited,second]);
+   const savedRefs=app.rows.get(owner.id).document.families.find(f=>f.name===name).variants.map(v=>v.overridePhoto);
+   assert.equal(savedRefs[1],second);
+   assert.match(savedRefs[0],/^\/api\/photos\/[a-f0-9]{64}$/);
+   assert.notEqual(savedRefs[0],replacement);
    assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
   }finally{await page.close()}
  }
