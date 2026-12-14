@@ -99,3 +99,16 @@ test("readiness, unit-specific rates, missing values and real collection photos"
   assert.equal(productPhoto(fixture.families[1]), "variant-b");
   assert.deepEqual(collectionTiles(fixture), [{name:"Restaurant",count:2,ready:3,photo:"main-a"},{name:"Empty",count:0,ready:0,photo:""}]);
 });
+
+test("brand filters use only that brand for issues and readiness and keep the full record for edits", () => {
+  const family = {...fixture.families[0], variants: [
+    {...fixture.families[0].variants[0], brand:"First"},
+    {...fixture.families[0].variants[1], brand:"Second",rate:""},
+  ]};
+  const view = filters => catalogueView({...fixture,families:[family]}, filters);
+  assert.deepEqual(view({brand:"brand:first",issue:"missing-rate"}), []);
+  assert.deepEqual(view({brand:"brand:first",issue:"draft"}), []);
+  assert.equal(view({brand:"brand:first",readiness:"ready"})[0], family);
+  assert.equal(view({brand:"brand:second",issue:"missing-rate"})[0], family);
+  assert.equal(view({readiness:"partial"})[0], family);
+});

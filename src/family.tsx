@@ -7,7 +7,8 @@ import { useEntryFieldFeedback } from "./features/product-entry/field-feedback";
 import { EntryPreview, VariantImage } from "./features/product-entry/EntryPreview";
 import { SizePhotoControl } from "./features/product-entry/SizePhotoControl";
 import { isPrivatePhoto, SavedPhotoEdit } from "./features/product-entry/SavedPhotoEdit";
-import { useSizePhotoUpload } from "./features/product-entry/size-photo-upload";
+import { usePendingSizePhotos } from "./features/product-entry/pending-size-photos";
+import { useEditorBack } from "./features/product-entry/use-editor-back";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
@@ -16,9 +17,10 @@ import { duplicateVariant } from "./product-actions";
 import { MoreMenu } from "./ui";
 import { MobileSectionNav } from "./mobile-section-nav";
 import { belowCost, belowCostMessage, markedUp, normalizeRate, validPrice } from "./pricing";
-import { useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
-import { Plus } from "lucide-react";
+import { EntryCollections } from "./features/product-entry/EntryCollections";
+import { Plus, Package, Tags } from "lucide-react";
 import { departmentOf, english, fullCatalog, money } from "./model";
 import type { Family, Variant, Workspace } from "./model";
 import { sellingUnits } from "../shared/units.mjs";
@@ -51,6 +53,7 @@ export function FamilyForm({
   selectedCollection,
   profileId,
   cancel,
+  saveDraft,
   onSave,
 }: {
   formRef: Ref<HTMLFormElement>;
@@ -66,6 +69,7 @@ export function FamilyForm({
   selectedCollection?: string;
   profileId: string;
   cancel: () => void;
+  saveDraft: Ref<() => void>;
   onSave: (f: Family, tree: Workspace["departments"], groups: string[], order: string[]) => Promise<void>;
 }) {
   const [original] = useState(() => ({ family: copy ? undefined : initial, tree, groups: initialGroups }));
@@ -100,12 +104,25 @@ export function FamilyForm({
   const variantIndex = f.variants.findIndex(item => item.id === v.id);
   const copiedVariant = copy || copiedVariantIds.includes(v.id);
   const savedVariant = original.family?.variants.some(item => item.id === v.id);
-  const media = effectiveMedia(f,v);
+  const photos = usePendingSizePhotos(profileId);
+  const [panel, showPanel] = useState<"inline"|"active"|"closed">("inline");
+  const pending = photos.files.get(v.id);
+  const checking = photos.checks.size > 0;
+  const projected = photos.project(f);
+  const projectedSize = projected.variants[variantIndex];
+  const media = effectiveMedia(projected, projectedSize);
+  const missing = readyMissing(projected, projectedSize);
+  function chooseVariant(id:string) {
+    select(id);
+    showPanel("active");
+  }
   const department = departmentOf(departments, f.category);
   const suggestedRate = markedUp(v.purchase, markup);
-  const dirty = departments !== original.tree || groups !== original.groups ||
+  const dirty = photos.files.size > 0 || checking || departments !== original.tree || groups !== original.groups ||
     (!!adding && !!(newName || firstCategory)) ||
     JSON.stringify(f) !== JSON.stringify(original.family);
+
+  useEditorBack(dirty, cancel);
 
   function create() {
     taxonomyFeedback.revealAll();
@@ -150,7 +167,7 @@ export function FamilyForm({
     const draft = duplicateVariant(v, f.variants);
     set({ ...f, variants: [...f.variants.slice(0, variantIndex + 1), draft, ...f.variants.slice(variantIndex + 1)] });
     setCopiedVariantIds(ids => [...ids, draft.id]);
-    select(draft.id);
+    chooseVariant(draft.id);
   }
   function moveSize(offset: number) {
     const variants = [...f.variants];
@@ -162,6 +179,7 @@ export function FamilyForm({
     if (!await confirmAction(records && savedVariant
       ? "Archive this variant when you save? It will leave the active product and can be restored later. Confirmed quotations retain their original details."
       : "Remove this variant when you save? Confirmed quotations retain their original details.")) return;
+    photos.clear(v.id);
     const variants = f.variants.filter(item => item.id !== v.id);
     set({ ...f, variants });
     select(variants[Math.min(variantIndex, variants.length - 1)].id);
@@ -171,24 +189,28 @@ export function FamilyForm({
       ...old, variants: old.variants.map(item => item.id === variantId ? { ...item, overridePhoto } : item),
     }));
   }
-  const sizeUpload = useSizePhotoUpload(profileId, B, setSizePhoto);
   async function removeSizePhoto(variantId: string) {
     if (!await confirmAction("Use the inherited photo for this size? A size without a photo returns to Draft.")) return;
     setSizePhoto(variantId, "");
-    sizeUpload.clear(variantId);
+    photos.clear(variantId);
   }
-  const photoStatus = sizeUpload.status?.id === v.id ? sizeUpload.status : undefined;
   const setBrandPhotos = (brandImages: Family["brandImages"]) => set(old => updateFamilyPhotos(old, { ...old, brandImages }));
   const saving = useRef(false);
-  async function submit() {
+  useImperativeHandle(saveDraft, () => () => void submit(true));
+  async function submit(asDraft = false) {
     if (busy || saving.current) return;
+    if (photos.checks.size) return E("Wait for the photo check to finish, then save.");
     feedback.revealAll();
     if (adding) return E("Finish adding the department, category or collection before saving.");
     if (!department) return E("Choose a department and category.");
     const wasReady = new Set(original.family?.variants.filter(item => item.ready).map(item => item.id) ?? []);
-    const blocked = f.variants.find(item => item.ready && !wasReady.has(item.id) && readyMissing(f, item).length > 0);
-    if (blocked) { select(blocked.id); return E("Before marking " + (blocked.variant || "this size") + " Ready, add: " + readyMissing(f, blocked).join(", ") + "."); }
-    const result = prepareFamily(f, original.family, new Date().toISOString());
+    const originalSizes = new Map(original.family?.variants.map(item => [item.id, item]));
+    const next = asDraft ? {...projected, variants: projected.variants.map(item =>
+      photos.files.has(item.id) || JSON.stringify(originalSizes.get(item.id)) !== JSON.stringify(item)
+        ? {...item, ready:false} : item)} : projected;
+    const blocked = next.variants.find(item => item.ready && !wasReady.has(item.id) && readyMissing(next, item).length > 0);
+    if (blocked) { select(blocked.id); return E("Before marking " + (blocked.variant || "this size") + " Ready, add: " + readyMissing(next, blocked).join(", ") + "."); }
+    const result = prepareFamily(next, original.family, new Date().toISOString());
     if ("error" in result) {
       if (result.variantId) select(result.variantId);
       return E(result.error);
@@ -198,12 +220,14 @@ export function FamilyForm({
     try {
       // Keep the invoking field enabled until the decision closes so native
       // dialog focus restoration can return keyboard users to the editor.
-      if (!await confirmAction("Save product \"" + result.family.name + "\"?")) return;
+      if (!asDraft && !await confirmAction("Save product \"" + result.family.name + "\"?")) return;
       B(true);
+      await photos.upload(result.family);
       await onSave(result.family, departments, groups, departmentOrder);
+      photos.committed(result.family);
       setSavedHere(true);
     } catch (e) {
-      E((e as Error).message);
+      E((e as Error).message + (photos.files.size ? " Photos not saved. Review and retry Save." : ""));
     } finally {
       saving.current = false;
       B(false);
@@ -223,7 +247,7 @@ export function FamilyForm({
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details" tabIndex={-1} aria-label="Basic product information">
-          <h3>Product details</h3>
+          <h3 className="entry-title"><Package size={18} aria-hidden="true" />Product details</h3>
           <label>
             Product name
             <input
@@ -262,7 +286,8 @@ export function FamilyForm({
               {legacyCategoryHint(departments, f.category) && <small className="mrp-warning">{legacyCategoryHint(departments, f.category)}</small>}
             </label>
           </div>
-          <details className="fold">
+          <EntryCollections choices={groups} selected={f.collections} change={collections => set({ ...f, collections })} />
+          <details className="fold entry-create-master">
             <summary>Add a department, category or collection</summary>
             <div className="pills">
               {(["Department", "Category", "Collection"] as const).map((kind) => (
@@ -310,42 +335,16 @@ export function FamilyForm({
             <EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/>
           </details>
         </div></div>
-        <div className="fields" role="group" aria-label="Product collections">
-        <details className="fold">
-          <summary>
-            Buyer collections <small>{f.collections.length} selected</small>
-          </summary>
-          <div className="checks">
-            {groups.map((g) => (
-              <label key={g} className="check">
-                <input
-                  type="checkbox"
-                  checked={f.collections.includes(g)}
-                  onChange={(e) =>
-                    set({
-                      ...f,
-                      collections: e.target.checked
-                        ? [...f.collections, g]
-                        : f.collections.filter((k) => k !== g),
-                    })
-                  }
-                />
-                {g}
-              </label>
-            ))}
-          </div>
-        </details>
-        </div>
         <section className="sizebox family-variants" tabIndex={-1} aria-label="Product variants">
           <header>
-            <h3>Brands, sizes and rates</h3>
+            <h3 className="entry-title"><Tags size={18} aria-hidden="true" />Brands, sizes and rates</h3>
             <button
               className="link"
               type="button"
               onClick={() => {
                 const item = newVariant(v.unit);
                 set({ ...f, variants: [...f.variants, item] });
-                select(item.id);
+                chooseVariant(item.id);
               }}
             >
               <Plus size={15} />
@@ -360,9 +359,9 @@ export function FamilyForm({
                   type="button"
                   aria-pressed={item.id === v.id}
                   key={item.id}
-                  onClick={() => select(item.id)}
+                  onClick={() => chooseVariant(item.id)}
                 >
-                  <VariantImage product={f} variant={item}/><span className="variant-picker-info"><b>{[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small>{item.unit} · {item.rate?money(item.rate):"Rate pending"}</small><small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
+                  <VariantImage product={f} variant={item} pending={photos.files.get(item.id)?.url}/><span className="variant-picker-info"><b>{[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small>{item.unit} · {item.rate?money(item.rate):"Rate pending"}</small>{photos.files.has(item.id) && <small className="size-pending">Not saved</small>}<small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
                 </button>
               ))}
             </div>
@@ -379,21 +378,38 @@ export function FamilyForm({
             ]} />
           </div>
           <section className="active-variant-photo" aria-label="Selected size photo">
-            <SizePhotoControl key={v.id} product={f} variant={v} label="selected size" disabled={busy}
-              onFiles={files => { if (!busy && !saving.current) void sizeUpload.upload(v.id, files[0]); }}
-              changeLabel={v.overridePhoto ? "Replace photo" : "Add photo"}
-              reject={warning => sizeUpload.report(v.id, warning)}
-              edit={isPrivatePhoto(v.overridePhoto) ? () => setEditingPhoto({ id: v.id, ref: v.overridePhoto }) : undefined}
-              remove={v.overridePhoto ? () => void removeSizePhoto(v.id) : undefined}>
-              {photoStatus && <small role={photoStatus.failed ? "alert" : "status"}>{photoStatus.message}</small>}
-              {photoStatus?.failed && sizeUpload.canRetry(v.id) && <button type="button" className="secondary" onClick={() => sizeUpload.retry(v.id)} disabled={busy}>Retry upload</button>}
-            </SizePhotoControl>
-            {v.brand?.trim() && <BrandGallery key={v.id} brands={f.variants.map(item => item.brand ?? "")} sets={f.brandImages}
-              profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos} preferred={v.brand}/>}
+            <div className="size-photo-header">
+              <strong>Size photo</strong>
+              {pending && <small className="size-pending" role="status">Not saved</small>}
+              <button type="button" className="link" aria-expanded={panel !== "closed"}
+                data-dialog-back={panel === "active" ? "" : undefined}
+                onClick={() => showPanel(panel === "closed" ? "active" : "closed")}>
+                {panel === "closed" ? "Show photo" : "Hide photo"}
+              </button>
+            </div>
+            {panel !== "closed" && <div onFocus={() => showPanel("active")}>
+              <SizePhotoControl product={f} variant={v} label="selected size" disabled={busy} browseOnly pending={pending?.url}
+                onFiles={files => {
+                  if (!busy && !saving.current) {
+                    E("");
+                    showPanel("active");
+                    void photos.stage(v.id, files[0]);
+                  }
+                }}
+                reject={message => photos.setWarning({id:v.id,message})}
+                edit={!pending && isPrivatePhoto(v.overridePhoto) ? () => setEditingPhoto({ id:v.id, ref:v.overridePhoto }) : undefined}
+                remove={!pending && v.overridePhoto ? () => void removeSizePhoto(v.id) : undefined}>
+                {pending && <button type="button" className="secondary" onClick={() => photos.clear(v.id)}>Undo photo</button>}
+              </SizePhotoControl>
+              {photos.checks.has(v.id) && <small role="status">Checking photo…</small>}
+              {photos.warning?.id === v.id && <small role="alert">{photos.warning.message}</small>}
+            </div>}
           </section>
+          {v.brand?.trim() && <BrandGallery key={v.id} brands={f.variants.map(item => item.brand ?? "")} sets={f.brandImages}
+            profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos} preferred={v.brand}/>}
           {copiedVariant && !copy && <p className="muted">Size copied as Draft. Shared product and brand photos can still apply. Review readiness after saving.</p>}
-          <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
-          <div className="pair">
+          <div className="entry-identity">
+            <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
             <label>
               Size or variant
               <input
@@ -419,15 +435,6 @@ export function FamilyForm({
               </select>
             </label>
           </div>
-          <div className="pair">
-            <label>SKU <small>Optional</small><input maxLength={64} aria-invalid={!!v.sku && !validSku(v.sku)} data-field-state={!v.sku?"optional":validSku(v.sku)?"filled":"invalid"} value={v.sku ?? ""}
-              onChange={event => patchVariant(v.id, { sku: event.target.value || undefined })} /></label>
-            {v.unit !== "Piece" && <label>Verified pieces per {v.unit.toLowerCase()} <small>Optional</small>
-              <input type="number" min={1} max={999999} step={1} value={v.piecesPerUnit ?? ""}
-                onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
-            </label>}
-          </div>
-          <PackingFields key={"packing-"+v.id} value={v} onChange={next=>patchVariant(v.id,next)} label="selected variant"/>
           <div className="entry-price-fields"><label>
               Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
               <input
@@ -449,7 +456,7 @@ export function FamilyForm({
           <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
           {belowCost(v.rate,v.purchase)&&<p className="mrp-warning">{belowCostMessage}</p>}
-          <label className="check"><input type="checkbox" checked={v.askForQuote===true} onChange={e=>patchVariant(v.id,{askForQuote:e.target.checked?true:undefined})}/> Ask for quote (no rate shown; buyer asks for the rate)</label>
+          <label className="check"><input type="checkbox" name="askForQuote" checked={v.askForQuote===true} onChange={e=>patchVariant(v.id,{askForQuote:e.target.checked?true:undefined})}/> Ask for quote when no rate is listed</label>
           {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
             <summary>Calculate selling price</summary>
@@ -466,22 +473,32 @@ export function FamilyForm({
               {suggestedRate ? `Use ${money(suggestedRate)} as selling price` : "Use calculated selling price"}
             </button>
           </details>
+          <div className="pair">
+            <label>SKU <small>Optional</small><input maxLength={64} aria-invalid={!!v.sku && !validSku(v.sku)} data-field-state={!v.sku?"optional":validSku(v.sku)?"filled":"invalid"} value={v.sku ?? ""}
+              onChange={event => patchVariant(v.id, { sku: event.target.value || undefined })} /></label>
+            {v.unit !== "Piece" && <label>Verified pieces per {v.unit.toLowerCase()} <small>Optional</small>
+              <input type="number" min={1} max={999999} step={1} value={v.piecesPerUnit ?? ""}
+                onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
+            </label>}
+          </div>
+          <PackingFields key={"packing-"+v.id} value={v} onChange={next=>patchVariant(v.id,next)} label="selected variant"/>
           {readyVariantId && (
             <p className="muted" data-tone={media.photo?"pending":"missing"}>{media.photo
               ? labels.readiness.check
               : labels.readiness.photoRequired}</p>
           )}
-          {!v.ready && readyMissing(f, v).length > 0 && (
-            <div className="ready-checklist" role="note"><strong>Before marking Ready, add:</strong>
-              <ul>{readyMissing(f, v).map(item => <li key={item}>{item}</li>)}</ul></div>
+          {!v.ready && missing.length > 0 && (
+            <div className="ready-checklist" role="note" tabIndex={-1} data-dialog-focus={readyVariantId ? "" : undefined}>
+              <strong>{v.variant || "This size"} needs the following before it can be marked Ready</strong>
+              <ul>{missing.map(item => <li key={item}>{item}</li>)}</ul></div>
           )}
-          {needsReadyReview(f, v) && <p className="mrp-warning">Needs review: this Ready size is missing {readyMissing(f, v).join(", ").toLowerCase()}.</p>}
+          {needsReadyReview(projected, projectedSize) && <p className="mrp-warning">Needs review: this Ready size is missing {missing.join(", ").toLowerCase()}.</p>}
           <label className="check">
             <input
               type="checkbox"
               data-dialog-focus={readyVariantId ? "" : undefined}
               checked={v.ready}
-              disabled={copiedVariant || (!v.ready && readyMissing(f, v).length > 0)}
+              disabled={copiedVariant || (!v.ready && missing.length > 0)}
               onChange={(e) => patchVariant(v.id, { ready: e.target.checked })}
             />
             {labels.readiness.attest}
@@ -491,7 +508,7 @@ export function FamilyForm({
           profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos}/>}
       </fieldset>
       {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
-        apply={ref => setSizePhoto(editingPhoto.id, ref)}/>}
+        stage={image => photos.stage(editingPhoto.id, new File([image], "adjusted.jpg", {type:"image/jpeg"}), true)}/>}
       {error && <p role="alert">{error}</p>}
       <footer className="entry-savebar">
         <small>{f.variants.length} {f.variants.length===1?"variant":"variants"} · {f.variants.filter(item=>item.ready).length} ready</small>
@@ -503,7 +520,7 @@ export function FamilyForm({
         >
           Cancel
         </button>
-        <button type="button" className="primary" disabled={busy} onClick={() => void submit()}>
+        <button type="button" className="primary" aria-keyshortcuts="Control+s Meta+s" disabled={busy || checking} onClick={() => void submit()}>
           {busy ? "Working…" : "Save product"}
         </button>
       </footer>

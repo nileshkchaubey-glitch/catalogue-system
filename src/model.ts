@@ -155,15 +155,16 @@ export async function uploadImage(file: File, profileId: string) {
   return uploadPreparedPhoto((await preparePhoto(file)).image, profileId);
 }
 
-export async function uploadPreparedPhoto(bytes: Blob, profileId: string): Promise<string> {
+export async function uploadPreparedPhoto(bytes: Blob, profileId: string, receipt?: (photo:string, created:boolean)=>void): Promise<string> {
   const res = await fetch("/api/photos", {
     method: "POST",
-    headers: { "Content-Type": "image/jpeg", "X-Owner-Profile": profileId },
+    headers: { "Content-Type": "image/jpeg", "X-Owner-Profile": profileId, ...(receipt ? {"X-Size-Photo":"1"} : {}) },
     body: bytes,
   });
   if (!res.ok) throw Error("Photo upload failed. Retry the selected file.");
-  const { photo } = await res.json();
+  const { photo, created } = await res.json();
   if (typeof photo !== "string" || !/^\/api\/photos\/[a-f0-9]{64}$/.test(photo))
     throw Error("Photo upload did not return a valid reference.");
+  receipt?.(photo, created === true);
   return photo;
 }

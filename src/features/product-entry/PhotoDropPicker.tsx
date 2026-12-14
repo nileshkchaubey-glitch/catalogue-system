@@ -14,11 +14,12 @@ const useTouchPicker = () => useSyncExternalStore(subscribePicker, () => matchMe
 
 /** The drop region is explicit. Other drags retain their normal behavior. */
 export function PhotoDropPicker({
-  onFiles, disabled, multiple = false, limit, reject, galleryLabel = "Choose photos",
+  onFiles, disabled, browseOnly = false, multiple = false, limit, reject, galleryLabel = "Choose photos",
   cameraLabel = "Take photo", inputLabel = "Choose gallery photos", buttonLabel, dropLabel, clipboard = false,
 }: {
   onFiles: (files: File[]) => void;
   disabled?: boolean;
+  browseOnly?: boolean;
   multiple?: boolean;
   limit?: number;
   reject?: (message: string) => void;
@@ -37,7 +38,7 @@ export function PhotoDropPicker({
   const hint = useId();
   const canReadClipboard = clipboard && typeof navigator.clipboard?.read === "function";
   const touch = useTouchPicker();
-  const browse = touch ? galleryLabel : multiple ? "Browse photos" : "Browse photo";
+  const browse = touch && !browseOnly ? galleryLabel : multiple ? "Browse photos" : "Browse photo";
 
   function pick(files: File[]) {
     if (disabled || files.length === 0) return;
@@ -112,7 +113,7 @@ export function PhotoDropPicker({
     return Array.from(event.dataTransfer.types).includes("Files");
   }
 
-  return <div className="upload photo-drop-picker" data-file-hover={over && !disabled}
+  return <div className={"upload photo-drop-picker" + (browseOnly ? " size-photo-drop" : "")} data-file-hover={over && !disabled}
     role={clipboard ? "group" : undefined} aria-label={clipboard ? "Photo input" : undefined}
     tabIndex={clipboard && !disabled ? 0 : undefined} aria-describedby={clipboard ? hint : undefined}
     onPaste={clipboard ? paste : undefined}
@@ -133,10 +134,10 @@ export function PhotoDropPicker({
       pick(Array.from(event.dataTransfer.files));
     }}>
     <input hidden ref={galleryInput} type="file" accept={photoFormats.join(",")} multiple={multiple} aria-label={inputLabel} disabled={disabled} onChange={picked}/>
-    <input hidden ref={cameraInput} type="file" accept="image/*" capture="environment" aria-label="Rear camera photo" disabled={disabled} onChange={picked}/>
+    {!browseOnly && <input hidden ref={cameraInput} type="file" accept="image/*" capture="environment" aria-label="Rear camera photo" disabled={disabled} onChange={picked}/>}
     <div className="photo-drop-heading"><ImagePlus size={18} aria-hidden="true"/><strong>{dropLabel ?? (multiple ? "Drop photos here" : "Drop photo here")}</strong></div>
     <div className="photo-drop-buttons">
-      <button type="button" className="secondary photo-camera-button" disabled={disabled} onClick={() => cameraInput.current?.click()}><Camera size={16} aria-hidden="true"/>{cameraLabel}</button>
+      {!browseOnly && <button type="button" className="secondary photo-camera-button" disabled={disabled} onClick={() => cameraInput.current?.click()}><Camera size={16} aria-hidden="true"/>{cameraLabel}</button>}
       <button type="button" className="secondary photo-browse-button" aria-describedby={hint} aria-label={buttonLabel && (touch ? buttonLabel : browse + " · " + buttonLabel)} disabled={disabled} onClick={() => galleryInput.current?.click()}>
         <Images size={16} aria-hidden="true"/>{browse}
       </button>

@@ -11,7 +11,8 @@ import { EntryPreview } from "./EntryPreview";
 import { SizePhotoControl } from "./SizePhotoControl";
 import { isPrivatePhoto, SavedPhotoEdit } from "./SavedPhotoEdit";
 import { useSizePhotoUpload } from "./size-photo-upload";
-import { Copy, Trash2, Plus } from "lucide-react";
+import { EntryCollections } from "./EntryCollections";
+import { Copy, Trash2, Plus, Package, Tags } from "lucide-react";
 import { BrandGallery } from "./BrandGallery";
 import { confirmAction } from "../../confirm";
 import { departmentNames, departmentOf } from "../../model";
@@ -187,27 +188,30 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         sizeUpload.clear();setBrandRow("");setDraft(recovered); setRecoveryStamp(recovery.savedAt); setUnit(recovered.rows[0]?.unit ?? "Piece"); setDirty(true); setPaste("");
       }}>Restore saved private entry</button>}
       <div className="entry-top"><section className="sizebox product-details" aria-label="Product details">
-        <div className="pair">
-          <label>Department<select value={department} onChange={e => patch({ category: firstPickableCategory(workspace.departments, e.target.value) })}>
-            {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
-          <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
-            {pickableCategories(workspace.departments, department, draft.category).map(c => <option key={c}>{c}</option>)}</select>{legacyCategoryHint(workspace.departments, draft.category) && <small className="mrp-warning">{legacyCategoryHint(workspace.departments, draft.category)}</small>}</label>
-        </div>
-        <label>Product name<input enterKeyHint={photo ? "next" : undefined} onKeyDown={event => {
-          if (photo && event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
+        <h3 className="entry-title"><Package size={18} aria-hidden="true" />Product details</h3>
+        <label>Product name<input enterKeyHint="next" onKeyDown={event => {
+          if (event.key === "Enter" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             gridRef.current?.querySelector<HTMLInputElement>('input[data-field="size"]')?.focus();
           }
         }} required {...feedback.field("name", draft.name, true)} placeholder="Enter product name" aria-describedby={matchMessage ? matchHint : undefined} ref={nameRef} data-dialog-focus={finePointer ? "" : undefined} maxLength={100} value={draft.name} onChange={e => patch({ name: e.target.value })} /></label>
         <NameSuggestion name={draft.name} brands={draft.rows.map(r=>r.brand??"")} apply={name=>patch({name})} disabled={busy}/>
         {matchMessage && <p id={matchHint} className="muted" role="status">{matchMessage}</p>}
+        <div className="pair">
+          <label>Department<select value={department} onChange={e => patch({ category: firstPickableCategory(workspace.departments, e.target.value) })}>
+            {departmentNames(workspace.departments, workspace.departmentOrder).map(d => <option key={d}>{d}</option>)}</select></label>
+          <label>Category<select value={draft.category} onChange={e => patch({ category: e.target.value })}>
+            {pickableCategories(workspace.departments, department, draft.category).map(c => <option key={c}>{c}</option>)}</select>{legacyCategoryHint(workspace.departments, draft.category) && <small className="mrp-warning">{legacyCategoryHint(workspace.departments, draft.category)}</small>}</label>
+        </div>
+        <EntryCollections key={entryVersion} choices={workspace.collections} selected={draft.collections}
+          suggestions={collectionSuggestions} change={collections => patch({collections})} />
       </section>{!photo && <div className="entry-photo-stack fast-entry-shared">
         <Gallery key={entryVersion} profileId={profileId} pictures={[draft.photo, ...draft.gallery].filter(Boolean)}
-          change={([photo = "", ...gallery]) => patch({ photo, gallery })} busy={busy} setBusy={setBusy} heading="Photos" clipboard/>
+          change={([photo = "", ...gallery]) => patch({ photo, gallery })} busy={busy} setBusy={setBusy} heading="Shared photos" clipboard/>
       </div>}</div>
       {photoPanel}
       <section className="sizebox entry-pricing">
-        <header><h3>Sizes & pricing</h3><small>INR per selling unit</small></header>
+        <header><h3 className="entry-title"><Tags size={18} aria-hidden="true" />Sizes & pricing</h3><small>INR per selling unit</small></header>
         {preset && <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist>}
         <div ref={gridRef} className="fast-entry-grid" role="group" aria-label="Variant rows" onKeyDown={event=>{
           if(event.key!=="Enter"||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.nativeEvent.isComposing||!(event.target instanceof HTMLInputElement))return;
@@ -240,13 +244,13 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
             return <div className="fast-entry-row" key={r.id} data-row-id={r.id}>
             <label><span className="entry-cell-label">Size {i+1}</span><input aria-label={"Size"+" for variant "+(i+1)} data-field="size" enterKeyHint="next" {...feedback.field(r.id, r.variant, draft.rows.length>1)} placeholder="Size" maxLength={100} list={preset ? "entry-size-presets" : undefined} value={r.variant} onChange={e => rowPatch(r.id,{variant:e.target.value})}/></label>
             <label><span className="entry-cell-label">Unit</span><select data-field="unit" aria-label={"Unit for variant "+(i+1)} value={r.unit} onChange={e => rowPatch(r.id,{unit:e.target.value as SellingUnit})}>{sellingUnits.map(u => <option key={u}>{u}</option>)}</select></label>
-            <label><span className="entry-cell-label">Selling price</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" onBlur={e => { const c = cleanPriceInput(e.target.value); if (c !== e.target.value) rowPatch(r.id, {rate: c}); }} data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
+            <label><span className="entry-cell-label">Rate (₹)</span><input aria-label={"Selling rate"+" for variant "+(i+1)} data-field="rate" onBlur={e => { const c = cleanPriceInput(e.target.value); if (c !== e.target.value) rowPatch(r.id, {rate: c}); }} data-field-state={r.rate.trim()?(validPrice(r.rate)?"filled":"invalid"):"optional"} placeholder="Pending" enterKeyHint="next" inputMode="decimal" value={r.rate} onChange={e => rowPatch(r.id,{rate:e.target.value})}/></label>
             {photo ? <details className="entry-size-photo-fold" data-error={status?.failed || undefined}>
               <summary>{status?.failed ? "Check size photo" : queued || r.overridePhoto ? "Size photo added" : "Size photo"}</summary>
               {sizePhoto}
             </details> : sizePhoto}
             <details className="entry-variant-more">
-              <summary>{r.brand?.trim() ? `More details · ${r.brand.trim()}` : "More details"}</summary>
+              <summary>{r.brand?.trim() ? `More details · ${r.brand.trim()}` : "More details"}{!photo && <small>Brand, cost, MRP, SKU & packing</small>}</summary>
               <div className="entry-variant-fields">
             <label><span className="entry-cell-label">Brand <small>Optional</small></span><input aria-label={"Brand"+" for variant "+(i+1)} data-field="brand" enterKeyHint="next" maxLength={100} value={r.brand??""} onChange={event=>rowPatch(r.id,{brand:event.target.value})}/></label>
             <label><span className="entry-cell-label">Purchase cost</span><input aria-label={"Purchase cost"+" for variant "+(i+1)} data-field="purchase" onBlur={e => { const c = cleanPriceInput(e.target.value); if (c !== e.target.value) rowPatch(r.id, {purchase: c}); }} data-field-state={r.purchase.trim()?(validPrice(r.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost" enterKeyHint="next" inputMode="decimal" value={r.purchase} onChange={e => rowPatch(r.id,{purchase:e.target.value})}/></label>
@@ -265,7 +269,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         </div>
         <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>
       </section>
-      <details className="fold entry-extra-tools"><summary>Entry tools</summary>
+      <details className="fold entry-extra-tools"><summary>Entry tools <small>{photo ? "Defaults & Excel" : "Defaults, templates & Excel"}</small></summary>
         {preset && <button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>}
         {!photo && <div className="entry-grid-tools"><label>Default selling unit<select value={unit} onChange={e => {
           const selected = e.target.value as SellingUnit;
@@ -294,20 +298,13 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </details>
       {!draft.rows.some(row => row.id === brandRow && row.brand?.trim()) && <BrandGallery brands={draft.rows.map(row=>row.brand??"")} sets={draft.brandImages}
         change={brandImages=>patch({brandImages})} profileId={profileId} busy={busy} setBusy={setBusy}/>}
-      <details className="fold"><summary>Collections ({draft.collections.length})</summary>
-        {[...collectionSuggestions, ...workspace.collections.filter(name => !collectionSuggestions.includes(name))].map(c =>
-          <label className="check" key={c}><input type="checkbox" checked={draft.collections.includes(c)}
-            onChange={e => patch({ collections: e.target.checked ? [...draft.collections,c] : draft.collections.filter(x => x !== c) })}/>
-            <span>{c}{collectionSuggestions.includes(c) && <small className="muted"> (Suggested)</small>}</span>
-          </label>)}
-      </details>
     </fieldset>
     {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
       apply={ref => rowPatch(editingPhoto.id, { overridePhoto: ref })}/>}
     {!photo && issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
     <footer className="entry-savebar">
       {photo && issue && <p className="photo-save-error" role="alert">{issue}</p>}
-      <small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Save as private draft</small>
+      <small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Private draft</small>
       {photo ? <>
         <button type="button" className="link" data-keep-entry disabled={busy || photo.busy} onClick={() => void keepForLater()}>Pause photo entry</button>
         {skipPhoto && <button type="button" className="link" disabled={busy || photo.busy || photo.checkpointBlocked} onClick={skipPhoto}>Skip for now</button>}
@@ -315,7 +312,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
         <button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
         <button type="button" className="secondary" data-keep-entry disabled={busy || (!dirty&&!paste.trim())} onClick={() => void keepForLater()}>Keep for later</button>
       </>}
-      <button type="button" className="secondary" disabled={busy || photo?.busy} onClick={() => void save(false)}>Save Draft</button>
-      <button type="button" className="primary" disabled={busy || photo?.busy} onClick={() => void save(true)}>{busy?"Working…":"Save & Next"}</button></footer>
+      <button type="button" className="secondary" aria-keyshortcuts="Control+s Meta+s" disabled={busy || photo?.busy} onClick={() => void save(false)}>Save Draft</button>
+      <button type="button" className="primary" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={busy || photo?.busy} onClick={() => void save(true)}>{busy?"Working…":"Save & Next"}</button></footer>
   </form>;
 }

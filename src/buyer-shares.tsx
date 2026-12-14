@@ -426,11 +426,12 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         </div>
         <p className="muted share-access-note"><Info size={16} aria-hidden="true"/><span>{isCustomerList
           ? "No rates. Anyone with the active link can open it. The link does not verify identity."
-          : isQuote ? labels.shares.quoteAccess : labels.shares.collectionAccess}</span></p>
+          : isQuote ? labels.shares.quoteAccess : withRates ? "Selling rates included. Anyone with the link can see them until it expires or you revoke it." : labels.shares.collectionAccess}</span></p>
         {recipient && <div className="fields sizebox"><strong>{recipient.name} · number ending {recipient.phone.slice(-4)}</strong>
           <p>{eligibleCount} Ready variants · {savedCount - eligibleCount} excluded (Draft or unavailable)</p>
           <small>Preview the exact saved selection before preparing. Photos and rates are not included in this mode.</small></div>}
         {!isQuote && !isCustomerList && <>
+          <div className="share-inclusions">
           <label className="check share-photo-option">
             <input type="checkbox" checked={withPhotos} disabled={busy} onChange={event => changePhotoMode(event.target.checked)} />
             Include photos
@@ -439,8 +440,9 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
             <input type="checkbox" checked={withRates} disabled={busy} onChange={event => { setIncludeRates(event.target.checked); setPreview(undefined); }} />
             Show approved selling rates
           </label>
-          {withRates && <p className="muted share-photo-note">Only Ready sizes with a selling rate show a price; others show "Ask for rate". Purchase cost and MRP are never shared.</p>}
-          {withPhotos && <p className="muted share-photo-note">Each Ready size needs a saved photo. Up to {maxBuyerPhotos} different photos. Buyers may keep copies even after you revoke the link.</p>}
+          </div>
+          {withRates && <p className="muted share-photo-note">Only Ready sizes with a selling rate show a price. Other sizes show "Ask for rate". Purchase cost and MRP stay private.</p>}
+          {withPhotos && <p className="muted share-photo-note">Each Ready size needs a saved photo. Max {maxBuyerPhotos} photos. Buyers can keep copies after revocation.</p>}
         </>}
         {eligibility && <div className="fields share-selection-summary" aria-label="Selected collection eligibility">
           <strong className="share-collection-name">{selectionId}</strong>
@@ -474,7 +476,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         </div>
       </form>
       {viewed && <section className="fields" aria-label="Buyer preview">
-        <p>{isQuote ? "Priced quotation preview" : withPhotos ? "Rate-free catalogue preview with thumbnails" : "Rate-free catalogue preview"}</p>
+        <p>{isQuote ? "Priced quotation preview" : withRates ? "Catalogue preview with approved selling rates" : withPhotos ? "Rate-free catalogue preview with thumbnails" : "Rate-free catalogue preview"}</p>
         <ShareView snapshot={viewed.payload} />
       </section>}
       {currentLink && <div className="fields prepared-link">

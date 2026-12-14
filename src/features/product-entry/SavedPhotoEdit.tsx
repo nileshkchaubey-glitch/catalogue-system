@@ -5,12 +5,11 @@ import { PhotoAdjustEditor } from "./PhotoAdjustEditor";
 
 export const isPrivatePhoto = (value: string) => /^\/api\/photos\/[a-f0-9]{64}$/.test(value);
 
-export function SavedPhotoEdit({ photo, profileId, close, apply }: {
+export function SavedPhotoEdit({ photo, profileId, close, apply, stage }: {
   photo: string;
   profileId: string;
   close: () => void;
-  apply: (ref: string) => void | Promise<void>;
-}) {
+} & ({stage: (image:Blob) => Promise<void>; apply?:never} | {apply: (ref:string) => void | Promise<void>; stage?:never})) {
   const [source, setSource] = useState<Blob>();
   const [issue, setIssue] = useState("");
   const [attempt, retry] = useState(0);
@@ -47,5 +46,5 @@ export function SavedPhotoEdit({ photo, profileId, close, apply }: {
   </Dialog>;
 
   return <PhotoAdjustEditor source={source} close={close}
-    apply={async result => apply(await uploadPreparedPhoto(result.image, profileId))}/>;
+    apply={async result => stage ? stage(result.image) : apply(await uploadPreparedPhoto(result.image, profileId))}/>;
 }

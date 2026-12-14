@@ -1,3 +1,4 @@
+import { CollectionNames } from "./CollectionNames";
 import {useMemo,useState} from "react";
 import {brandKey} from "../../../shared/brands.mjs";
 import {ImagePlus,Tags,Check,Package,Pencil} from "lucide-react";
@@ -32,7 +33,7 @@ export function ProductBoard({families,workspace,brand,edit,review:reviewProduct
   }, [families]);
   const matchesBrand=(v:Family["variants"][number])=>!brand||(brand===":unbranded"?!brandKey(v.brand):"brand:"+brandKey(v.brand)===brand);
   return <section className="production-board" aria-label="Product production board">
-    <header className="board-intro"><div><h2>Production board</h2><p>Each product appears in its first unfinished step, based on all its variants. Complete its details to move it automatically. Catalogue completeness is separate from buyer visibility. Bulk rate changes follow the brand filter.</p></div></header>
+    <header className="board-intro"><div><h2>Production board</h2><p>Products move to the next step as you finish their sizes. Only Ready sizes reach buyers. Rate changes follow your brand filter.</p></div></header>
     <div className="board-lanes">{lanes.map(({id,label,tone,Icon})=>{
       const items=grouped[id],limit=limits[id]||12;
       return <section className="production-lane" key={id} data-tone={items.length?tone:"neutral"} data-empty={!items.length} aria-label={label}><header><Icon size={18}/><h3>{label}</h3><span>{items.length}</span></header><div className="production-lane-items">
@@ -43,6 +44,7 @@ export function ProductBoard({families,workspace,brand,edit,review:reviewProduct
         return <article key={f.id} className="production-card" data-family-id={f.id} data-selected={selection.has(f.id)}>
           <div className="production-card-top"><label className="board-selection"><input type="checkbox" checked={selection.has(f.id)} onChange={e=>toggleSelection(f.id,e.target.checked)} aria-label={"Select "+f.name}/></label><button className="production-photo" type="button" aria-label={"Open "+f.name} onClick={()=>edit(f, brand ? matching[0]?.id : undefined)}>{photo?<img src={photo} alt="" loading="lazy"/>:<ImagePlus size={24}/>}</button><div><strong>{f.name}</strong><CategoryLabel category={f.category} departments={workspace.departments}/><small>{brand?matching.length+" of "+variants.length:variants.length} {variants.length===1?"variant":"variants"}</small></div></div>
           <VariantSummary name={f.name} variants={matching}/>
+          <CollectionNames names={f.collections}/>
           <div className="production-card-status">{missingPhotos>0&&<span data-tone="missing">{missingPhotos} photo missing</span>}{missingRates>0&&<span data-tone="missing">{missingRates} rate pending</span>}{review>0&&<span data-tone="pending">{review} to review</span>}{id==="ready"&&<span data-tone="success">Complete</span>}</div>
           {variants.length===1&&variants[0].rate&&validPrice(variants[0].rate)&&<small>{money(variants[0].rate)} / {variants[0].unit}</small>}
           <div className="production-card-actions"><button type="button" className="secondary edit-action" aria-label={"Edit "+f.name} onClick={()=>edit(f, brand ? matching[0]?.id : undefined)}><Pencil size={14}/> Edit</button>{id==="rates"&&variants.some(v=>matchesBrand(v)&&(!v.rate||!validPrice(v.rate)))&&<button type="button" className="secondary" onClick={()=>bulkRates(variants.filter(v=>matchesBrand(v)&&(!v.rate||!validPrice(v.rate))).map(v=>v.id))}>Set rates</button>}{id==="review"&&reviewVariant&&<button type="button" className="secondary" onClick={()=>reviewProduct(f,reviewVariant.id)}>Review</button>}<ProductMenu {...productActions} family={f} rates={()=>bulkRates(matching.map(v=>v.id))}/></div>

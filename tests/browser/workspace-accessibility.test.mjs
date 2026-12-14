@@ -40,7 +40,7 @@ for (const mobile of [false, true]) {
       await waitFor(() => page.visible(element(".catalogue-card")), "product catalogue");
       await audit("Products");
       for (const action of ["Manage organization", "Catalogue builder", "Add photos"]) {
-        if (action === "Add photos") await page.click(element(".catalogue-assembly summary"));
+        if (action === "Add photos") await page.click(element(".heading-actions > .more-menu > button:enabled"));
         await page.click(button(action));
         await waitFor(() => page.visible(element("dialog[open]")), action);
         await audit(action);

@@ -82,7 +82,8 @@ export function CustomerForm({
     }
   }
   return (
-    <form ref={formRef} data-working={busy} data-dirty={c !== original} noValidate onSubmit={submit}>
+    <form className="contact-editor" ref={formRef} data-working={busy} data-dirty={c !== original} noValidate onSubmit={submit}>
+      <h3>Contact details</h3>
       <label>
         Customer or business name
         <input
@@ -105,6 +106,7 @@ export function CustomerForm({
             consent: digits(e.target.value) === digits(c.phone) ? c.consent : false })}
         />
       </label>
+      <h3>Business details</h3>
       <label>
         Business type <small>Optional</small>
         <select name="businessType" value={c.businessType ?? ""} data-field-state={c.businessType?"filled":"optional"} onChange={e=>set({...c,businessType:e.target.value})}>
@@ -122,6 +124,7 @@ export function CustomerForm({
           {CUSTOMER_STATUSES.map(status=><option key={status}>{status}</option>)}
         </select>
       </label>
+      <h3>Catalogue sharing</h3>
       <label>
         Preferred collection
         <select
@@ -192,11 +195,10 @@ export function RateForm({
     }
   }
   return (
-    <form data-dirty={clearRate||value!==p.rate||mrp!==(p.mrp??"")} data-working={busy} noValidate onSubmit={submit}>
+    <form className="single-rate-editor" data-dirty={clearRate||value!==p.rate||mrp!==(p.mrp??"")} data-working={busy} noValidate onSubmit={submit}>
       <strong>{p.name}</strong>
       <p>
-        {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · Current rate: {money(p.rate)} per{" "}
-        {p.unit.toLowerCase()}
+        {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · {p.rate ? "Current rate "+money(p.rate)+" per "+p.unit.toLowerCase() : "Rate pending"}
       </p>
       <label>
         New rate per {p.unit.toLowerCase()} (INR) {!p.rate && <small>Optional while the rate is pending</small>}

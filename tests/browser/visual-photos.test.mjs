@@ -37,7 +37,7 @@ test("visual image assignments stage, cancel, save and respect brand and size de
    await page.navigate();await waitFor(()=>page.visible(button("Sign in")),"sign in");
    await page.focus(el("input[name=email]"));await page.type(owner.email);
    await page.focus(el("input[name=password]"));await page.type(owner.password);
-   await page.click(button("Sign in"));await waitFor(()=>page.visible(button("Add photos")),"workspace");
+   await page.click(button("Sign in"));await page.click(button("More"));await waitFor(()=>page.visible(button("Add photos")),"workspace");
    await page.click(button("Add photos"));await waitFor(()=>page.visible(el(".photo-drag-handle")),"private photo list");
    const target=".photo-drop-target:first-child";
    const queueSelected=button("Queue selected photos",target);

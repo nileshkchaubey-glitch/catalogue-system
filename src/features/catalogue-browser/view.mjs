@@ -1,13 +1,21 @@
-import { effectiveMedia as issueMedia } from "../../../shared/brands.mjs";
+import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 import { needsReadyReview } from "../../../shared/ready-gate.mjs";
-// Size-level problems used by the Send page counters.
+
+// Scope indicators to the visible brand. Edits still receive the original family.
+export function brandView(family, brand) {
+  if (!brand) return family;
+  const variants = family.variants.filter(v => brand === ":unbranded"
+    ? !brandKey(v.brand) : "brand:" + brandKey(v.brand) === brand);
+  return {...family, variants};
+}
+
 export function hasIssue(family, issue) {
   if (issue === "draft") return family.variants.some(v => !v.ready);
-  if (issue === "missing-photo") return family.variants.some(v => !issueMedia(family, v).photo);
-  if (issue === "review") return family.variants.some(v => needsReadyReview(family, v) || !v.ready && !!issueMedia(family, v).photo);
+  if (issue === "missing-rate") return family.variants.some(v => !v.rate);
+  if (issue === "missing-photo") return family.variants.some(v => !effectiveMedia(family, v).photo);
+  if (issue === "review") return family.variants.some(v => needsReadyReview(family, v) || !v.ready && !!effectiveMedia(family, v).photo);
   return true;
 }
-import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 // Read-only owner catalogue projection. No persistence, public buyer fields or price changes.
 export function productReadiness(family) {
   const ready = family.variants.filter(v => v.ready === true).length;
@@ -44,9 +52,10 @@ export function catalogueView(workspace, filters = {}) {
     if (filters.department && department !== filters.department) return false;
     if (filters.category && family.category !== filters.category) return false;
     if (filters.collection && filters.collection !== "Full catalog" && !family.collections.includes(filters.collection)) return false;
-    if (filters.readiness && productReadiness(family) !== filters.readiness) return false;
-    if (filters.issue && !hasIssue(family, filters.issue)) return false;
-    const variants = family.variants.filter(v=>!filters.brand || (filters.brand===":unbranded" ? !brandKey(v.brand) : "brand:"+brandKey(v.brand)===filters.brand));
+    const shown = brandView(family, filters.brand);
+    const {variants} = shown;
+    if (filters.readiness && productReadiness(shown) !== filters.readiness) return false;
+    if (filters.issue && !hasIssue(shown, filters.issue)) return false;
     if (!variants.length) return false;
     const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();
     return !query.length || variants.some(variant => {
