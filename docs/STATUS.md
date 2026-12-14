@@ -1,7 +1,7 @@
 # Status
 
-**Live:** Worker 25 (`b27db4fc-ca49-4af2-b570-c47e68def816`), released 13 Dec 2026 from `d821d7d` (PR #17, same tree as merge `361c83f`).
-**Rollback:** Worker 24 (`83ad222f-7a08-4f99-8e74-410c1a611064`), code only. No database migration.
+**Live:** Worker 26 (`2661533d-5515-4dc7-8cff-085d296b0d5a`), released 14 Dec 2026 from `6d6d6f7` (PR #18, same tree as merge `7d7a45c`).
+**Rollback:** Worker 25 (`b27db4fc-ca49-4af2-b570-c47e68def816`), code only. No database migration.
 **Task list:** GitHub issue #14.
 **Released code:** GitHub `main`. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
@@ -40,19 +40,19 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Drop one JPG, PNG or WebP anywhere in the target row. Check the green size highlight. Undo cancels a pending photo. Links and multi-file drops leave rows unchanged. Use Copy image then Ctrl+V for web images.
 - Ctrl+K searches, Enter in search focuses the first result. Arrows move between cells and pages. F2 edits text or opens a dropdown. F8 advances to the next missing photo in filtered results. Alt+P picks a file, Ctrl+Enter adds a product, Ctrl+S reviews edits. F1 opens the shortcut guide.
 - Department and catalogue labels use stable colours. Draft, Ready, Edited and missing photos retain text or icons. No changes to upload APIs, storage or pricing.
-- Dell build/typecheck and 9 scoped tests passed with synthetic data. Includes a 42-size drop, undo, keyboard and save check, plus 1366, 390 and 320 px layouts. Release checks passed with 171 unit tests and a hosted build. The first keyboard test timed out waiting for the Product sheet button after sign-in. All four browser scenarios passed on an unchanged rerun. Worker 25 serves 100% of traffic. On 14 Dec the live HTML, main JS/CSS and ProductGrid JS/CSS matched the tested build by SHA-256. Anonymous workspace access returned 401. Signed-in live verification is pending because the browser connection failed.
+- Dell build/typecheck and 9 scoped tests passed with synthetic data. Includes a 42-size drop, undo, keyboard and save check, plus 1366, 390 and 320 px layouts. Release checks passed with 171 unit tests and a hosted build. The first keyboard test timed out waiting for the Product sheet button after sign-in. All four browser scenarios passed on an unchanged rerun. Worker 25 received 100% of traffic at release. On 14 Dec the live HTML, main JS/CSS and ProductGrid JS/CSS matched the tested build by SHA-256. Anonymous workspace access returned 401. The signed-in check was completed during the next release.
 
-## Product workspace (in review, 14 Dec 2026)
-- Based on main 2cbbdab. Worker 25 remains live. No new dependencies, migration, pricing or storage changes.
+## Product workspace (Worker 26, 14 Dec 2026)
+- PR #18 keeps the existing dependencies, private bucket, permissions and pricing rules.
 - Products shows collection membership and brand-aware issue counts. Use More for imports, photos, catalogue review and advanced tools. Select products to see bulk actions.
 - In New product, Enter after the name moves to Size. Collections apply to all sizes. In More > Review catalogue choose a check, search and review the affected size.
 - Dashboard, Rates, Customers and Send use the updated controls. Send describes whether approved selling rates are included.
 - Dell hosted build and typecheck passed. 26 scoped unit tests and 34 browser scenarios passed across runs with synthetic data. An initial Chromium navigation timeout passed in isolation. The dashboard layout was corrected and retested. Checked 320 to 1500 px, keyboard, accessibility, photo drop, bulk actions and a 10,000-product fixture.
-- Next step is owner approval for merge and release, with the full test suite before release.
+- Release checks passed on Dell with a clean install, 176 tests, hosted build and three focused browser scenarios. Worker 26 serves 100% of traffic. Live HTML and six JS/CSS assets matched the build by SHA-256. Anonymous workspace access returned 401.
 
-## Size photos in Edit product (PR #18, in review)
+## Size photos in Edit product (Worker 26)
 - One size panel switches by variant ID. Drop, Browse photo and cropping stage a local preview. Esc collapses the active panel first. Keep Editing preserves previews. Discard releases them. Save Draft saves edited sizes as Draft, leaving untouched sizes alone.
 - Save checks the form, uploads pending JPEGs and writes through the existing owner and revision checks. Retry reuses verified uploads. A lost upload response triggers a private read and SHA-256 check. The editor never deletes stored photos.
 - Failed upload receipts and dry-run safeguards are documented in [Size photo cleanup](SIZE-PHOTO-CLEANUP.md). Live inventory and removal were not run. No new dependencies or migration.
 - Dell hosted build, 46 scoped unit and security checks, and 9 browser scenarios passed across runs. At 1366 and 390 px, four same-filename images stayed separate through discard, forced upload and record failures, retry and reopen. A lost upload response also recovered without another Storage write.
-- No merge, release or production data changes. Worker 25 remains live.
+- Signed-in Chrome loaded the released bundle. The product count matched before and after the release check. Repeated size selection and switching kept one photo panel. Escape hid it and kept the editor open. Cancel returned to Products without saving. No production data edits, photo cleanup or catalogue publication.
