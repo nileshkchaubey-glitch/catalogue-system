@@ -1,6 +1,6 @@
 import { labels } from "./labels";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import {
   X,
   Ellipsis,
@@ -129,7 +129,7 @@ export function Dialog({
     </dialog>
   );
 }
-type MenuAction = { label: string; run: () => void; disabled?: boolean; danger?: boolean };
+type MenuAction = { group?: string; label: string; run: () => void; disabled?: boolean; danger?: boolean };
 
 export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; name?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -168,7 +168,9 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
     panel.style.translate = `${offset}px`;
     panel.dataset.placement = upwards ? "above" : "below";
     panel.style.maxHeight = `${Math.max(44, upwards ? above : below)}px`;
-    items().at(initialItem.current)?.focus({ preventScroll: true });
+    const first = items().at(initialItem.current);
+    first?.focus({ preventScroll: true });
+    if (first && initialItem.current === -1) panel.scrollTop = panel.scrollHeight;
   }, [open]);
 
   useEffect(() => {
@@ -208,6 +210,7 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
         const current = entries.indexOf(document.activeElement as HTMLButtonElement);
         if (event.key === "Escape") {
           event.preventDefault();
+          event.stopPropagation();
           close(true);
           return;
         }
@@ -225,11 +228,13 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
         event.preventDefault();
         entries[next]?.focus();
       }}>
-      {actions.map(action => <button key={action.label} type="button" role="menuitem" tabIndex={-1}
+      {actions.map(action => <Fragment key={action.label}>
+        {action.group && <span className="menu-group" role="presentation">{action.group}</span>}
+        <button type="button" role="menuitem" tabIndex={-1}
         disabled={action.disabled} data-tone={action.danger ? "danger" : undefined} onClick={() => {
           close(true);
           action.run();
-        }}>{action.label}</button>)}
+        }}>{action.label}</button></Fragment>)}
     </div>}
   </div>;
 }

@@ -15,7 +15,7 @@ test("catalogue workspace tools and AI import fit desktop and mobile; reviewed r
    await page.focus(element("input[name=email]"));await page.type(owner.email);
    await page.focus(element("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));
-   await page.click(element(".catalogue-assembly summary"));
+   await page.click(element(".heading-actions > .more-menu > button:enabled"));
    await waitFor(()=>page.visible(button("AI-assisted import")),"catalogue production actions");
    const layout=async()=>assert.equal(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d&&d.scrollWidth<=d.clientWidth+2&&d.getBoundingClientRect().width<=innerWidth&&document.documentElement.scrollWidth<=innerWidth})()"),true);
    await page.click(button("Add photos"));
@@ -26,12 +26,14 @@ test("catalogue workspace tools and AI import fit desktop and mobile; reviewed r
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"catalogue-qa-image-manager-"+(mobile?"mobile":"desktop")+".png"));
    await page.key("Escape");
    await waitFor(async()=>!await page.visible(element("dialog[open]")),"closed");
+   await page.click(button("More"));
    await page.click(button("Review catalogue"));
    await waitFor(()=>page.visible(element(".health-overview")),"health metrics");
    assert.equal(await page.evaluate("document.querySelectorAll('.health-metric').length"),3);
    await layout(); if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"catalogue-qa-health-"+(mobile?"mobile":"desktop")+".png"));
    await page.key("Escape");
    await waitFor(async()=>!await page.visible(element("dialog[open]")),"closed");
+   await page.click(button("More"));
    await page.click(button("AI-assisted import"));
    await waitFor(()=>page.visible(button("Copy AI prompt")),"AI preparation");
    await layout();

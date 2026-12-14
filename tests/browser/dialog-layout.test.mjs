@@ -136,6 +136,7 @@ test("Desktop dialog presets and drag/keyboard resizing preserve input, modal ne
   assert.equal(await page.evaluate(`${layoutSelect}.value`), "default", "layout is per form type");
   await page.key("Escape");
 
+  await page.click(button("More", ".heading-actions button"));
   await page.click(button("Add photos", "button"));
   const toolPicker = element(".tool-selector select");
   const changeTool = async tool => {

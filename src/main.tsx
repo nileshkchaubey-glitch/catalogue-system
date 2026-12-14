@@ -31,7 +31,7 @@ import {
   CircleHelp,
   Link2,
   LogOut,
-  Settings2,
+  Settings2, History, BookOpen,
 } from "lucide-react";
 import {
   departmentOf,
@@ -63,7 +63,7 @@ import { RateGridForm } from "./features/pricing/RateGridForm";
 import { RateRegister } from "./features/pricing/RateRegister";
 import { applyRecordChanges, recordChanges } from "../shared/workspace-records.mjs";
 import { BuyerShares, SharedCatalogue, useBuyerShareActivity } from "./buyer-shares";
-import { CustomerImport, WorkspaceTools } from "./workspace-tools";
+import { CustomerImport, WorkspaceTools, isLocalTool } from "./workspace-tools";
 import type { WorkspaceTool } from "./workspace-tools";
 import { validPrice } from "./pricing";
 import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
@@ -85,6 +85,9 @@ import "./styles/photo-entry.css";
 import "./styles/mobile-workspace.css";
 import "./styles/rates-send.css";
 import "./styles/dialog-layout.css";
+import "./styles/library.css";
+import "./styles/entry-polish.css";
+import "./styles/tools-polish.css";
 import { setTestTools, useTestTools } from "./test-tools";
 type Modal =
   | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean; queue?: string[]; queueTotal?: number }
@@ -243,7 +246,7 @@ function App({ profile, signOut, checkSession }: {
   useLayoutEffect(() => {
     if (restoreGuideFocus.current) {
       restoreGuideFocus.current = false;
-      guideToggle.current?.focus();
+      (guideToggle.current ?? document.querySelector<HTMLButtonElement>(".heading-actions .more-menu > button"))?.focus();
     }
   }, [showGuide]);
   useLayoutEffect(() => {
@@ -358,7 +361,7 @@ function App({ profile, signOut, checkSession }: {
       D(null);
     }finally{closePending.current=false;}
   }
-  const selectedTool = modal?.kind === "tools" && (recordTransport.current || modal.initialTool === "Bulk collections")
+  const selectedTool = modal?.kind === "tools" && (recordTransport.current || isLocalTool(modal.initialTool))
     ? modal.initialTool ?? "Catalogue health" : "Catalogue health";
   async function save(next: Workspace, msg: string, intent?: "rates") {
     if (!intent) next = applyCatalogueRules(data, next);
@@ -521,8 +524,14 @@ function App({ profile, signOut, checkSession }: {
     );
   }
   const latestAdditions = !!revision && data.families.length > 0 && (
-    <details className="panel latest-additions" aria-label="Latest product additions">
-      <summary>Recent products</summary>
+    <details className="panel latest-additions" aria-label="Latest product additions"
+      onKeyDown={event => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector("summary")?.focus();
+        }
+      }}>
+      <summary><History size={16} aria-hidden="true"/>Recent products</summary>
       <div className="recent-product-list">
       {data.families.slice(-10).reverse().map(family => <div className="top-actions" key={family.id}>
         <button type="button" className="secondary" onClick={() => quickEdit(family)}>{family.name} · {family.category} · Edit</button>
@@ -535,24 +544,23 @@ function App({ profile, signOut, checkSession }: {
     <div className="catalogue-utilities" aria-label="Product shortcuts">
       {latestAdditions}
       <button type="button" className="secondary" onClick={()=>setSheetOpen(true)}><Table2 size={16} aria-hidden="true"/>Product sheet</button>
-      <button type="button" className="secondary" onClick={() => open({kind:"collection"})}>Catalogue builder</button>
-      <details className="panel catalogue-assembly">
-        <summary>More tools</summary>
-        <div className="assembly-actions">
-          {browseMode === "products" && !showGuide && !noProducts &&
-            <button type="button" className="secondary" ref={guideToggle} onClick={toggleGuide}>{labels.guide.show}</button>}
-          <button type="button" className="secondary ai-entry-action" onClick={() => open({ kind: "excel", assisted: true })}>AI-assisted import</button>
-          {recordTransport.current && <button type="button" className="secondary"
-            onClick={() => open({ kind: "tools", initialTool: "Image manager" })}>Add photos</button>}
-          <button type="button" className="secondary" disabled={!products.length}
-            onClick={() => open({ kind: "tools", initialTool: "Catalogue health" })}>Review catalogue</button>
-          {recordTransport.current && <button type="button" className="secondary" disabled={!readyVariants}
-            onClick={() => navigate(labels.send)}>Share catalogue</button>}
-        </div>
-        <small className="muted">{labels.readiness.visibility}</small>
-      </details>
+      <button type="button" className="secondary" onClick={() => open({kind:"collection"})}><BookOpen size={16} aria-hidden="true"/>Catalogue builder</button>
     </div>
   );
+  const productMenu = [
+    { group: "Import", label: labels.catalogueExcel, disabled: !revision, run: () => open({kind:"excel"}) },
+    { label: "AI-assisted import", disabled: !revision, run: () => open({kind:"excel",assisted:true}) },
+    { group: "Photos", label: "Resume photo entry", disabled: !revision, run: () => open({kind:"fast-entry",photoFiles:[]}) },
+    ...(recordTransport.current ? [{label:"Add photos", run:()=>open({kind:"tools",initialTool:"Image manager"})}] : []),
+    { group: "Catalogue", label: "Review catalogue", disabled: !products.length, run: () => open({kind:"tools",initialTool:"Catalogue health"}) },
+    ...(recordTransport.current ? [
+      {label:"Share catalogue", disabled:!readyVariants, run:()=>navigate(labels.send)},
+      {label:"Archive and restore", run:()=>open({kind:"tools",initialTool:"Archive and restore"})},
+    ] : []),
+    ...(isLibrary && browseMode==="products" && !showGuide && !noProducts && revision ? [{label:labels.guide.show,run:toggleGuide}] : []),
+    { group:"Advanced", label: labels.tools, disabled: !revision, run: () => open({kind:"tools"}) },
+    { label: labels.addProduct, disabled: !revision, run: () => open({kind:"product"}) },
+  ];
   const setupGuide = isLibrary && browseMode === "products" && !!revision && (!guideComplete || showGuide) && (
         <section className="panel start-guide" aria-labelledby="guide-title">
           <div className="guide-header">
@@ -632,8 +640,7 @@ function App({ profile, signOut, checkSession }: {
             }}><LogOut size={17} aria-hidden="true" /> <span className="workspace-action-label">Sign out</span></button>
           </div>
         </header>
-        {tab === "Dashboard" && latestAdditions}
-        {tab === "Dashboard" ? <SmartDashboard workspace={data} ownerId={profile.id} noteSync={privateNotes} loaded={!!revision} records={recordTransport.current}
+        {tab === "Dashboard" ? <SmartDashboard recent={latestAdditions} workspace={data} ownerId={profile.id} noteSync={privateNotes} loaded={!!revision} records={recordTransport.current}
           issue={issue} refresh={()=>void refresh()} newProduct={()=>open({kind:"fast-entry"})}
           photoEntry={files => open({ kind: "fast-entry", photoFiles: files })}
           importProducts={()=>open({kind:"excel"})} aiImport={()=>open({kind:"excel",assisted:true})} evidence={()=>open({kind:"tools",initialTool:"Extraction review"})}
@@ -665,7 +672,7 @@ function App({ profile, signOut, checkSession }: {
           reviewRates={variantIds => open({ kind: "rate-grid", variantIds })}
           applyMarkup={(variantIds, scope) => open({ kind: "bulk", variantIds, search: scope })}
           productActions={productActions} />
-        : <main className={tab === labels.customers ? "workspace-page customer-directory" : "workspace-page"} id="workspace-content" tabIndex={-1}>
+        : <main className={tab === labels.customers ? "workspace-page customer-directory" : "workspace-page product-library"} id="workspace-content" tabIndex={-1}>
           <div className="heading">
             <div>
               {filter && tab === labels.products && (
@@ -685,10 +692,13 @@ function App({ profile, signOut, checkSession }: {
               )}
               <h1 ref={workspaceHeading} tabIndex={-1}>
                 {tab === labels.products
-                  ? filter || (visualProducts ? "Products" : "Product library")
+                  ? filter || (browseMode === "collections" ? "Collections" : browseMode === "departments" ? "Departments" : "Products")
                   : "Customers"}
               </h1>
-
+              {isLibrary && revision && <small className="library-total">
+                {browseMode === "products" ? quantity(data.families.length,"product")+" · "+quantity(products.length,"size")
+                  : browseMode === "collections" ? "Group products for your buyers" : "Browse products by category"}
+              </small>}
             </div>
             {filter && scope === "collection" && tab === labels.products && (
               <button
@@ -707,13 +717,7 @@ function App({ profile, signOut, checkSession }: {
               {tab === labels.products && <EntryPhotoPickers clipboard disabled={!revision} onFiles={files => open({ kind: "fast-entry", photoFiles: files })}/>}
               <MoreMenu actions={tab === labels.customers ? [{
                 label: labels.importCustomers, disabled: !revision, run: () => open({ kind: "customer-import" }),
-              }] : [
-                { label: labels.catalogueExcel, disabled: !revision, run: () => open({ kind: "excel" }) },
-                { label: "Resume photo entry", disabled: !revision, run: () => open({ kind: "fast-entry", photoFiles: [] }) },
-                ...(recordTransport.current ? [{ label: "Archive and restore", run: () => open({ kind: "tools", initialTool: "Archive and restore" }) }] : []),
-                { label: labels.tools, disabled: !revision, run: () => open({ kind: "tools" }) },
-                { label: labels.addProduct, disabled: !revision, run: () => open({ kind: "product" }) },
-              ]} />
+              }] : productMenu} />
 
             </div>
           </div>
@@ -989,6 +993,7 @@ function App({ profile, signOut, checkSession }: {
       )}
       {modal && (
         <Dialog
+          key={modal.kind}
           title={
             modal.kind === "product"
               ? modal.copy ? "Duplicate product as draft" : modal.family

@@ -52,9 +52,13 @@ test("Rates and Send show clear controls, complete names and compact summaries o
       await waitFor(()=>page.evaluate(el(".share-collection-name")+".textContent==="+JSON.stringify(collection)),"selected collection");
       assert.match(await page.evaluate(el(".share-counts")+".innerText"),/2 Ready sizes/);
       assert.match(await page.evaluate(el(".share-counts")+".innerText"),/3 products/);
-      assert.match(await page.evaluate(el(".share-draft-summary")+".innerText"),/2 drafts not shared/);
+      assert.match(await page.evaluate(el(".share-draft-summary")+".innerText"),/2\s+draft sizes not shared/);
       assert.ok(await page.evaluate(el(".share-access-note")+".innerText.includes('No rates.')"));
       assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
+      await page.click(el(".share-rate-option input"));
+      assert.match(await page.evaluate(el(".share-access-note")+".innerText"),/Selling rates included/);
+      await page.click(el(".share-rate-option input"));
+      assert.match(await page.evaluate(el(".share-access-note")+".innerText"),/No rates/);
       const actionLayout=await page.evaluate("(()=>{const a=document.querySelector('.share-actions');const nav=document.querySelector('.rail nav');return {height:Math.round(a.closest('form').getBoundingClientRect().height),bottom:Math.round(a.getBoundingClientRect().bottom),nav:Math.round(nav.getBoundingClientRect().top),targets:[...a.querySelectorAll('button')].map(b=>Math.round(b.getBoundingClientRect().height))}})()");
       assert.ok(actionLayout.targets.every(h=>h>=44));
       if(viewport.mobile) assert.ok(actionLayout.bottom<=actionLayout.nav+1, "Share actions fit above bottom navigation on initial view: "+JSON.stringify(actionLayout));

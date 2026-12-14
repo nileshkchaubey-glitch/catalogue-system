@@ -41,3 +41,11 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Ctrl+K searches, Enter in search focuses the first result. Arrows move between cells and pages. F2 edits text or opens a dropdown. F8 advances to the next missing photo in filtered results. Alt+P picks a file, Ctrl+Enter adds a product, Ctrl+S reviews edits. F1 opens the shortcut guide.
 - Department and catalogue labels use stable colours. Draft, Ready, Edited and missing photos retain text or icons. No changes to upload APIs, storage or pricing.
 - Dell build/typecheck and 9 scoped tests passed with synthetic data. Includes a 42-size drop, undo, keyboard and save check, plus 1366, 390 and 320 px layouts. Release checks passed with 171 unit tests and a hosted build. The first keyboard test timed out waiting for the Product sheet button after sign-in. All four browser scenarios passed on an unchanged rerun. Worker 25 serves 100% of traffic. On 14 Dec the live HTML, main JS/CSS and ProductGrid JS/CSS matched the tested build by SHA-256. Anonymous workspace access returned 401. Signed-in live verification is pending because the browser connection failed.
+
+## Product workspace (in review, 14 Dec 2026)
+- Based on main 2cbbdab. Worker 25 remains live. No new dependencies, migration, pricing or storage changes.
+- Products shows collection membership and brand-aware issue counts. Use More for imports, photos, catalogue review and advanced tools. Select products to see bulk actions.
+- In New product, Enter after the name moves to Size. Collections apply to all sizes. In More > Review catalogue choose a check, search and review the affected size.
+- Dashboard, Rates, Customers and Send use the updated controls. Send describes whether approved selling rates are included.
+- Dell hosted build and typecheck passed. 26 scoped unit tests and 34 browser scenarios passed across runs with synthetic data. An initial Chromium navigation timeout passed in isolation. The dashboard layout was corrected and retested. Checked 320 to 1500 px, keyboard, accessibility, photo drop, bulk actions and a 10,000-product fixture.
+- Next step is owner approval for merge and release, with the full test suite before release.

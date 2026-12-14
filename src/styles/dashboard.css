@@ -4,6 +4,9 @@
   gap: var(--studio-gap);
 }
 .smart-dashboard .smart-dashboard-heading { padding: 0; gap: 8px 12px; }
+.smart-dashboard-heading .smart-dashboard-actions { flex-basis: 100%; }
+.main .smart-dashboard-heading .latest-additions { margin: 0; min-width: 0; }
+.smart-dashboard-heading .latest-additions[open] { width: 100%; }
 .smart-dashboard-heading h1 { font-size: clamp(25px, 2.4vw, 32px); margin: 0; letter-spacing: -.035em; }
 .smart-dashboard-heading p { font-size: 13px; margin: 3px 0; }
 .smart-dashboard .smart-stat-grid { gap: 8px; }
@@ -48,6 +51,7 @@
 .latest-additions p { font-size: 12px; }
 @media (min-width: 1200px) {
   .smart-dashboard .smart-action-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .smart-dashboard .smart-action-grid button:last-child { grid-column: span 2; }
 }
 @media (max-width: 760px) {
   .main .smart-dashboard { padding-top: 12px; gap: 10px; }

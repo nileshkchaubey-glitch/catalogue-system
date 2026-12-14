@@ -159,11 +159,9 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.type("Synthetic sample tray");
   await page.click(button("Mark ready"));
   const verification = element("dialog input[data-dialog-focus]");
-  assert.equal(await page.evaluate("document.activeElement === " + verification), true);
+  assert.equal(await page.evaluate("document.activeElement.matches('.ready-checklist')"), true);
   assert.equal(await page.visible(text("Add a shared cover photo")), true);
-  await page.click(verification);
-  await page.click(button("Save product", "dialog"));
-  await waitFor(() => page.visible(text("Add a photo for the verified size.")), "existing readiness validation blocks save");
+  assert.ok(await page.evaluate(verification + ".disabled"), "Ready is blocked before saving when the photo is missing");
   assert.deepEqual(app.rows.get(fixtureOwner.id).document.families[0].variants.map(size => size.ready), [false, false]);
 
   await page.evaluate("(async () => {" +
@@ -174,6 +172,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
     "const input=document.querySelector('input[aria-label=\\\"Choose gallery photos\\\"]');" +
     "input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await waitFor(() => page.visible(element(".gallery-photo")), "synthetic photo uploaded");
+  await page.click(verification);
   await page.click(button("Save product", "dialog"));
   await page.click(button("Confirm", "dialog[data-confirm]"));
   await closed(page);
@@ -181,6 +180,8 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.deepEqual(app.rows.get(fixtureOwner.id).document.families[0].variants.map(size => size.ready), [true, false]);
   await page.click(button("Mark ready"));
   assert.equal(await page.evaluate("document.querySelector('dialog .variant-picker button[aria-pressed=true] b').textContent"), "Large");
+  assert.ok(await page.evaluate(verification + ".disabled"));
+  await page.click(element("dialog input[name=askForQuote]"));
   await page.click(verification);
   await page.click(button("Save product", "dialog"));
   await page.click(button("Confirm", "dialog[data-confirm]"));
@@ -190,6 +191,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Send", ".rail"));
   assert.equal(await page.evaluate("document.querySelectorAll('.share-workflow form select').length"), 2, "no collection recipient field");
   await select(page, ".send-page .pair label:nth-child(2) select", "3");
+  await page.click(element(".share-photo-option input:checked"));
   await page.click(button("Prepare link", ".send-page"));
   await waitFor(() => page.visible(button("Copy link", ".send-page")), "copy action available");
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Copy link");
@@ -221,14 +223,17 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
 
   await page.click(button("Products", ".rail"));
   assert.equal(await page.visible(element(guide)), false);
-  await page.click(element(".catalogue-assembly summary"));
+  await page.click(element(".heading-actions > .more-menu > button:enabled"));
   await page.click(button("Show guide"));
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Hide guide");
   assert.deepEqual(await steps(page), [true, true, true, true]);
   await page.click(button("Hide guide"));
-  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Show guide");
+  assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "More");
   assert.equal(await page.visible(element(guide)), false);
   await page.click(button("Share links", ".top"));
+  assert.equal(await page.visible(link), false, "photo settings must match before copying");
+  await page.click(element("dialog .share-photo-option input:checked"));
+  await waitFor(() => page.visible(link), "earlier snapshot with matching options");
   assert.equal(await page.evaluate("(" + link + ").value"), url, "same owner can copy in either view");
   await page.click(button("Revoke link", "dialog"));
   await page.click(button("Confirm", "dialog"));
@@ -491,6 +496,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   await waitFor(() => page.visible(text("Link marked as sent")), "explicit send event acknowledged");
   assert.ok(replacement.sentAt);
   await page.click(button("Sign out", ".top"));
+  await waitFor(() => page.visible(button("Sign in")), "sign-out response and sign-in form");
   await signIn(page, fixtureOwner);
   await page.click(button("Send", ".rail"));
   await waitFor(() => page.visible(text("No links in recent history.")), "new account history shown");

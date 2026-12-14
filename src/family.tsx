@@ -18,7 +18,8 @@ import { MobileSectionNav } from "./mobile-section-nav";
 import { belowCost, belowCostMessage, markedUp, normalizeRate, validPrice } from "./pricing";
 import { useRef, useState } from "react";
 import type { Ref } from "react";
-import { Plus } from "lucide-react";
+import { EntryCollections } from "./features/product-entry/EntryCollections";
+import { Plus, Package, Tags } from "lucide-react";
 import { departmentOf, english, fullCatalog, money } from "./model";
 import type { Family, Variant, Workspace } from "./model";
 import { sellingUnits } from "../shared/units.mjs";
@@ -223,7 +224,7 @@ export function FamilyForm({
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details" tabIndex={-1} aria-label="Basic product information">
-          <h3>Product details</h3>
+          <h3 className="entry-title"><Package size={18} aria-hidden="true" />Product details</h3>
           <label>
             Product name
             <input
@@ -262,7 +263,8 @@ export function FamilyForm({
               {legacyCategoryHint(departments, f.category) && <small className="mrp-warning">{legacyCategoryHint(departments, f.category)}</small>}
             </label>
           </div>
-          <details className="fold">
+          <EntryCollections choices={groups} selected={f.collections} change={collections => set({ ...f, collections })} />
+          <details className="fold entry-create-master">
             <summary>Add a department, category or collection</summary>
             <div className="pills">
               {(["Department", "Category", "Collection"] as const).map((kind) => (
@@ -310,35 +312,9 @@ export function FamilyForm({
             <EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/>
           </details>
         </div></div>
-        <div className="fields" role="group" aria-label="Product collections">
-        <details className="fold">
-          <summary>
-            Buyer collections <small>{f.collections.length} selected</small>
-          </summary>
-          <div className="checks">
-            {groups.map((g) => (
-              <label key={g} className="check">
-                <input
-                  type="checkbox"
-                  checked={f.collections.includes(g)}
-                  onChange={(e) =>
-                    set({
-                      ...f,
-                      collections: e.target.checked
-                        ? [...f.collections, g]
-                        : f.collections.filter((k) => k !== g),
-                    })
-                  }
-                />
-                {g}
-              </label>
-            ))}
-          </div>
-        </details>
-        </div>
         <section className="sizebox family-variants" tabIndex={-1} aria-label="Product variants">
           <header>
-            <h3>Brands, sizes and rates</h3>
+            <h3 className="entry-title"><Tags size={18} aria-hidden="true" />Brands, sizes and rates</h3>
             <button
               className="link"
               type="button"
@@ -392,8 +368,8 @@ export function FamilyForm({
               profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos} preferred={v.brand}/>}
           </section>
           {copiedVariant && !copy && <p className="muted">Size copied as Draft. Shared product and brand photos can still apply. Review readiness after saving.</p>}
-          <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
-          <div className="pair">
+          <div className="entry-identity">
+            <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
             <label>
               Size or variant
               <input
@@ -419,15 +395,6 @@ export function FamilyForm({
               </select>
             </label>
           </div>
-          <div className="pair">
-            <label>SKU <small>Optional</small><input maxLength={64} aria-invalid={!!v.sku && !validSku(v.sku)} data-field-state={!v.sku?"optional":validSku(v.sku)?"filled":"invalid"} value={v.sku ?? ""}
-              onChange={event => patchVariant(v.id, { sku: event.target.value || undefined })} /></label>
-            {v.unit !== "Piece" && <label>Verified pieces per {v.unit.toLowerCase()} <small>Optional</small>
-              <input type="number" min={1} max={999999} step={1} value={v.piecesPerUnit ?? ""}
-                onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
-            </label>}
-          </div>
-          <PackingFields key={"packing-"+v.id} value={v} onChange={next=>patchVariant(v.id,next)} label="selected variant"/>
           <div className="entry-price-fields"><label>
               Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
               <input
@@ -449,7 +416,7 @@ export function FamilyForm({
           <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
           {belowCost(v.rate,v.purchase)&&<p className="mrp-warning">{belowCostMessage}</p>}
-          <label className="check"><input type="checkbox" checked={v.askForQuote===true} onChange={e=>patchVariant(v.id,{askForQuote:e.target.checked?true:undefined})}/> Ask for quote (no rate shown; buyer asks for the rate)</label>
+          <label className="check"><input type="checkbox" name="askForQuote" checked={v.askForQuote===true} onChange={e=>patchVariant(v.id,{askForQuote:e.target.checked?true:undefined})}/> Ask for quote when no rate is listed</label>
           {!!v.mrpHistory?.length&&<details className="fold"><summary>MRP history</summary>{v.mrpHistory.slice().reverse().map((event,index)=><p key={index}>{new Date(event.at).toLocaleString("en-IN")} · {event.mrp?money(event.mrp):"Cleared"}</p>)}</details>}
           <details className="fold">
             <summary>Calculate selling price</summary>
@@ -466,13 +433,23 @@ export function FamilyForm({
               {suggestedRate ? `Use ${money(suggestedRate)} as selling price` : "Use calculated selling price"}
             </button>
           </details>
+          <div className="pair">
+            <label>SKU <small>Optional</small><input maxLength={64} aria-invalid={!!v.sku && !validSku(v.sku)} data-field-state={!v.sku?"optional":validSku(v.sku)?"filled":"invalid"} value={v.sku ?? ""}
+              onChange={event => patchVariant(v.id, { sku: event.target.value || undefined })} /></label>
+            {v.unit !== "Piece" && <label>Verified pieces per {v.unit.toLowerCase()} <small>Optional</small>
+              <input type="number" min={1} max={999999} step={1} value={v.piecesPerUnit ?? ""}
+                onChange={event => patchVariant(v.id, { piecesPerUnit: event.target.value ? Number(event.target.value) : undefined })} />
+            </label>}
+          </div>
+          <PackingFields key={"packing-"+v.id} value={v} onChange={next=>patchVariant(v.id,next)} label="selected variant"/>
           {readyVariantId && (
             <p className="muted" data-tone={media.photo?"pending":"missing"}>{media.photo
               ? labels.readiness.check
               : labels.readiness.photoRequired}</p>
           )}
           {!v.ready && readyMissing(f, v).length > 0 && (
-            <div className="ready-checklist" role="note"><strong>Before marking Ready, add:</strong>
+            <div className="ready-checklist" role="note" tabIndex={-1} data-dialog-focus={readyVariantId ? "" : undefined}>
+              <strong>{v.variant || "This size"} needs the following before it can be marked Ready</strong>
               <ul>{readyMissing(f, v).map(item => <li key={item}>{item}</li>)}</ul></div>
           )}
           {needsReadyReview(f, v) && <p className="mrp-warning">Needs review: this Ready size is missing {readyMissing(f, v).join(", ").toLowerCase()}.</p>}
@@ -503,7 +480,7 @@ export function FamilyForm({
         >
           Cancel
         </button>
-        <button type="button" className="primary" disabled={busy} onClick={() => void submit()}>
+        <button type="button" className="primary" aria-keyshortcuts="Control+s Meta+s" disabled={busy} onClick={() => void submit()}>
           {busy ? "Working…" : "Save product"}
         </button>
       </footer>

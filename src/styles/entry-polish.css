@@ -1,0 +1,139 @@
+/* Product forms use the width of the editor, including the resizable drawer. */
+.entry-workspace {
+  --entry-accent: #0f766e;
+  --entry-accent-bg: #ecfdf8;
+}
+.shell .entry-workspace .entry-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 0;
+}
+.entry-workspace .entry-title svg { color: var(--primary); flex: none; }
+.entry-workspace :is(.family-variants, .entry-pricing) .entry-title svg { color: var(--entry-accent); }
+.entry-workspace :is(.entry-pricing, .family-variants) > header { flex-wrap: wrap; }
+.entry-workspace .entry-pricing > header small { font-size: 12px; color: var(--muted); }
+.shell .entry-workspace .product-details .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.entry-workspace .product-details select { text-overflow: ellipsis; font-weight: 550; }
+.entry-workspace :is(.product-details, .entry-identity, .fast-entry-row) > label,
+.entry-workspace .product-details > div,
+.entry-workspace .entry-photo-stack { min-width: 0; }
+.entry-workspace .product-details input[required] { font-weight: 620; }
+.entry-workspace .entry-photo-stack { display: grid; gap: 8px; }
+.entry-workspace .entry-photo-stack .photo-gallery { margin: 0; }
+.shell .entry-workspace .entry-create-master {
+  border: 0;
+  padding: 0;
+  color: var(--primary-hover);
+}
+.entry-workspace .entry-create-master > summary { font-size: 13px; }
+
+/* Keep current memberships readable even with the picker closed. */
+.shell .entry-workspace .entry-collections {
+  min-width: 0;
+  border-color: #b4dfd9;
+  background: var(--entry-accent-bg);
+  color: #115e59;
+}
+.shell .entry-collections summary {
+  padding-block: 6px;
+  min-height: 44px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.entry-collections summary svg { vertical-align: -3px; }
+.entry-collections .entry-memberships > span {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  padding: 2px 7px;
+  margin: 2px;
+  border-radius: 5px;
+  background: #ccf4ed;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.entry-collections p { margin: 0 0 6px; font-size: 13px; }
+.entry-collections .checks { gap: 2px; margin-top: 6px; padding: 2px; }
+.entry-collections .checks label { cursor: pointer; border-radius: 6px; padding-inline: 6px; color: var(--ink); }
+.entry-collections .checks label:is(:hover, :focus-within, :has(:checked)) { background: #fff; }
+.entry-collections .checks label:has(:checked) { font-weight: 650; color: #115e59; }
+.entry-collections .checks input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--entry-accent); }
+
+.entry-workspace .entry-identity {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.entry-workspace .entry-price-fields { align-items: end; }
+.entry-workspace .entry-price-fields label:nth-child(2),
+.entry-workspace .fast-entry-row > label:has([data-field=rate]) .entry-cell-label {
+  color: var(--entry-accent);
+}
+.entry-workspace .entry-price-fields input,
+.entry-workspace .fast-entry-row [data-field=rate] { font-variant-numeric: tabular-nums; }
+.shell .entry-workspace .entry-add-row {
+  border: 1px dashed #818cf8;
+  color: var(--primary-hover);
+  background: var(--selected);
+}
+.entry-workspace .entry-variant-more summary small {
+  display: inline-block;
+  margin-inline-start: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.entry-workspace .entry-pricing .entry-variant-fields .entry-row-actions {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  justify-content: end;
+}
+.entry-workspace .entry-savebar { box-shadow: 0 -6px 12px -10px #33415555; }
+.entry-workspace .entry-savebar > small { font-size: 12px; font-weight: 550; }
+.entry-workspace .entry-savebar [aria-keyshortcuts].secondary {
+  color: var(--primary-hover);
+  border-color: var(--status-action-line);
+}
+
+@container dialog-workspace (min-width: 700px) {
+  .shell .entry-workspace:not(.photo-first-form) .entry-top {
+    grid-template-columns: minmax(0, 1.55fr) minmax(255px, 1fr);
+    align-items: start;
+  }
+  .shell .entry-workspace :is(.product-details, .family-variants, .entry-pricing) {
+    gap: 10px;
+    border-color: var(--studio-border);
+    border-radius: 12px;
+    background: #fff;
+  }
+  .entry-workspace .entry-size-photo-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .entry-workspace .entry-size-photo-control > .entry-variant-photo { flex: none; }
+  .entry-workspace .entry-size-photo-control > .photo-drop-picker { flex: 1 1 240px; min-width: 0; }
+  .shell .entry-workspace .fast-entry-row:focus-within {
+    border-color: var(--status-action-line);
+    box-shadow: 0 0 0 2px var(--selected);
+  }
+}
+@container dialog-workspace (max-width: 699px) {
+  .shell .entry-workspace .entry-top { grid-template-columns: minmax(0, 1fr); }
+}
+@container dialog-workspace (max-width: 520px) {
+  .shell .entry-workspace .product-details > .pair:has(select) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .entry-workspace .entry-identity { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .entry-workspace .entry-identity > label:first-child { grid-column: 1 / -1; }
+  .entry-workspace .entry-variant-more summary small { display: block; margin: 0; }
+  .shell .entry-workspace .entry-title { font-size: 15px; gap: 6px; }
+  .entry-workspace .entry-extra-tools summary small { display: block; }
+}

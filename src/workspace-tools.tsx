@@ -1,6 +1,7 @@
 import { privatePhotoPage } from "./private-photo-page";
 import { effectiveMedia, restoreArchivedVariant } from "../shared/brands.mjs";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo, useId } from "react";
+import { Activity, Archive as ArchiveIcon, CheckCircle2, ChevronRight, ClipboardCheck, FileSearch, Folders, ImageOff, Images, IndianRupee, Ruler, ScanSearch, Tags } from "lucide-react";
 import type {RefObject} from "react";
 import {applyPhotoAssignments,targetId} from "./photo-assignments";
 import type {PhotoAssignment,PhotoTarget} from "./photo-assignments";
@@ -71,20 +72,79 @@ export function CustomerImport({ workspace, save, close }: { workspace: Workspac
   </form>;
 }
 
-function Health({ workspace, edit, images }: { workspace: Workspace; edit: (family: Family) => void; images: () => void }) {
-  const checks = [
-    { title: "Missing effective photo", match: (family: Family, variant: Variant) => !effectiveMedia(family,variant).photo },
-    { title: "Unverified sizes", match: (_: Family, variant: Variant) => !variant.ready },
-    { title: "Missing selling rate", match: (_: Family, variant: Variant) => !variant.rate },
-  ];
-  return <div className="fields catalogue-health"><div className="health-overview">{checks.map(({title,match}) => <div key={title} className="health-metric" data-tone={workspace.families.some(f=>f.variants.some(v=>match(f,v)))?(title==="Unverified sizes"?"pending":"missing"):"success"}><small>{title}</small><strong>{workspace.families.filter(f=>f.variants.some(v=>match(f,v))).length}</strong><small>products</small></div>)}</div><button className="secondary" onClick={images}>Open image manager</button>
-    {checks.map(({ title, match }) => {
-      const affected = workspace.families.filter(family => family.variants.some(variant => match(family, variant)));
-      return <details className="fold" key={title} data-tone={affected.length?(title==="Unverified sizes"?"pending":"missing"):"success"}><summary>{title} ({affected.length} products)</summary>
-        {affected.length === 0 ? <p>No products need attention.</p> : affected.map(family =>
-          <button className="health-product" key={family.id} onClick={() => edit(family)}><span><b>{family.name}</b><small>{family.category}</small></span><span>Review</span></button>)}
-      </details>;
-    })}
+type ReviewProduct = (family: Family, variantId?: string) => void;
+const checks = [
+  { title: "Missing photos", Icon: ImageOff, help: "These sizes have no size, brand or shared product photo.",
+    match: (family: Family, variant: Variant) => !effectiveMedia(family,variant).photo },
+  { title: "Unverified sizes", Icon: ClipboardCheck, help: "Check these draft sizes before marking them Ready.",
+    match: (_: Family, variant: Variant) => !variant.ready },
+  { title: "Missing rates", Icon: IndianRupee, help: "Add a selling rate or keep Ask for quote where appropriate.",
+    match: (_: Family, variant: Variant) => !variant.rate },
+];
+const countLabel = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s");
+function sizeLabel(v: Variant, family: Family) {
+  return [v.brand, v.variant || "Size " + (family.variants.indexOf(v) + 1), v.unit, v.sku, v.askForQuote && "Ask for quote"].filter(Boolean).join(" · ");
+}
+
+function Health({ workspace, edit, images }: { workspace: Workspace; edit: ReviewProduct; images?: () => void }) {
+  const listId = useId();
+  const [selection, select] = useState<number>();
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(30);
+  const reports = useMemo(() => checks.map(check => {
+    const products = workspace.families.map(family => ({
+      family, sizes: family.variants.filter(v => check.match(family, v))
+    })).filter(row => row.sizes.length);
+    return { ...check, products, total: products.reduce((n, row) => n + row.sizes.length, 0) };
+  }), [workspace.families]);
+  const active = selection ?? Math.max(0, reports.findIndex(report => report.total));
+  const report = reports[active];
+  const query = search.trim().toLowerCase();
+  const results = useMemo(() => !query ? report.products : report.products.flatMap(row => {
+    const {family, sizes} = row;
+    if ([family.name, family.category, ...family.collections].some(s => s.toLowerCase().includes(query))) return [row];
+    const matching = sizes.filter(v => sizeLabel(v, family).toLowerCase().includes(query));
+    return matching.length ? [{family, sizes: matching}] : [];
+  }), [report, query]);
+  function review(family: Family, variant: Variant) {
+    return <button type="button" className="health-product" key={variant.id} onClick={() => edit(family, variant.id)}
+      title={"Review " + family.name}>
+      <span>{sizeLabel(variant, family)}</span>
+      <span>Review <ChevronRight size={15} aria-hidden="true"/></span>
+    </button>;
+  }
+  return <div className="fields catalogue-health">
+    <div className="health-overview" role="group" aria-label="Choose a check">
+      {reports.map(({title, Icon, products, total}, index) =>
+        <button type="button" key={title} className="health-metric" data-tone={!total ? "success" : index === 1 ? "pending" : "missing"} aria-pressed={active === index} aria-controls={listId}
+          onClick={() => { select(index); setSearch(""); setLimit(30); }}>
+          <span><Icon size={17} aria-hidden="true"/>{title}</span>
+          <strong>{products.length}</strong>
+          <small>{products.length === 1 ? "product" : "products"} · {countLabel(total, "size")}</small>
+        </button>)}
+    </div>
+    <section className="health-report" id={listId} aria-label={report.title}>
+      <p>{report.help}</p>
+      <div className="health-actions">
+        {!!report.total && <input type="search" value={search} placeholder="Find a product, collection, size or SKU"
+          aria-label="Search affected products" onChange={event => { setSearch(event.target.value); setLimit(30); }}/>}
+        {images && active === 0 && <button type="button" className="secondary" onClick={images}><Images size={16} aria-hidden="true"/>Open image manager</button>}
+      </div>
+      <small role="status">{!report.total ? <><CheckCircle2 size={16} aria-hidden="true"/> No products need attention.</> :
+        !results.length ? "No matches. Try another search." : countLabel(results.length, "product") + " · " + report.title}</small>
+      {results.slice(0, limit).map(({family, sizes}) =>
+        <article className="health-row" key={family.id}>
+          <div><b>{family.name}</b><small>{family.category}</small></div>
+          <div>
+            {review(family, sizes[0])}
+            {sizes.length > 1 && <details>
+              <summary>{countLabel(sizes.length - 1, "more size")}</summary>
+              {sizes.slice(1).map(v => review(family, v))}
+            </details>}
+          </div>
+        </article>)}
+      {results.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 30)}>Show more products</button>}
+    </section>
   </div>;
 }
 
@@ -343,19 +403,57 @@ const localTools = ["Catalogue health", "Bulk collections", "Clean size text", "
 const recordTools = ["Match photos by name", "Image manager", "Archive and restore", "Extraction review"] as const;
 export type WorkspaceTool = typeof localTools[number] | typeof recordTools[number];
 
+export const isLocalTool = (tool?: WorkspaceTool) => localTools.some(value => value === tool);
+const toolGroups: { label: string; items: WorkspaceTool[] }[] = [
+  { label: "Review", items: ["Catalogue health", "Clean size text", "Extraction review"] },
+  { label: "Photos", items: ["Image manager", "Match photos by name", "Photo types"] },
+  { label: "Organize", items: ["Bulk collections", "Archive and restore"] }
+];
+const toolIcons = {
+  "Catalogue health": Activity, "Clean size text": Ruler, "Extraction review": FileSearch,
+  "Image manager": Images, "Match photos by name": ScanSearch, "Photo types": Tags,
+  "Bulk collections": Folders, "Archive and restore": ArchiveIcon,
+};
+
 export function WorkspaceTools({ workspace, profileId, save, edit, records, tool, setTool, formRef }: { workspace: Workspace; profileId: string;
-  save: Save; edit: (family: Family) => void; records: boolean; tool: WorkspaceTool;
+  save: Save; edit: ReviewProduct; records: boolean; tool: WorkspaceTool;
   setTool: (tool: WorkspaceTool) => void; formRef?:RefObject<HTMLFormElement|null> }) {
-  const options: readonly WorkspaceTool[] = records ? [...localTools, ...recordTools] : localTools;
-  return <div className="fields workspace-tools-body">
-    <label className="tool-selector">Tool<select value={tool} onChange={async event => {
-      const next = options.find(option => option === event.currentTarget.value);
-      const body = event.currentTarget.closest(".workspace-tools-body");
-      if (!next || body?.querySelector('[data-working="true"]')) return;
-      if (body?.querySelector('[data-dirty="true"]') && !await confirmAction("Discard pending workspace changes?")) return;
-      setTool(next);
-    }}>{options.map(option => <option key={option}>{option}</option>)}</select></label>
-    {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={() => records && setTool("Image manager")} />}
+  const root = useRef<HTMLDivElement>(null);
+  const groups = toolGroups.map(group => ({...group, items: group.items.filter(item => records || isLocalTool(item))}));
+  async function switchTo(next: WorkspaceTool) {
+    const body = root.current;
+    if (!body || tool === next || (!records && !isLocalTool(next)) || body.querySelector('[data-working="true"]')) return;
+    if (body.querySelector('[data-dirty="true"]') && !await confirmAction("Discard pending workspace changes?")) return;
+    if (!body.isConnected || body.querySelector('[data-working="true"]')) return;
+    setTool(next);
+    requestAnimationFrame(() => {
+      if (!body.isConnected) return;
+      const current = body.querySelector<HTMLButtonElement>(".tool-nav [aria-current]");
+      const control = current?.getClientRects().length ? current : body.querySelector<HTMLSelectElement>(".tool-selector select");
+      control?.focus({preventScroll:true});
+      body.closest("dialog")?.scrollTo(0, 0);
+    });
+  }
+  return <div className="fields workspace-tools-body" ref={root}>
+    <nav className="tool-nav" aria-label="Catalogue tools">
+      {groups.map(group => <div key={group.label}>
+        <small>{group.label}</small>
+        {group.items.map(item => {
+          const Icon = toolIcons[item];
+          return <button type="button" key={item} aria-current={item === tool ? "page" : undefined}
+            onClick={() => void switchTo(item)}><Icon size={17} aria-hidden="true"/>{item}</button>;
+        })}
+      </div>)}
+    </nav>
+    <label className="tool-selector">Tool<select value={tool} onChange={event => {
+      const next = groups.flatMap(group => group.items).find(item => item === event.currentTarget.value);
+      if (next) void switchTo(next);
+    }}>{groups.map(group => <optgroup key={group.label} label={group.label}>
+      {group.items.map(item => <option key={item}>{item}</option>)}
+    </optgroup>)}</select></label>
+    <div className="tool-content">
+    <h3>{tool}</h3>
+    {tool === "Catalogue health" && <Health workspace={workspace} edit={edit} images={records ? () => void switchTo("Image manager") : undefined} />}
     {tool === "Bulk collections" && <BulkCollections workspace={workspace} save={save} formRef={formRef} />}
     {tool === "Clean size text" && <SizeTextCleanup workspace={workspace} save={save} formRef={formRef} />}
     {tool === "Photo types" && <PhotoTypeReview workspace={workspace} save={save} formRef={formRef} />}
@@ -363,5 +461,6 @@ export function WorkspaceTools({ workspace, profileId, save, edit, records, tool
     {tool === "Image manager" && <ImageManager workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Archive and restore" && <Archive workspace={workspace} profileId={profileId} save={save} formRef={formRef} />}
     {tool === "Extraction review" && <ExtractionReview workspace={workspace} profileId={profileId} save={save} />}
+    </div>
   </div>;
 }

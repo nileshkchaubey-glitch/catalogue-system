@@ -15,7 +15,7 @@ test("guided AI organizer corrects unknown fields and excludes duplicate source 
    await page.focus(el("input[name=email]"));await page.type(owner.email);
    await page.focus(el("input[name=password]"));await page.type(owner.password);
    await page.click(button("Sign in"));await waitFor(()=>page.visible(button("New product")),"workspace");
-   await page.click(el(".catalogue-assembly summary"));
+   await page.click(el(".heading-actions > .more-menu > button:enabled"));
    await page.click(button("AI-assisted import"));await waitFor(()=>page.visible(button("Copy AI prompt")),"assistant");
    const name=base.category+" AI review "+(mobile?"mobile":"desktop");
    const source=[["Product name","Category","Variant","Unit","Purchase price (INR)","Selling price (INR)","MRP (INR)","Brand"],[name,"","500 ml","","","","",""],[base.name,base.category,base.variants[0].variant,base.variants[0].unit,"","","",""]].map(r=>r.join("\t")).join("\n");

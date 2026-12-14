@@ -1221,18 +1221,18 @@ p[role="alert"] {
 .buyer-shares :is(form, .prepared-link) > button { justify-self: start; }
 .buyer-shares p { margin: 0; }
 .buyer-shares .share-photo-option { align-items: center; justify-self: start; min-height: 44px; }
-.shell .buyer-shares .share-photo-option input {
+.shell .buyer-shares :is(.share-photo-option,.share-rate-option) input {
   appearance:none; display:grid; place-items:center; flex:0 0 44px;
   width:44px; height:44px; min-width:44px; min-height:44px; padding:0; margin:0;
   border:0; background:transparent; box-shadow:none; cursor:pointer; border-radius:8px;
 }
-.shell .buyer-shares .share-photo-option input::before {
+.shell .buyer-shares :is(.share-photo-option,.share-rate-option) input::before {
   content:""; width:20px; height:20px; border:1.5px solid #64748b; border-radius:5px; background:white;
 }
-.shell .buyer-shares .share-photo-option input:checked::before {
+.shell .buyer-shares :is(.share-photo-option,.share-rate-option) input:checked::before {
   background:#4f46e5; border-color:#4f46e5; box-shadow:inset 0 0 0 3px white;
 }
-.shell .buyer-shares .share-photo-option input:focus-visible {outline:2px solid #4f46e5; outline-offset:0;}
+.shell .buyer-shares :is(.share-photo-option,.share-rate-option) input:focus-visible {outline:2px solid #4f46e5; outline-offset:0;}
 .buyer-shares .pair { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .buyer-shares .pair > label { min-width: 0; }
 .link-activity { border-top: 1px solid var(--line); padding-top: 14px; }
