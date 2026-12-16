@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Send, Tags } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags } from "lucide-react";
+import { ShareProduct, useShareCards } from "../catalogue-browser/ProductAccess";
 import { ProductMenu } from "../catalogue-browser/ProductActions";
 import type { ProductActions } from "../catalogue-browser/ProductActions";
 import { labels } from "../../labels";
@@ -12,6 +13,7 @@ import { MoreMenu } from "../../ui";
 const pageSize = 30;
 
 type Props = {
+  workspace: Workspace;
   products: Product[];
   families: ReadonlyMap<string, Family>;
   departments: Workspace["departments"];
@@ -37,9 +39,10 @@ function RateAmount({ title, value, empty }: { title: string; value?: string; em
 }
 
 export function RateRegister({
-  products, families, departments, loaded, issue, headingRef, refresh, newProduct, editRate,
+  workspace, products, families, departments, loaded, issue, headingRef, refresh, newProduct, editRate,
   editProduct, snapshot, reviewRates, applyMarkup, productActions,
 }: Props) {
+  const cards = useShareCards(workspace);
   const [query, setQuery] = useState("");
   const [pendingOnly, setPendingOnly] = useState(false);
   const [requestedPage, setPage] = useState(0);
@@ -193,10 +196,8 @@ export function RateRegister({
                   <span className="readiness" data-ready={product.ready}>{product.ready ? "Buyer ready" : labels.readiness.draft}</span>
                 </td>
                 <td className="rate-actions"><div>
-                  {product.ready && product.rate && <button type="button" className="secondary" disabled={!loaded}
-                    aria-label={"Snapshot for " + identity} title="Snapshot" onClick={() => snapshot(product.id)}>
-                    <Send size={16} aria-hidden="true" />
-                  </button>}
+                  <ShareProduct name={product.name} variant={cards.has(product.id) ? product : undefined}
+                    snapshot={snapshot} disabled={!loaded} />
                   <button type="button" className="secondary" disabled={!loaded} aria-label={"Edit " + identity}
                     title="Edit rate" onClick={() => editRate(product)}>
                     <Pencil size={16} aria-hidden="true" />

@@ -1,0 +1,154 @@
+/* Search and cards also render inside the narrower owner preview. */
+.buyer-catalogue {
+  margin-block-start: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+  overflow-wrap: anywhere;
+  --buyer-accent: #4338ca;
+  --buyer-green: #04705a;
+}
+.buyer-catalogue :is(button,a,input,textarea) {
+  min-height: 44px;
+  white-space: normal;
+  scroll-margin-block: 78px;
+}
+.buyer-catalogue :is(button,a,input,textarea):focus-visible { outline: 3px solid #2563eb; outline-offset: 1px; }
+.buyer-filters, .buyer-empty { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 16px; min-width: 0; }
+.buyer-search { flex: 1 1 18rem; position: relative; min-width: 0; }
+.buyer-search svg { position: absolute; inset: 50% auto auto 12px; transform: translateY(-50%); color: #52627c; }
+.buyer-search input { padding-left: 38px; font-size: 16px; border-radius: 11px; margin: 0; }
+.buyer-filters [role=status] { font-size: 14px; color: #44536d; font-weight: 600; }
+.buyer-filters .buyer-tabs { width: 100%; padding: 4px; }
+.buyer-catalogue .buyer-tabs button { font-size: 14px; white-space: nowrap; }
+.buyer-catalogue .buyer-cards {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr));
+  margin: 0;
+}
+.buyer-catalogue .buyer-cards .buyer-card {
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+  border: 1px solid #d8e0eb;
+  padding: 0;
+  box-shadow: var(--studio-panel-shadow);
+}
+.buyer-catalogue .buyer-cards .buyer-card[data-selected=true] { border-color: #818cf8; }
+.buyer-catalogue .buyer-card-body { align-content: start; gap: 9px; min-width: 0; }
+.buyer-overview { display: flex; align-items: center; gap: 12px; }
+.buyer-facts { display: grid; gap: 4px; font-size: 14px; min-width: 0; }
+.buyer-facts strong { line-height: 1.25; letter-spacing: -.015em; }
+.buyer-facts .buyer-category {
+  background: #eef2ff;
+  color: #4338ca;
+  font-weight: 600;
+  border-radius: 5px;
+  justify-self: start;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.buyer-brand { color: #425673; font-size: 13px; font-weight: 600; }
+.buyer-thumb { width: min(32%,116px); flex: none; padding: 0; position: relative; border-radius: 10px; }
+.buyer-catalogue .buyer-card .buyer-thumb img {
+  object-fit: contain;
+  background: #f8fafc;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid var(--studio-border);
+  margin: 0;
+}
+.buyer-thumb svg { position: absolute; right: 3px; bottom: 3px; padding: 3px; background: #fff; color: #334155; border-radius: 99px; }
+.buyer-catalogue .size-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9px;
+  max-width: 100%;
+  font-size: 14px;
+  padding-inline: 10px;
+  overflow-wrap: anywhere;
+}
+.buyer-catalogue .buyer-card p { margin: 0; }
+.buyer-card-body .buyer-detail { font-size: 13px; }
+.buyer-card-body .shared-price { color: #046451; font-size: 16px; }
+.buyer-card-body .shared-price[data-ask=true] { color: #92400e; font-size: 14px; }
+.buyer-actions, .buyer-review-options { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.buyer-actions { padding: 9px; border-top: 1px solid #e2e8f0; }
+.buyer-actions > button, .buyer-review-options > * {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 9px;
+  padding: 7px;
+}
+.buyer-add, .buyer-qty button { color: var(--buyer-accent); background: #eef2ff; }
+.buyer-ask, .buyer-review-options a.primary { color: white; background: var(--buyer-green); border-color: var(--buyer-green); }
+.buyer-ask:hover, .buyer-review-options a.primary:hover { background: #065343; }
+.buyer-catalogue .buyer-qty {
+  grid-template-columns: 44px 56px 44px;
+  gap: 0;
+  align-items: center;
+  background: #eef2ff;
+  border-radius: 9px;
+}
+.buyer-qty button { display: grid; place-items: center; border-radius: 9px; }
+.buyer-catalogue .buyer-qty input { padding-inline: 2px; text-align: center; margin: 0; font-weight: 600; }
+.buyer-catalogue .buyer-enquiry {
+  justify-content: space-between;
+  bottom: max(8px,env(safe-area-inset-bottom));
+  z-index: 2;
+  background: #232851;
+  color: #fff;
+  border: none;
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.buyer-enquiry b { display: inline-flex; gap: 6px; align-items: center; }
+.buyer-enquiry .primary { background: #fff; color: #312e81; border: none; padding-inline: 10px; }
+.buyer-enquiry .primary:hover:not(:disabled) { background: #eef2ff; }
+.buyer-catalogue .buyer-footer { text-align: center; font-size: 14px; }
+.buyer-footer :is(p,strong) { width: 100%; }
+.buyer-footer strong { color: #233254; font-size: 16px; }
+.buyer-catalogue :is(.buyer-zoom,.buyer-review) { width: min(32rem,calc(100vw - 24px)); overscroll-behavior: contain; }
+.buyer-catalogue dialog > header { padding: 8px 14px; gap: 8px; background: #f8fafc; }
+.buyer-catalogue dialog h2 { font-size: 19px; }
+.buyer-zoom img { display: block; width: 100%; height: min(68dvh,30rem); object-fit: contain; }
+.buyer-review-body { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; padding: 14px; }
+.buyer-review-body :is(label,ul,li) { min-width: 0; }
+.buyer-review-body ul { list-style: none; margin: 0; padding: 0; }
+.buyer-review-body li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 1px solid #e2e8f0; padding-block: 10px; }
+.buyer-review-body li > div:first-child { flex: 1 1 9rem; }
+.buyer-review-body p { font-size: 14px; }
+.buyer-remove { min-width: 44px; border-radius: 9px; color: #991b1b; background: #fff1f2; }
+.buyer-review-body textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  resize: vertical;
+}
+.buyer-paper { display: none; }
+@media print {
+  .buyer-catalogue { display: block !important; }
+  .buyer-catalogue > :not(.buyer-paper,.buyer-footer), .buyer-catalogue dialog::backdrop { display: none !important; }
+  .buyer-paper { display: block; list-style: none; margin: 0; padding: 0; }
+  .buyer-paper li {
+    display: flex;
+    align-items: center;
+    gap: 4mm;
+    padding: 3mm 0;
+    border-bottom: 1px solid #aaa;
+    break-inside: avoid;
+    font-size: 10pt;
+  }
+  .buyer-paper li img { width: 20mm; height: 20mm; object-fit: contain; }
+  .buyer-paper li div { flex: 1; min-width: 0; }
+  .buyer-paper li b { text-align: right; max-width: 32%; }
+}

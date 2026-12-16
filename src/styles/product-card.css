@@ -1,0 +1,104 @@
+.snapshot.pc-editor {
+  container-type: inline-size;
+  color: #172446;
+  padding: clamp(12px, 2vw, 22px);
+}
+.pc-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.pc-panel > * { min-width: 0; overflow-wrap: anywhere; }
+.pc-settings, .pc-send { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.pc-panel label { min-width: 0; }
+.pc-panel small { font-size: 13px; line-height: 1.45; color: #475569; }
+.pc-panel .pc-note { border-radius: 8px; padding: 9px 12px; color: #3730a3; background: #eef2ff; }
+.pc-panel .pc-note[data-priced="true"] { color: #115e59; background: #e0f7f1; }
+.pc-templates { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pc-templates button {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 11px 3px;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 650;
+  background: #fff;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  color: #344463;
+  white-space: normal;
+}
+.pc-templates button:nth-child(1) { --pc-color: #4338ca; --pc-tint: #eef2ff; }
+.pc-templates button:nth-child(2) { --pc-color: #047160; --pc-tint: #dcfce7; }
+.pc-templates button:nth-child(3) { --pc-color: #9a430d; --pc-tint: #fff5d7; }
+.pc-templates button svg { color: var(--pc-color); }
+.pc-templates button[aria-pressed="true"] {
+  color: var(--pc-color);
+  background: var(--pc-tint);
+  border-color: var(--pc-color);
+  box-shadow: inset 0 0 0 1px var(--pc-color);
+}
+.pc-templates button:disabled, .pc-sizes button:disabled { opacity: .58; cursor: not-allowed; }
+.pc-sizes { display: grid; gap: 8px; font-size: 14px; }
+.pc-sizes > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 166px; overflow-y: auto; padding: 3px; }
+.pc-sizes :is(button,span) {
+  display: inline-grid;
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  padding: 5px 12px;
+  font-weight: 600;
+}
+.pc-sizes :is(span,button[aria-pressed="true"]) { color: #fff; background: #4338ca; border-color: #4338ca; }
+.pc-panel label.pc-prices { display: flex; gap: 9px; align-items: center; min-height: 44px; }
+.pc-prices input[type="checkbox"] { margin: 0; accent-color: #047160; width: 20px; height: 20px; }
+.pc-image {
+  background: #eef2f9;
+  border: 1px solid #dde4f0;
+  border-radius: 15px;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 170px;
+}
+.snapshot.pc-editor .card-preview {
+  width: auto;
+  height: auto;
+  max-height: min(55dvh, 590px);
+  max-width: 100%;
+  box-shadow: 0 5px 18px #24367516;
+  border-radius: 6px;
+}
+.pc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pc-panel .pc-actions :is(button,a) {
+  display: inline-flex;
+  flex: 1 1 155px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  border-radius: 9px;
+  text-decoration: none;
+  white-space: normal;
+}
+.pc-panel .pc-whatsapp { color: #fff; background: #08725b; }
+.pc-panel .pc-whatsapp:hover { background: #065441; }
+.pc-send textarea { margin-top: 6px; font-family: inherit; font-weight: 400; font-size: 14px; line-height: 1.45; color: #243653; padding: 10px; }
+.pc-send p[role="status"] { color: #154979; font-size: 14px; margin: 0; }
+@container (min-width: 670px) {
+  .pc-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+  .pc-image { grid-column: 1; grid-row: 1 / 3; align-self: stretch; }
+  .pc-settings, .pc-send { grid-column: 2; }
+}

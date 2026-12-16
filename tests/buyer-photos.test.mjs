@@ -50,9 +50,9 @@ test("photo projection keeps collection order, uses effective photos and strips 
   const text = project(undefined);
   assert.deepEqual(payload, { businessName: "Fixture", title: "Selected", photos: [buyerPhotoPrefix + clean, buyerPhotoPrefix + brandPhoto], items: [
     { name: "Second", category: "Samples", variant: "reused", unit: "Piece", photoIndex: 0 },
-    { name: "First", category: "Samples", variant: "main", unit: "Piece", photoIndex: 0 },
-    { name: "First", category: "Samples", variant: "branded", unit: "Piece", brand: "Sample", photoIndex: 1 },
-    { name: "First", category: "Samples", variant: "override", unit: "Piece", brand: "Sample", photoIndex: 0 },
+    { group: 1, name: "First", category: "Samples", variant: "main", unit: "Piece", photoIndex: 0 },
+    { group: 1, name: "First", category: "Samples", variant: "branded", unit: "Piece", brand: "Sample", photoIndex: 1 },
+    { group: 1, name: "First", category: "Samples", variant: "override", unit: "Piece", brand: "Sample", photoIndex: 0 },
   ] });
   assert.deepEqual(text, { businessName: payload.businessName, title: payload.title,
     items: payload.items.map(({ photoIndex, ...item }) => item) });

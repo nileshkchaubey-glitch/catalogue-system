@@ -1,82 +1,160 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+import { Check, MessageCircle, Search, ShoppingBag, ZoomIn } from "lucide-react";
 import { packingLine } from "../../../shared/packing.mjs";
 import type { SharePayload } from "../../../shared/buyer-projection.mjs";
 import { money } from "../../model";
+import { Dialog } from "../../ui";
+import { EnquiryReview, Quantity, type Selection } from "./EnquiryReview";
+import "./buyer-catalogue.css";
 
 type Item = SharePayload["items"][number];
-type Group = { key: string; name: string; category: string; photo?: string; sizes: { id: string; item: Item }[] };
+type Size = { index: number; item: Item; search: string };
+type Group = { key: string; category: string; sizes: Size[] };
 
-const sizeLabel = (item: Item) => [item.brand, item.variant || "Single size"].filter(Boolean).join(" · ");
 const detailLine = (item: Item) => [packingLine(item),
-  item.minOrder !== undefined ? "MOQ " + item.minOrder + " " + (item.minOrderUnit ?? item.unit).toLowerCase() : "",
+  item.minOrder !== undefined ? "Minimum " + item.minOrder + " " + (item.minOrderUnit ?? item.unit).toLowerCase() : "",
   item.stockStatus ?? ""].filter(Boolean).join(" · ");
-const priceText = (item: Item) => item.price ? money(item.price) + " / " + item.unit.toLowerCase() : item.askForRate ? "Ask for rate" : "";
+const priceText = (item: Item) => item.askForRate ? "Ask for quote" : item.price ? money(item.price) + " / " + item.unit.toLowerCase() : "";
+const sizeName = (item: Item) => item.variant || "Single size";
+const label = (item: Item) => [item.name, item.brand, sizeName(item)].filter(Boolean).join(" · ");
+const photoOf = (snapshot: SharePayload, item: Item) =>
+  typeof item.photoIndex === "number" && Number.isSafeInteger(item.photoIndex) && item.photoIndex >= 0
+    ? snapshot.photos?.[item.photoIndex] : undefined;
 
-// Buyer view of a collection link: one card per product with size chips, quantities and an enquiry.
+function groupedItems(items: Item[]) {
+  const map = new Map<string, Group>();
+  items.forEach((item, index) => {
+    // Earlier snapshots have no family identity. Their names alone cannot safely identify a group.
+    const key = typeof item.group === "number" && Number.isSafeInteger(item.group) && item.group >= 0
+      ? JSON.stringify([item.group, item.brand, item.category, item.name]) : "line-" + index;
+    const group = map.get(key) ?? { key, category: item.category ?? "", sizes: [] as Size[] };
+    const search = [label(item), item.category, item.unit].join(" ").toLowerCase().replace(/\s/g, "");
+    group.sizes.push({ index, item, search });
+    map.set(key, group);
+  });
+  return [...map.values()];
+}
+
+const pageSize = 24;
 export function BuyerCatalogue({ snapshot, sample = false, print = false }: { snapshot: SharePayload; sample?: boolean; print?: boolean }) {
-  const groups = useMemo(() => {
-    const map = new Map<string, Group>();
-    snapshot.items.forEach((item, index) => {
-      const key = item.category + "|" + item.name;
-      const photo = typeof item.photoIndex === "number" && item.photoIndex >= 0 ? snapshot.photos?.[item.photoIndex] : undefined;
-      const group = map.get(key) ?? { key, name: item.name, category: item.category ?? "", photo, sizes: [] };
-      group.photo ??= photo;
-      group.sizes.push({ id: String(index), item });
-      map.set(key, group);
-    });
-    return [...map.values()];
-  }, [snapshot]);
-  const categories = [...new Set(groups.map(g => g.category).filter(Boolean))];
+  const groups = useMemo(() => groupedItems(snapshot.items), [snapshot.items]);
+  const categories = useMemo(() => [...new Set(groups.map(g => g.category).filter(Boolean))], [groups]);
   const [category, setCategory] = useState("");
-  const [chosen, setChosen] = useState<Record<string, string>>({});
-  const [qty, setQty] = useState<Record<string, number>>({});
-  const [copied, setCopied] = useState("");
-  const shown = groups.filter(g => !category || g.category === category);
-  const byId = new Map(groups.flatMap(g => g.sizes.map(s => [s.id, { group: g, item: s.item }] as const)));
-  const selected = Object.entries(qty).filter(([, n]) => n > 0).map(([id, n]) => ({ ...byId.get(id)!, n })).filter(s => s.group);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(pageSize);
+  const [chosen, setChosen] = useState<Record<string, number>>({});
+  const [qty, setQty] = useState<Selection>({});
+  const [review, setReview] = useState<"list" | number>();
+  const [zoom, setZoom] = useState<{ photo: string; title: string }>();
+  const [printing, setPrinting] = useState(false);
   const contact = snapshot.contact;
-  const enquiry = "Hello " + snapshot.businessName + ", please share rates and availability for:\n" +
-    selected.map(s => "- " + s.group.name + " · " + sizeLabel(s.item) + " · " + s.n + " " + s.item.unit.toLowerCase()).join("\n");
-  async function copy() {
-    try { await navigator.clipboard.writeText(enquiry); setCopied("Enquiry copied."); } catch { setCopied("Could not copy. Select the text and copy it."); }
-  }
+  const canEnquire = !sample && !print;
+  const shown = useMemo(() => {
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return groups.filter(g => !category || g.category === category).map(g => !terms.length ? g : {
+      ...g, sizes: g.sizes.filter(s => terms.every(term => s.search.includes(term))),
+    }).filter(g => g.sizes.length);
+  }, [groups, category, query]);
+  const count = Object.keys(qty).length;
+  const choose = (index: number, n: number) => setQty(current => {
+    const next = { ...current };
+    if (n) next[index] = n;
+    else delete next[index];
+    return next;
+  });
+
+  useEffect(() => {
+    // Print the complete snapshot, including off-screen sizes, without keeping a second list in the page.
+    const show = () => flushSync(() => setPrinting(true));
+    const hide = () => setPrinting(false);
+    window.addEventListener("beforeprint", show);
+    window.addEventListener("afterprint", hide);
+    return () => {
+      window.removeEventListener("beforeprint", show);
+      window.removeEventListener("afterprint", hide);
+    };
+  }, []);
+
   return <div className="buyer-catalogue">
-    {categories.length > 1 && <div className="buyer-tabs" role="group" aria-label="Filter by category">
-      <button type="button" aria-pressed={!category} onClick={() => setCategory("")}>All</button>
-      {categories.map(c => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>)}
-    </div>}
-    <ul className="buyer-cards">{shown.map(g => {
-      const activeId = chosen[g.key] ?? g.sizes[0].id;
-      const active = g.sizes.find(s => s.id === activeId) ?? g.sizes[0];
-      return <li key={g.key} className="buyer-card">
-        {g.photo ? <img src={g.photo} alt="" /> : <div className="buyer-card-nophoto" aria-hidden="true" />}
+    <section className="buyer-filters" aria-label="Find products">
+      <div className="buyer-search">
+        <Search size={18} aria-hidden="true" />
+        <input type="search" aria-label="Search products" placeholder="Product, brand, size or category" value={query}
+          onChange={e => { setQuery(e.target.value); setLimit(pageSize); }} />
+      </div>
+      <span role="status">{shown.length} {shown.length === 1 ? "product" : "products"}</span>
+      {categories.length > 1 && <div className="buyer-tabs" role="group" aria-label="Filter by category">
+        {["", ...categories].map(c => <button key={c} type="button" aria-pressed={category === c}
+          onClick={() => { setCategory(c); setLimit(pageSize); }}>{c || "All"}</button>)}
+      </div>}
+      {(query || category) && canEnquire && <small>Print includes the full catalogue.</small>}
+    </section>
+    {!shown.length && <div className="buyer-empty"><p>No products match these filters.</p>
+      <button type="button" className="secondary" onClick={() => { setQuery(""); setCategory(""); setLimit(pageSize); }}>Clear filters</button></div>}
+    <ul className="buyer-cards shared-items">{shown.slice(0, limit).map(g => {
+      const { item, index } = g.sizes.find(s => s.index === chosen[g.key]) ?? g.sizes[0];
+      const photo = photoOf(snapshot, item);
+      const details = detailLine(item);
+      return <li key={g.key} className="buyer-card" data-selected={!!qty[index]}>
         <div className="buyer-card-body">
-          <small>{g.category}</small>
-          <strong>{g.name}</strong>
-          {g.sizes.length > 1 && <div className="size-chips" role="group" aria-label={"Sizes of " + g.name}>
-            {g.sizes.map(s => <button key={s.id} type="button" aria-pressed={s.id === active.id} onClick={() => setChosen(c => ({ ...c, [g.key]: s.id }))}>
-              {sizeLabel(s.item)}{qty[s.id] ? " ×" + qty[s.id] : ""}</button>)}
+          <div className="buyer-overview">
+            {photo && <button type="button" className="buyer-thumb" aria-label={"Enlarge photo of " + label(item)}
+              onClick={() => setZoom({ photo, title: label(item) })}>
+              <img src={photo} alt={label(item)} />
+              <ZoomIn size={23} aria-hidden="true" />
+            </button>}
+            <div className="buyer-facts">
+              {g.category && <small className="buyer-category">{g.category}</small>}
+              <strong>{item.name}</strong>
+              {item.brand && <span className="buyer-brand">{item.brand}</span>}
+              {g.sizes.length === 1 && <span>{sizeName(item)} · {item.unit}</span>}
+            </div>
+          </div>
+          {g.sizes.length > 1 && <div className="size-chips" role="group" aria-label={"Sizes of " + item.name}>
+            {g.sizes.map(s => <button key={s.index} type="button" aria-pressed={s.index === index}
+              onClick={() => setChosen(c => ({ ...c, [g.key]: s.index }))}>
+              {s.index === index && <Check size={15} aria-hidden="true" />}{sizeName(s.item)}{qty[s.index] ? " ×" + qty[s.index] : ""}
+            </button>)}
           </div>}
-          {g.sizes.length === 1 && <p>{sizeLabel(active.item)} · per {active.item.unit.toLowerCase()}</p>}
-          {detailLine(active.item) && <p className="buyer-detail">{detailLine(active.item)}</p>}
-          {priceText(active.item) && <p className="shared-price">{priceText(active.item)}</p>}
-          {!print && !sample && <label className="buyer-qty">Quantity ({active.item.unit.toLowerCase()})
-            <input type="number" inputMode="numeric" min={0} max={99999} step={1} placeholder="0" value={qty[active.id] || ""}
-              onChange={e => setQty(q => ({ ...q, [active.id]: Math.min(99999, Math.max(0, Math.floor(Number(e.target.value) || 0))) }))} /></label>}
-          <ul className="buyer-print-sizes">{g.sizes.map(s => <li key={s.id}>{sizeLabel(s.item)}{detailLine(s.item) ? " · " + detailLine(s.item) : ""}{priceText(s.item) ? " · " + priceText(s.item) : ""}</li>)}</ul>
+          {details && <p className="buyer-detail">{details}</p>}
+          {priceText(item) && <p className="shared-price" data-ask={!!item.askForRate}>{priceText(item)}</p>}
+          {!priceText(item) && g.sizes.length > 1 && <small>Sold by {item.unit.toLowerCase()}</small>}
         </div>
+        {canEnquire && <div className="buyer-actions">
+          <Quantity item={item} value={qty[index]} update={n => choose(index, n)} />
+          <button type="button" className="buyer-ask" onClick={() => setReview(index)}
+            aria-label={"Enquire about " + label(item)}><MessageCircle size={17} aria-hidden="true" />Enquire</button>
+        </div>}
       </li>;
     })}</ul>
-    {selected.length > 0 && <div className="buyer-enquiry" role="region" aria-label="Enquiry">
-      <b>{selected.length} selected</b>
-      <button type="button" className="secondary" onClick={() => void copy()}>Copy enquiry</button>
-      {contact?.whatsapp && <a className="primary" href={"https://wa.me/" + contact.whatsapp + "?text=" + encodeURIComponent(enquiry)} target="_blank" rel="noopener noreferrer">Send enquiry on WhatsApp</a>}
-      {copied && <span role="status">{copied}</span>}
-    </div>}
+    {shown.length > limit && <button type="button" className="secondary buyer-more" onClick={() => setLimit(limit + pageSize)}>
+      Show more products ({shown.length - limit} left)
+    </button>}
+    {(print || printing) && <ul className="buyer-paper">{snapshot.items.map((item, index) => {
+      const photo = photoOf(snapshot, item);
+      return <li key={index}>
+        {photo && <img src={photo} alt={label(item)} />}
+        <div><strong>{item.name}</strong>
+          <p>{[item.category, item.brand, sizeName(item), item.unit, detailLine(item)].filter(Boolean).join(" · ")}</p></div>
+        <b>{priceText(item)}</b>
+      </li>;
+    })}</ul>}
     <footer className="buyer-footer">
       <strong>{snapshot.businessName}</strong>
-      {contact?.city && <span>{contact.city}</span>}
+      {(contact?.address || contact?.city) && <span>{[contact.address, contact.city].filter(Boolean).join(", ")}</span>}
+      {contact?.phone && contact.phone !== contact.whatsapp && <span>Phone +{contact.phone}</span>}
       {contact?.whatsapp && <span>WhatsApp +{contact.whatsapp}</span>}
     </footer>
+    {!!count && canEnquire && <div className="buyer-enquiry" role="region" aria-label="Enquiry">
+      <b aria-live="polite"><ShoppingBag size={18} aria-hidden="true" />{count} selected</b>
+      <button type="button" className="primary" onClick={() => setReview("list")}>Review enquiry</button>
+    </div>}
+    {zoom && <Dialog title={zoom.title} className="buyer-zoom" close={() => setZoom(undefined)}>
+      <img src={zoom.photo} alt={zoom.title} />
+    </Dialog>}
+    {review !== undefined && canEnquire && <EnquiryReview snapshot={snapshot}
+      initial={review === "list" ? qty : { [review]: qty[review] || 1 }}
+      save={review === "list" ? setQty : undefined} close={() => setReview(undefined)} />}
   </div>;
 }

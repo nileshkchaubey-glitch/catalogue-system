@@ -14,17 +14,25 @@ export function buyerDetails(v) {
   if (typeof v.stockStatus === "string" && v.stockStatus) out.stockStatus = v.stockStatus;
   return out;
 }
-// Optional public contact shown on buyer pages: WhatsApp number (digits with country code) and city.
+// Only an explicitly saved, small, metadata-free logo may be embedded.
 export function validBuyerContact(c) {
   if (c === undefined) return true;
-  return !!c && typeof c === "object" && !Array.isArray(c) && Object.keys(c).every(k => k === "whatsapp" || k === "city") &&
-    (c.whatsapp === undefined || typeof c.whatsapp === "string" && /^[1-9][0-9]{9,14}$/.test(c.whatsapp)) &&
-    (c.city === undefined || typeof c.city === "string" && c.city.trim().length > 0 && c.city.length <= 40);
+  if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+  return Object.entries(c).every(([key, value]) => {
+    if (typeof value !== "string") return false;
+    if (key === "whatsapp" || key === "phone") return /^[1-9][0-9]{9,14}$/.test(value);
+    if (key === "logo") {
+      const jpeg = value.slice(buyerPhotoPrefix.length);
+      return value.startsWith(buyerPhotoPrefix) && !!jpeg && sanitizeBuyerJpeg(jpeg) === jpeg;
+    }
+    const max = key === "city" ? 40 : key === "address" ? 180 : key === "description" ? 240 : 0;
+    return value.trim().length > 0 && value.length <= max;
+  });
 }
 export function buyerContact(doc) {
   const c = doc.buyerContact;
-  if (!validBuyerContact(c) || !c || (!c.whatsapp && !c.city)) return {};
-  return { contact: { ...(c.whatsapp ? { whatsapp: c.whatsapp } : {}), ...(c.city ? { city: c.city.trim() } : {}) } };
+  if (!validBuyerContact(c) || !c || !Object.keys(c).length) return {};
+  return { contact: Object.fromEntries(Object.entries(c).map(([key, text]) => [key, text.trim()])) };
 }
 export function buyerProducts(doc, group) {
   return orderedCollectionFamilies(doc, group)
@@ -71,7 +79,7 @@ function projectPhotos(products, photos) {
   return { thumbnails, indices };
 }
 
-export function customerCatalogueProjection(doc, businessName, customerId) {
+function selectedCustomer(doc, customerId) {
   const customer = doc.customers.find(item => item.id === customerId);
   if (!customer || isCustomerArchived(customer) || customer.consent !== true ||
       typeof customer.phone !== "string" || !/^\d{8,15}$/.test(customer.phone))
@@ -80,14 +88,54 @@ export function customerCatalogueProjection(doc, businessName, customerId) {
   if (!Array.isArray(ids) || !ids.length || !validBuyingList(ids))
     throw Error("Save a customer buying list before preparing a catalogue.");
   const ready = new Map(buyerProducts(doc, "Full catalog").map(item => [item.id, item]));
-  const items = ids.flatMap(id => {
-    const product = ready.get(id);
-    if (!product) return [];
-    const { name, category, variant, unit, brand } = product;
-    return [{ name, category, variant, unit, ...(brand ? { brand } : {}) }];
+  const products = ids.flatMap(id => ready.has(id) ? [ready.get(id)] : []);
+  if (!products.length) throw Error("Verify at least one saved variant before sharing.");
+  return { customer, products };
+}
+
+export function customerProducts(doc, customerId) {
+  return selectedCustomer(doc, customerId).products;
+}
+
+// Shared by link preparation, owner preview and downloaded product cards.
+function approvedPrices(doc, products) {
+  const variants = new Map(doc.families.flatMap(f => f.variants.map(v => [v.id, v])));
+  return products.map(product => {
+    const v = variants.get(product.id);
+    const price = v?.ready && v.askForQuote !== true && validPrice(v.rate ?? "") ? v.rate : "";
+    return { ...product, ...(price ? { price } : { askForRate: true }) };
   });
-  if (!items.length) throw Error("Verify at least one saved variant before sharing.");
-  return { payload: { businessName, title: "Selected catalogue", items },
+}
+
+export function shareCardProducts(doc) {
+  const products = buyerProducts(doc, "Full catalog").filter(p => /^\/api\/photos\/[a-f0-9]{64}$/.test(p.photo));
+  return approvedPrices(doc, products);
+}
+
+function cataloguePayload(doc, businessName, title, products, { photos, rates }, customer = false) {
+  const projected = photos === undefined ? null : projectPhotos(products, photos);
+  const rows = rates === true ? approvedPrices(doc, products) : products;
+  // Number only within this snapshot. No owner IDs, SKUs or private photo paths.
+  const groups = new Map();
+  for (const {familyId} of rows) {
+    if (!groups.has(familyId)) groups.set(familyId, { index: groups.size, count: 0 });
+    groups.get(familyId).count++;
+  }
+  const items = rows.map(({ familyId, name, category, variant, unit, brand, photo, price, askForRate, ...rest }) => {
+    const group = groups.get(familyId);
+    return { name, category, variant, unit, ...(brand ? { brand } : {}),
+      ...(group.count > 1 ? { group: group.index } : {}),
+      ...(customer ? {} : buyerDetails(rest)),
+      ...(price ? { price } : askForRate ? { askForRate } : {}),
+      ...(projected ? { photoIndex: projected.indices.get(photo) } : {}) };
+  });
+  return { businessName, title, items, ...(rates === true ? { rates: true } : {}), ...buyerContact(doc),
+    ...(projected ? { photos: projected.thumbnails } : {}) };
+}
+
+export function customerCatalogueProjection(doc, businessName, customerId, options = {}) {
+  const { customer, products } = selectedCustomer(doc, customerId);
+  return { payload: cataloguePayload(doc, businessName, "Selected catalogue", products, options, true),
     customerId: customer.id, recipientPhone: customer.phone };
 }
 
@@ -107,17 +155,7 @@ export function buyerProjection(doc, businessName, { collection, quoteId, photos
   if (collection !== "Full catalog" && !doc.collections.includes(collection)) throw Error("Choose a collection.");
   const products = buyerProducts(doc, collection);
   if (!products.length) throw Error("Verify at least one product in this collection before sharing.");
-  const photoProjection = photos === undefined ? null : projectPhotos(products, photos);
-  // Optional approved selling rates: only Ready sizes with a valid rate and no "Ask for quote".
-  // Never purchase cost or MRP.
-  const variantsById = new Map(doc.families.flatMap(f => f.variants.map(v => [v.id, v])));
-  const priced = id => { const v = variantsById.get(id); return v && v.askForQuote !== true && validPrice(v.rate ?? "") ? v.rate : ""; };
-  const items = products.map(({ id, name, category, variant, unit, brand, photo, ...rest }) =>
-    ({ name, category, variant, unit, ...(brand ? { brand } : {}), ...buyerDetails(rest),
-      ...(rates === true ? (priced(id) ? { price: priced(id) } : { askForRate: true }) : {}),
-      ...(photoProjection ? { photoIndex: photoProjection.indices.get(photo) } : {}) }));
-  return { payload: { businessName, title: collection, items, ...(rates === true ? { rates: true } : {}), ...buyerContact(doc),
-    ...(photoProjection ? { photos: photoProjection.thumbnails } : {}) } };
+  return { payload: cataloguePayload(doc, businessName, collection, products, { photos, rates }) };
 }
 
 export function collectionEligibility(workspace, collection) {

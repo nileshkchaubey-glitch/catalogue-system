@@ -1,0 +1,123 @@
+/* A product name opens the saved size breakdown. Editing still uses the existing drawer. */
+.shell button.size-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-align: start;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.25;
+  border-radius: 5px;
+}
+.size-disclosure span { min-width: 0; overflow-wrap: anywhere; }
+.size-disclosure svg { flex: none; color: #5147c9; }
+.size-disclosure[aria-expanded=true] svg { transform: rotate(180deg); }
+.shell .size-disclosure:is([aria-expanded=true],:hover) { color: #4136b6; }
+.shell .size-disclosure:hover span { text-decoration: underline; text-underline-offset: 3px; }
+
+.shell button.secondary.share-product {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 9px;
+  font-size: 13px;
+  gap: 5px;
+  color: #006553;
+  background: #e5f8f0;
+  border-color: #91d8c1;
+}
+.shell button.share-product:enabled:hover { color: #fff; background: #007861; border-color: #007861; }
+.shell button.share-product:disabled {
+  opacity: 1;
+  color: #687486;
+  border: 1px dashed #d6dee8;
+  background: #f7f9fb;
+}
+.shell .rate-table .rate-actions-heading { width: 196px; }
+.shell .rate-table .rate-status .readiness { white-space: normal; }
+.shell .rate-actions > div { flex-wrap: wrap; }
+.shell .catalogue-card .catalogue-card-actions > button,
+.shell .production-card-actions > button { gap: 4px; }
+
+.size-breakdown {
+  min-width: 0;
+  grid-column: 1/-1;
+  border-radius: 9px;
+  border: 1px solid #d8dff7;
+  background: #fff;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.size-breakdown-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 7px 10px;
+  background: #f0f1ff;
+  color: #3f349d;
+  border-radius: 8px 8px 0 0;
+}
+.size-breakdown-title span { color: #4d5970; font-size: 12px; }
+.size-breakdown-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-top: 1px solid #e8edf6; }
+.size-breakdown-row .size-open {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: 44px minmax(0,1fr) auto;
+  min-height: 48px;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  border-radius: 7px;
+  padding: 2px 8px 2px 0;
+}
+.size-open img { height: 44px; width: 44px; object-fit: contain; border-radius: 6px; }
+.size-open svg { color: #4b41b8; justify-self: center; }
+.size-open > span { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: #52607a; }
+.size-open b { color: #1f2d43; }
+.size-open .size-offer { color: #90500d; font-weight: 600; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.size-open .size-offer[data-eligible=true] { color: #006553; }
+.size-open:hover { background: #f3f6fe; }
+@container (max-width: 480px) {
+  .size-open > span { flex-direction: column; align-items: start; }
+  .size-open .size-offer { margin-inline-start: 0; }
+  .size-breakdown-row .size-open { padding-inline-end: 0; gap: 5px; }
+  .size-breakdown-row .size-open > svg:last-child,
+  .size-breakdown-row .share-product svg { display: none; }
+}
+@container (max-width: 235px) {
+  .size-breakdown-row { flex-wrap: wrap; }
+  .size-breakdown-row .size-open { flex-basis: 100%; }
+  .size-breakdown-row .share-product { flex: 1; }
+}
+@media (min-width: 1100px) {
+  .shell .product-library .catalogue-products[data-view=list] .catalogue-card-body {
+    grid-template-columns: minmax(0,1fr) minmax(105px,15%) auto;
+  }
+  .shell .product-library .catalogue-products[data-view=list] .catalogue-card-actions { min-width: 205px; }
+}
+@media (min-width: 1376px) {
+  .shell .product-library .catalogue-products[data-view=list] .catalogue-card-body {
+    grid-template-columns: minmax(0,1fr) 18% minmax(112px,13%) auto;
+  }
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .shell button.size-disclosure { min-height: 44px; }
+  .shell .catalogue-products[data-view=list] .catalogue-card-heading { align-items: center; }
+}
+@media (max-width: 620px) {
+  .shell .product-library .catalogue-card-actions > button,
+  .shell .product-library .production-card-actions > button { font-size: 12px; padding-inline: 4px; }
+  .shell .catalogue-products[data-view=grid] .catalogue-card:has(.size-breakdown) { grid-column: 1/-1; }
+  .shell .catalogue-products[data-view=list] .catalogue-card-actions:has(.mark-ready) > button svg { display: none; }
+  .shell .rate-table button.share-product { padding-inline: 6px; font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .shell .rate-actions .share-product svg { display: none; }
+}
+.shell .production-card .production-card-actions > button { flex: 1 0 auto; padding-inline: 5px; }
+.shell .production-card-actions:has(> button:nth-child(3)) > button svg { display: none; }

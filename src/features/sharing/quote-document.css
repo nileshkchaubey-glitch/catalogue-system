@@ -1,0 +1,59 @@
+.quote-review { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.quote-review :is(footer, .card-actions) { flex-wrap: wrap; }
+.quote-review button { max-width: 100%; white-space: normal; }
+.quote-screen { container-type: inline-size; }
+.quote-print { display: none; }
+.quote-document {
+  font: 14px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  background: white;
+  color: #162744;
+  border-top: 4px solid #4338ca;
+}
+.quote-heading, .quote-recipient, .quote-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 10px;
+  break-inside: avoid;
+}
+.quote-heading { align-items: flex-start; color: #495a71; font-size: .92em; }
+.quote-identity { display: flex; gap: 10px; align-items: flex-start; }
+.quote-identity img { width: 56px; height: 48px; object-fit: contain; }
+.quote-identity b, .quote-reference strong { font-size: 1.42em; font-weight: 750; color: #162744; }
+.quote-reference { text-align: right; max-width: 40%; }
+.quote-reference strong { color: #4338ca; }
+.quote-reference span { font-size: .9em; }
+.quote-recipient { background: #eef2ff; color: #312e81; justify-content: start; break-after: avoid; }
+.quote-document table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.quote-document tr { break-inside: avoid; }
+.quote-document :is(th, td) { padding: 10px 6px; text-align: right; vertical-align: top; border-bottom: 1px solid #dbe3ec; }
+.quote-document th:first-child { text-align: left; width: 36%; }
+.quote-document th:nth-child(2) { width: 18%; }
+.quote-document th:nth-child(3) { width: 20%; }
+.quote-document th span { display: block; font-weight: 450; color: #495a71; }
+.quote-document tbody td:last-child { font-weight: 650; }
+.quote-total { border-top: 2px solid #087b70; background: #ecfdf5; color: #075e54; break-before: avoid; }
+.quote-total strong { font-size: 1.35em; }
+@container (width < 540px) {
+  .quote-heading, .quote-recipient { display: grid; gap: 5px; }
+  .quote-reference { text-align: left; max-width: none; }
+  .quote-reference strong { font-size: 1em; }
+  .quote-reference div { display: inline; margin-left: 10px; }
+  .quote-reference span { display: block; }
+  .quote-document table, .quote-document tbody, .quote-document tr { display: block; }
+  .quote-document thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .quote-document tbody th:first-child { display: block; width: 100%; border: 0; padding: 10px 8px 3px; }
+  .quote-document tbody td { display: flex; justify-content: space-between; gap: 8px; padding: 2px 8px; border: 0; }
+  .quote-document td::before { content: attr(data-label); color: #495a71; }
+  .quote-document tbody td:last-child { border-bottom: 1px solid #dbe3ec; padding-bottom: 10px; }
+  .quote-total { flex-wrap: wrap; gap: 5px; }
+}
+@media print {
+  .quote-print { display: block; print-color-adjust: exact; }
+  .quote-document { font-size: 10pt; }
+  .quote-document thead { display: table-header-group; }
+  .quote-document tbody tr:last-child { break-after: avoid; }
+}

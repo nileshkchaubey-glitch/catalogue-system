@@ -47,16 +47,18 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
       if (![1, 3, 7, 30].includes(data.days))
         return failure("Choose a supported link expiry.", 400);
       if (selectedCustomer) {
-        if (Object.keys(data).length !== 4 || typeof data.customerId !== "string" ||
+        const keys = ["action", "days", "expectedRevision", "customerId", "photos", "rates"];
+        if (Object.keys(data).some(key => !keys.includes(key)) || typeof data.customerId !== "string" ||
             !/^[A-Za-z0-9-]{1,64}$/.test(data.customerId) || !uuid(data.expectedRevision) ||
-            Object.hasOwn(data, "collection") || Object.hasOwn(data, "quoteId") || Object.hasOwn(data, "photos"))
+            (Object.hasOwn(data, "photos") && (!data.photos || typeof data.photos !== "object" ||
+              Array.isArray(data.photos) || !Object.keys(data.photos).length)))
           return failure("Review a saved customer buying list before preparing.", 400);
       } else if (typeof data.collection !== "string" && typeof data.quoteId !== "string")
         return failure("Choose a saved collection or quotation and an expiry.", 400);
       if (Object.hasOwn(data, "photos") && Object.hasOwn(data, "quoteId"))
         return failure("Product photos are available for collection links only.", 422);
-      if (Object.hasOwn(data, "rates") && (data.rates !== true || typeof data.collection !== "string" || Object.hasOwn(data, "quoteId")))
-        return failure("Approved rates are available for collection links only.", 422);
+      if (Object.hasOwn(data, "rates") && (data.rates !== true || (!selectedCustomer && typeof data.collection !== "string") || Object.hasOwn(data, "quoteId")))
+        return failure("Approved rates are available for catalogue links only.", 422);
       const current = await supabaseWorkspace(supabase, result, token, valid, undefined, true).get("");
       if (!current?.active) return failure("Save a catalogue record before preparing a link.", 409);
       if (data.expectedRevision !== undefined && data.expectedRevision !== current.etag)
@@ -64,7 +66,7 @@ export async function manageBuyerShare(request, supabase, result, token, writeKe
       try {
         const doc = await current.json();
         const { payload, customerId, recipientPhone } = selectedCustomer
-          ? customerCatalogueProjection(doc, result.profile.business_name, data.customerId)
+          ? customerCatalogueProjection(doc, result.profile.business_name, data.customerId, data)
           : buyerProjection(doc, result.profile.business_name, data);
         if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 270000)
           return failure("Choose a smaller collection to prepare this link.", 422);

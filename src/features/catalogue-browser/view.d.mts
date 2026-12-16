@@ -8,3 +8,4 @@ export function catalogueView(workspace: Workspace, filters?: CatalogueFilters):
 export function collectionTiles(workspace: Workspace): {name: string; count: number; ready: number; photo: string}[];
 export function hasIssue(family: Family, issue: "draft" | "missing-photo" | "missing-rate" | "review"): boolean;
 export function brandView(family: Family, brand?: string): Family;
+export function matchingSizes(family: Family, department: string, query: string[]): Family["variants"];
