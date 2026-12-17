@@ -93,6 +93,11 @@ for (const width of [320, 390, 1366]) test("Products Workbench at " + width + " 
   if (width < 800) {
     await page.click(button(workbench + " .mobile-section-nav", "Rate"));
     assert.equal(await page.evaluate("document.activeElement === " + element(rate)), true);
+    assert.ok(await page.evaluate(`(() => {
+      const label = ${element(rate)}.closest("label").getBoundingClientRect();
+      const navigation = ${element(workbench + " .mobile-section-nav")}.getBoundingClientRect();
+      return label.top >= navigation.bottom - 1;
+    })()`), "the sticky navigation leaves the rate label visible");
     if (width === 390 && process.env.CATALOGUE_SCREENSHOT_DIR)
       await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR, "workbench-rate-390.png"));
   }
