@@ -1,9 +1,9 @@
 # Status
 
-**Live:** Worker 29 (ba71d709-13b9-45f6-9c3a-45a4426a4143), released 17 Dec 2026, 22:12 IST from 4b164c0 (PR #21); 100% traffic.
-**Rollback:** Worker 28 (0dd12bcb-de46-4959-8d0e-139aa1549efa), code only. No database migration.
+**Live:** Worker 30 (c7d74544-d2bf-4289-8563-846b3ba8ae5e), released 18 Dec 2026, 01:10 IST from `88d1377` (PRs #22 and #23); 100% traffic.
+**Rollback:** Worker 29 (ba71d709-13b9-45f6-9c3a-45a4426a4143), code only. No database migration.
 **Task list:** GitHub issue #14.
-**Released source:** 4b164c0 on GitHub main; later documentation-only commits do not change the deployed build. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
+**Released source:** 88d1377 on GitHub main; later documentation-only commits do not change the deployed build. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
 ## Live features
 - Sign-in, private Supabase data and photos, quotations with history.
@@ -90,8 +90,9 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Hosted build/typecheck and six focused Chromium checks passed after the changes, including new alignment and resize assertions, existing keyboard/drag, touch layouts and axe checks. Evidence: C:/dev/Catalogue-Studio/02-QA-Evidence/20261217-ui-review-worker29 (synthetic data only).
 - Pending: refreshed signed-in production smoke and native phone camera/Back/share/WhatsApp/physical print; browser extension access was unavailable from this chat. Product toolbar density and clearer view-switch labels remain optional follow-up; no broad redesign or production deployment.
 
-## Products Workbench candidate (18 Dec 2026)
-- Branch `feat/products-workbench` builds on PR #22 (`e54fce0`). The wide desktop editor keeps a searchable product list beside the form. It inherits the Products search scope and opens the matched brand or size when switching.
+## Products Workbench and Send polish (Worker 30, 18 Dec 2026)
+- PRs #22 and #23 were merged and released together. Send shows `Expires in`, with aligned selectors, and the desktop resize corner is 24 CSS pixels. The wide desktop editor keeps a searchable product list beside the form. It inherits the Products search scope and opens the matched brand or size when switching.
 - The phone editor stays full screen and adds Back to Products and a shortcut that focuses the selected size’s selling rate. Category and collections remain visible. Size, photo, brand and selling rate use the existing controls. A size photo has its own target and supports paste. Shared product photos are in a dedicated section.
 - New product opens the existing Fast Entry form. Product switching and Back reuse the existing keep, discard and draft-save decisions. Product sheet, sharing, database and owner permissions use their existing paths.
-- Hosted build and typecheck, 177 unit tests and 23 browser scenarios passed in a synthetic workspace, including the workbench at 320, 390 and 1366 CSS px. The cloud preview URL returned HTTP 403 and Dell was offline. Physical phone and production checks are pending.
+- Dell hosted build, typecheck, 177 unit tests and 23 synthetic browser scenarios passed. The merged tree and the tested candidate match. Signed-in production loaded 60 products and 215 sizes before and after the release. Workbench, Back to Products and the Send expiry label were checked without saving changes.
+- Cloudflare deployment `cbbe036d-bf40-4e6a-80f8-829aa1608dd9` serves 100%. The live HTML and all four referenced assets match the Dell build by SHA-256. Buyer and Share returned HTTP 200. Anonymous session and workspace requests returned 401. Physical phone checks remain pending.
