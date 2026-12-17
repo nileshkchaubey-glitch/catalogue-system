@@ -71,3 +71,11 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Cloudflare production deployment confirmed at 100%. Live HTML returned 200; all four HTML-referenced JS/CSS assets matched the tested build by SHA-256. Anonymous workspace returned 401.
 - Pending: signed-in live workspace/product count and physical phone Back/camera/native sharing/WhatsApp/print checks. The browser connection was unavailable. No live customer data was edited.
 - Build warning: some minified JavaScript chunks exceed 500 kB. No build failure. Track optimization separately if needed.
+
+## Security dependency candidate (17 Dec 2026; not released)
+- Branch fix/security-dependencies-20261217, based on 07b0de5. Vite 8.4.4 and Wrangler 4.175.0 replace the vulnerable development toolchain; no application runtime dependency or database change.
+- All 35 open Dependabot alert ranges checked against the candidate lockfile; none matched. Clean install and both full and production-only npm audits reported zero known vulnerabilities.
+- Dell: 177/177 unit tests, hosted build/typecheck, 14/14 focused browser and packaged Worker checks, configured local dev smoke (root 200, anonymous workspace 401), and Wrangler production dry-run passed.
+- Miniflare 5 compatibility required the supported v4 options converter in the browser and real database test harnesses. Initial browser failures resolved; real database integration suite not rerun (test harness syntax checked).
+- Local dev without synthetic bindings returned 503 for the protected API as expected for missing configuration; configured retry passed. npm reported deprecated transitive node-domexception. No production changes or alert dismissals.
+- Next: owner review and approval for merge/release; verify default-branch alert closure after merge. Existing Worker 28 remains live.
