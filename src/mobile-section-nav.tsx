@@ -8,7 +8,7 @@ export function MobileSectionNav({ label, sections }: { label: string; sections:
       onClick={event => {
         const target = event.currentTarget.closest("form")?.querySelector<HTMLElement>(section.target);
         target?.focus({preventScroll:true});
-        target?.scrollIntoView({block:"start"});
+        (target?.closest("label") ?? target)?.scrollIntoView({block:"start"});
       }}>{section.label}{section.count!==undefined&&<small>{section.count}</small>}</button>)}
   </nav>;
 }

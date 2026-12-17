@@ -26,7 +26,8 @@ import type { Family, Variant, Workspace } from "./model";
 import { sellingUnits } from "../shared/units.mjs";
 import { firstPickableCategory, legacyCategoryHint, pickableCategories } from "./features/taxonomy/master-labels";
 import { needsReadyReview, readyMissing } from "../shared/ready-gate.mjs";
-import { WorkbenchContext, useVariantStrip } from "./features/product-entry/WorkbenchContext";
+import { useVariantStrip } from "./features/product-entry/use-variant-strip";
+import "./styles/product-workbench.css";
 
 function newVariant(unit = "Piece"): Variant {
   return {
@@ -43,6 +44,7 @@ function newVariant(unit = "Piece"): Variant {
 export function FamilyForm({
   formRef,
   initial,
+  workbench,
   copy,
   records,
   variantId,
@@ -59,6 +61,7 @@ export function FamilyForm({
 }: {
   formRef: Ref<HTMLFormElement>;
   initial?: Family;
+  workbench: boolean;
   copy?: boolean;
   records: boolean;
   variantId?: string;
@@ -109,6 +112,7 @@ export function FamilyForm({
   const savedVariant = original.family?.variants.some(item => item.id === v.id);
   const photos = usePendingSizePhotos(profileId);
   const [panel, showPanel] = useState<"inline"|"active"|"closed">("inline");
+  const sizeLabel = [v.variant.trim(), v.brand?.trim()].filter(Boolean).join(" · ") || "Size " + (variantIndex + 1);
   const pending = photos.files.get(v.id);
   const checking = photos.checks.size > 0;
   const projected = photos.project(f);
@@ -244,6 +248,76 @@ export function FamilyForm({
   if (photoRun && skipProduct) return <SizePhotoRun run={photoRun} family={f} variant={v} department={department}
     formRef={formRef} select={select} photos={photos} busy={busy} error={error} skip={skipProduct}
     save={()=>void submit(true,{advance:true})}/>;
+  const departmentField = (
+    <label>
+      Department
+      <select
+        value={department}
+        onChange={(e) =>
+          set({ ...f, category: firstPickableCategory(departments, e.target.value) })
+        }
+      >
+        {departmentOrder.map((k) => (
+          <option key={k}>{k}</option>
+        ))}
+      </select>
+    </label>
+  );
+  const collectionsField = <EntryCollections choices={groups} selected={f.collections}
+    change={collections => set({ ...f, collections })} />;
+  const organizationFields = <>
+    <details className="fold entry-create-master">
+      <summary>Add a department, category or collection</summary>
+      <div className="pills">
+        {(["Department", "Category", "Collection"] as const).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => {
+              add(kind);
+              taxonomyFeedback.reset();
+              N("");
+              K("");
+              E("");
+            }}
+          >
+            + {kind}
+          </button>
+        ))}
+      </div>
+    </details>
+    {adding && (
+      <section className="sizebox">
+        <label>
+          New {adding.toLowerCase()} name
+          <input autoFocus maxLength={100} value={newName} {...taxonomyFeedback.field("name", newName, true)} placeholder="Enter name" onChange={(e) => N(e.target.value)} />
+        </label>
+        {adding === "Department" && (
+          <label>
+            First category
+            <input maxLength={100} value={firstCategory} {...taxonomyFeedback.field("category", firstCategory, true)} placeholder="Enter category" onChange={(e) => K(e.target.value)} />
+          </label>
+        )}
+        <div className="pills">
+          <button type="button" onClick={create}>Add {adding.toLowerCase()}</button>
+          <button type="button" onClick={() => add("")}>Cancel addition</button>
+        </div>
+      </section>
+    )}
+  </>;
+  const saveStatus = <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":savedHere?"success":undefined}>{busy ? "Working…" : dirty ? "Unsaved changes" : savedHere ? "Saved" : "No changes"}</small>;
+  const brandPhotos = <BrandGallery key={v.brand?.trim() ? v.id : "product"} brands={f.variants.map(item => item.brand ?? "")}
+          sets={f.brandImages} profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos} preferred={v.brand?.trim() || undefined} />;
+  const sharedPhotos = <div className="entry-photo-stack">
+    <div className="family-media" tabIndex={-1} role="group" aria-label="Shared product photos">
+      <Gallery profileId={profileId} pictures={[f.photo, ...f.gallery].filter(Boolean)}
+        change={([photo = "", ...gallery]) => set(old => updateFamilyPhotos(old, { ...old, photo, gallery }))}
+        busy={busy} setBusy={B} heading="Shared photos" />
+    </div>
+    <details className="fold"><summary>Product overview</summary>
+      <EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item => item.ready).length} />
+    </details>
+  </div>;
   return (
     <form className="entry-workspace family-entry-workspace" ref={formRef} noValidate onSubmit={event => event.preventDefault()} data-dirty={dirty} data-working={busy}
       onKeyDown={(event) => {
@@ -253,13 +327,17 @@ export function FamilyForm({
         if (event.repeat || busy || document.querySelector("dialog[data-confirm][open]")) return;
         void submit();
       }}>
-      <MobileSectionNav label="Product sections" sections={[{label:"Basic info",target:".product-details"},{label:"Variants",target:".family-variants"},{label:"Photos",target:".family-media"}]} />
-      <small className="state-pill" role="status" data-tone={busy?"action":dirty?"pending":savedHere?"success":undefined}>{busy ? "Working…" : dirty ? "Unsaved changes" : savedHere ? "Saved" : "No changes"}</small>
+      <MobileSectionNav label="Product sections" sections={[
+        { label: "Basic info", target: ".product-details" },
+        { label: "Variants", target: ".family-variants" },
+        ...(workbench ? [{ label: "Rate", target: ".variant-rate input" }] : []),
+        { label: "Photos", target: workbench ? ".workbench-shared-photos summary" : ".family-media" },
+      ]} />
+      {!workbench && saveStatus}
       {copy && <p className="directory-note">Copied product and variant details. Add photos, prices, SKU and collection memberships as needed. Review readiness after the first save.</p>}
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details" tabIndex={-1} aria-label="Basic product information">
           <h3 className="entry-title"><Package size={18} aria-hidden="true" />Product details</h3>
-          <WorkbenchContext department={department} category={f.category} />
           <label className="workbench-name">
             <span>Product name</span>
             <input
@@ -271,20 +349,8 @@ export function FamilyForm({
             />
           </label>
           <NameSuggestion name={f.name} brands={f.variants.map(v=>v.brand??"" )} apply={name=>set(old=>({...old,name}))} disabled={busy}/>
-          <div className="pair">
-            <label>
-              Department
-              <select
-                value={department}
-                onChange={(e) =>
-                  set({ ...f, category: firstPickableCategory(departments, e.target.value) })
-                }
-              >
-                {departmentOrder.map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
+          <div className={workbench ? "workbench-category" : "pair"}>
+            {!workbench && departmentField}
             <label>
               Category
               <select
@@ -298,58 +364,18 @@ export function FamilyForm({
               {legacyCategoryHint(departments, f.category) && <small className="mrp-warning">{legacyCategoryHint(departments, f.category)}</small>}
             </label>
           </div>
-          <EntryCollections choices={groups} selected={f.collections} change={collections => set({ ...f, collections })} />
-          <details className="fold entry-create-master">
-            <summary>Add a department, category or collection</summary>
-            <div className="pills">
-              {(["Department", "Category", "Collection"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => {
-                    add(kind);
-                    taxonomyFeedback.reset();
-                    N("");
-                    K("");
-                    E("");
-                  }}
-                >
-                  + {kind}
-                </button>
-              ))}
-            </div>
-          </details>
-          {adding && (
-            <section className="sizebox">
-              <label>
-                New {adding.toLowerCase()} name
-                <input autoFocus maxLength={100} value={newName} {...taxonomyFeedback.field("name", newName, true)} placeholder="Enter name" onChange={(e) => N(e.target.value)} />
-              </label>
-              {adding === "Department" && (
-                <label>
-                  First category
-                  <input maxLength={100} value={firstCategory} {...taxonomyFeedback.field("category", firstCategory, true)} placeholder="Enter category" onChange={(e) => K(e.target.value)} />
-                </label>
-              )}
-              <div className="pills">
-                <button type="button" onClick={create}>Add {adding.toLowerCase()}</button>
-                <button type="button" onClick={() => add("")}>Cancel addition</button>
-              </div>
-            </section>
-          )}
-        </section><div className="entry-photo-stack">
-          <div className="family-media" tabIndex={-1} role="group" aria-label="Shared product photos">
-            <Gallery profileId={profileId} pictures={[f.photo, ...f.gallery].filter(Boolean)}
-              change={([photo = "", ...gallery]) => set(old => updateFamilyPhotos(old, { ...old, photo, gallery }))}
-              busy={busy} setBusy={B} heading="Shared photos"/>
-          </div>
-          <details className="fold"><summary>Product overview</summary>
-            <EntryPreview product={f} variants={f.variants} readyCount={f.variants.filter(item=>item.ready).length}/>
-          </details>
-        </div></div>
+          {workbench ? <div className="workbench-organization-row">
+            {collectionsField}
+            <details className="fold workbench-organization">
+              <summary>Department</summary>
+              {departmentField}
+              {organizationFields}
+            </details>
+          </div> : <>{collectionsField}{organizationFields}</>}
+        </section>{!workbench && sharedPhotos}</div>
         <section className="sizebox family-variants" tabIndex={-1} aria-label="Product variants">
           <header>
-            <h3 className="entry-title"><Tags size={18} aria-hidden="true" />Brands, sizes and rates</h3>
+            <h3 className="entry-title"><Tags size={18} aria-hidden="true" />{workbench ? "Sizes and pricing" : "Brands, sizes and rates"}</h3>
             <button
               className="link"
               type="button"
@@ -363,7 +389,7 @@ export function FamilyForm({
               Add size
             </button>
           </header>
-          {!readyVariantId && <p className="muted">{labels.readiness.visibility}</p>}
+          {!readyVariantId && !workbench && <p className="muted">{labels.readiness.visibility}</p>}
           {f.variants.length > 1 && (
             <div className="variant-picker pills" aria-label="Choose variant to edit" {...strip}>
               {f.variants.map((item, i) => (
@@ -373,7 +399,7 @@ export function FamilyForm({
                   key={item.id}
                   onClick={() => chooseVariant(item.id)}
                 >
-                  <VariantImage product={f} variant={item} pending={photos.files.get(item.id)?.url}/><span className="variant-picker-info"><b>{[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small>{item.unit} · {item.rate?money(item.rate):item.askForQuote?"Ask for quote":"Rate pending"}</small>{photos.files.has(item.id) && <small className="size-pending">Not saved</small>}<small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
+                  <VariantImage product={f} variant={item} pending={photos.files.get(item.id)?.url}/><span className="variant-picker-info"><b>{[item.brand, item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small className="variant-picker-rate">{item.unit} · {item.rate?money(item.rate):item.askForQuote?"Ask for quote":"Rate pending"}</small>{photos.files.has(item.id) && <small className="size-pending">Not saved</small>}<small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
                 </button>
               ))}
             </div>
@@ -391,7 +417,7 @@ export function FamilyForm({
           </div>
           <section className="active-variant-photo" aria-label="Selected size photo">
             <div className="size-photo-header">
-              <strong>Size photo</strong>
+              <strong>{workbench ? "Photo for " + sizeLabel : "Size photo"}</strong>
               {pending && <small className="size-pending" role="status">Not saved</small>}
               <button type="button" className="link" aria-expanded={panel !== "closed"}
                 data-dialog-back={panel === "active" ? "" : undefined}
@@ -400,7 +426,7 @@ export function FamilyForm({
               </button>
             </div>
             {panel !== "closed" && <div onFocus={() => showPanel("active")}>
-              <SizePhotoControl product={f} variant={v} label="selected size" disabled={busy} browseOnly pending={pending?.url}
+              <SizePhotoControl key={v.id} product={f} variant={v} label={workbench ? sizeLabel : "selected size"} disabled={busy} browseOnly clipboard={workbench} pending={pending?.url}
                 onFiles={files => {
                   if (!busy && !saving.current) {
                     E("");
@@ -417,8 +443,7 @@ export function FamilyForm({
               {photos.warning?.id === v.id && <small role="alert">{photos.warning.message}</small>}
             </div>}
           </section>
-          {v.brand?.trim() && <BrandGallery key={v.id} brands={f.variants.map(item => item.brand ?? "")} sets={f.brandImages}
-            profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos} preferred={v.brand}/>}
+          {!workbench && v.brand?.trim() && brandPhotos}
           {copiedVariant && !copy && <p className="muted">Size copied as Draft. Shared product and brand photos can still apply. Review readiness after saving.</p>}
           <div className="entry-identity">
             <label>Brand <small>Optional</small><input maxLength={100} value={v.brand??""} onChange={event=>patchVariant(v.id,{brand:event.target.value,ready:false})}/></label>
@@ -447,16 +472,8 @@ export function FamilyForm({
               </select>
             </label>
           </div>
-          <div className="entry-price-fields"><label>
-              Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
-              <input
-                inputMode="decimal"
-                data-field-state={v.purchase.trim()?(validPrice(v.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost"
-                value={v.purchase}
-                onChange={(e) => patchVariant(v.id, { purchase: e.target.value })}
-              />
-            </label>
-            <label>
+          <div className="entry-price-fields">
+            <label className="variant-rate">
               Selling price per {v.unit.toLowerCase()} (INR) <small>Optional</small>
               <input
                 inputMode="decimal"
@@ -465,7 +482,16 @@ export function FamilyForm({
                 onChange={(e) => patchVariant(v.id, { rate: e.target.value })}
               />
             </label>
-          <label>MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
+            <label className="variant-purchase">
+              Purchase price per {v.unit.toLowerCase()} (INR) <small>Internal</small>
+              <input
+                inputMode="decimal"
+                data-field-state={v.purchase.trim()?(validPrice(v.purchase)?"filled":"invalid"):"optional"} placeholder="Optional cost"
+                value={v.purchase}
+                onChange={(e) => patchVariant(v.id, { purchase: e.target.value })}
+              />
+            </label>
+          <label className="variant-mrp">MRP per {v.unit.toLowerCase()} (INR) <small>Optional; blank clears MRP</small><input inputMode="decimal" data-field-state={v.mrp?.trim()?(validPrice(v.mrp)?"filled":"invalid"):"optional"} placeholder="Optional" value={v.mrp??""} onChange={event=>patchVariant(v.id,{mrp:event.target.value})}/></label></div>
           {aboveMrp(v.rate,v.mrp)&&<p className="mrp-warning">Selling rate exceeds MRP. Review both prices.</p>}
           {belowCost(v.rate,v.purchase)&&<p className="mrp-warning">{belowCostMessage}</p>}
           <label className="check"><input type="checkbox" name="askForQuote" checked={v.askForQuote===true} onChange={e=>patchVariant(v.id,{askForQuote:e.target.checked?true:undefined})}/> Ask for quote when no rate is listed</label>
@@ -516,14 +542,17 @@ export function FamilyForm({
             {labels.readiness.attest}
           </label>
         </section>
-        {!v.brand?.trim() && <BrandGallery brands={f.variants.map(item => item.brand ?? "")} sets={f.brandImages}
-          profileId={profileId} busy={busy} setBusy={B} change={setBrandPhotos}/>}
+        {workbench && <details className="fold workbench-shared-photos">
+          <summary>Shared product photos</summary>
+          {sharedPhotos}
+        </details>}
+        {(workbench || !v.brand?.trim()) && brandPhotos}
       </fieldset>
       {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
         stage={image => photos.stage(editingPhoto.id, new File([image], "adjusted.jpg", {type:"image/jpeg"}), true)}/>}
       <footer className="entry-savebar">
         {error && <p className="entry-save-error" role="alert">{error}</p>}
-        <small>{f.variants.length} {f.variants.length===1?"variant":"variants"} · {f.variants.filter(item=>item.ready).length} ready</small>
+        {workbench ? saveStatus : <small>{f.variants.length} {f.variants.length===1?"variant":"variants"} · {f.variants.filter(item=>item.ready).length} ready</small>}
         <button
           type="button"
           className="secondary"

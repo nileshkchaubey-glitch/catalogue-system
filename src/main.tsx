@@ -358,7 +358,7 @@ function App({ profile, signOut, checkSession }: {
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   },[modal]);
-  async function closeDialog(reason:"close"|"escape"="close", switchTo?:Family) {
+  async function closeDialog(reason:"close"|"escape"="close", destination?: { family: Family; variantId?: string } | "new") {
     const dlg = editorDialog.current;
     if (!dlg?.open || writes.current || closePending.current || dlg.querySelector('[data-working="true"], dialog[open]') || document.querySelector("dialog[data-confirm][open]")) return;
     if (reason === "escape") {
@@ -383,7 +383,8 @@ function App({ profile, signOut, checkSession }: {
       if (dirty && modal?.kind === "product") {
         const choice = await chooseProductExit();
         if (choice === "save") {
-          saveProductDraft.current?.(switchTo ? {edit:switchTo.id} : undefined);
+          saveProductDraft.current?.(destination === "new" ? { add: true } : destination
+            ? { edit: destination.family.id, variantId: destination.variantId } : undefined);
           return;
         }
         if (choice !== "discard") return;
@@ -394,7 +395,8 @@ function App({ profile, signOut, checkSession }: {
         if(choice==="keep"){dlg?.querySelector<HTMLButtonElement>("button[data-keep-entry]:enabled")?.click();return;}
         if(choice!=="discard")return;
       }else if(dirty&&!await confirmAction(modal?.kind==="draft"?"Discard the unsaved quotation changes?":modal?.kind==="customer"?"Discard the unsaved customer changes?":"Discard unsaved changes?"))return;
-      if (switchTo) quickEdit(switchTo);
+      if (destination === "new") open({ kind: "fast-entry" });
+      else if (destination) quickEdit(destination.family, destination.variantId);
       else D(null);
     }finally{closePending.current=false;}
   }
@@ -1061,6 +1063,7 @@ function App({ profile, signOut, checkSession }: {
                           : modal.kind === "rate-grid" ? labels.updateRates : "Customer quotation"
           }
           dialogRef={editorDialog} close={() => void closeDialog()} back={() => void closeDialog("escape")}
+          backLabel={workbench ? "Back to " + tab : undefined}
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
           layoutKey={(modal.kind==="product" && modal.photoRun) || modal.kind === "help" || modal.kind === "customer-history" || modal.kind === "customer-archive" ? undefined
             : modal.kind === "fast-entry" && modal.photoFiles ? "photo-entry"
@@ -1082,7 +1085,10 @@ function App({ profile, signOut, checkSession }: {
               <button type="button" className="secondary" onClick={() => void closeDialog()}>Stop</button>
             </div>
           )}
-          {workbench && <ProductRail workspace={data} current={workbench} choose={family=>void closeDialog("close",family)}/>}
+          {workbench && <ProductRail workspace={data} current={workbench}
+            initialFilters={tab === labels.products && browseMode === "products" ? { ...browseFilters, query } : undefined}
+            choose={(family, variantId) => void closeDialog("close", { family, variantId })}
+            add={() => void closeDialog("close", "new")} />}
           {modal.kind === "product" && (
             <FamilyForm
               saveDraft={saveProductDraft}
@@ -1095,6 +1101,7 @@ function App({ profile, signOut, checkSession }: {
               formRef={productForm}
               profileId={profile.id}
               initial={modal.family}
+              workbench={!!workbench}
               copy={modal.copy}
               records={recordTransport.current}
               variantId={modal.variantId}
@@ -1116,7 +1123,8 @@ function App({ profile, signOut, checkSession }: {
                   modal.copy ? "Product draft created." : "Product saved.",
                 );
                 const destination = after && "edit" in after ? families.find(item=>item.id===after.edit) : undefined;
-                if (destination) quickEdit(destination);
+                if (destination) quickEdit(destination, after && "edit" in after ? after.variantId : undefined);
+                else if (after && "add" in after) open({ kind: "fast-entry" });
                 else if (modal.photoRun && after && "advance" in after) openPhotoRun(families,modal.photoRun);
                 else if (modal.queue) openQueued(families, modal.queue, modal.queueTotal ?? 0);
                 else D(null);

@@ -73,7 +73,7 @@
   align-items: end;
 }
 .entry-workspace .entry-price-fields { align-items: end; }
-.entry-workspace .entry-price-fields label:nth-child(2),
+.entry-workspace .entry-price-fields .variant-rate,
 .entry-workspace .fast-entry-row > label:has([data-field=rate]) .entry-cell-label {
   color: var(--entry-accent);
 }

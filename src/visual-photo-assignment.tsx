@@ -16,7 +16,7 @@ export function PhotoDrag({refPath,index,used,selected,busy,onPick}:{refPath:str
   return <article ref={setNodeRef} className="media-manager-item visual-media-item" data-selected={selected} data-dragging={isDragging}>
     <img loading="lazy" src={refPath} alt={"Private image "+index} draggable={false}/>
     <label data-tone={used?"success":"pending"}><input type="checkbox" checked={selected} disabled={busy} onChange={e=>onPick(e.target.checked)}/>{used?"In use":"Unassigned"}</label>
-    <button type="button" className="secondary photo-drag-handle" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={"Drag image "+index} disabled={busy}>Move photo</button>
+    <button type="button" className="secondary photo-drag-handle" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={"Move photo " + index} disabled={busy}>Move photo</button>
   </article>;
 }
 function DropTarget({family,workspace,selected,checked,busy,onCheck,stage}:{family:Family;workspace:Workspace;selected:string[];checked:boolean;busy:boolean;onCheck:(on:boolean)=>void;stage:(target:PhotoTarget,photos:string[])=>void}){

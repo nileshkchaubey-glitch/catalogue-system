@@ -1,139 +1,110 @@
-.workbench-context { display:none; }
-
-/* Keep all inputs mounted when the owner changes the dialog size. */
-@media (min-width:1050px) {
-  @container dialog-workspace (min-width:900px) {
-    .shell .workbench-dialog .family-entry-workspace {
-      --hero-height:clamp(156px,calc(66dvh - 328px),360px);
-      scroll-padding-block:12px 100px;
+.shell dialog.workbench-dialog { background: #fff; }
+.shell .workbench-dialog .dialog-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 4px 10px;
+  color: var(--primary-hover);
+}
+.workbench-dialog .dialog-return svg { flex: none; }
+.shell .workbench-dialog .family-entry-workspace {
+  gap: 8px;
+  scroll-padding-block: 12px 100px;
+}
+.shell dialog.workbench-dialog .family-entry-workspace .entry-top {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell .workbench-dialog .family-entry-workspace :is(.product-details, .family-variants) {
+  gap: 9px;
+}
+.shell .workbench-dialog .family-variants .variant-picker.pills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+}
+.shell .workbench-dialog .family-variants .variant-picker.pills button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  max-width: min(180px, 70%);
+  padding: 5px 9px;
+  border: 1px solid var(--studio-border);
+  border-radius: 8px;
+  white-space: normal;
+  text-align: start;
+}
+.workbench-dialog .variant-picker .entry-variant-photo { display: none; }
+.workbench-dialog .variant-picker-info :is(b, small) { overflow-wrap: anywhere; }
+.shell .workbench-dialog .family-variants .variant-picker.pills button[aria-pressed=true] {
+  border-color: var(--primary);
+  background: var(--selected);
+  color: var(--primary-hover);
+}
+.shell .workbench-dialog .active-variant-photo {
+  padding: 6px 10px 10px;
+  background: #f8f9fd;
+  border: 1px solid var(--studio-border);
+  border-radius: 9px;
+}
+.workbench-dialog .size-photo-header strong { min-width: 0; overflow-wrap: anywhere; }
+.shell .workbench-dialog .active-variant-photo .entry-size-photo-control {
+  display: grid;
+  grid-template-columns: minmax(64px, .45fr) minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: center;
+}
+.workbench-dialog .entry-size-photo-control > :not(.entry-variant-photo, .size-photo-drop) { grid-column: 1 / -1; }
+.shell .workbench-dialog .active-variant-photo .entry-variant-photo { width: 100%; min-width: 0; }
+.shell .workbench-dialog .active-variant-photo .entry-variant-photo img {
+  width: 100%;
+  height: clamp(56px, 13dvh, 126px);
+  object-fit: contain;
+}
+.shell .workbench-dialog .active-variant-photo .size-photo-drop { min-width: 0; padding: 6px; }
+.workbench-dialog .entry-size-photo-control .photo-drop-limit { overflow-wrap: anywhere; }
+.workbench-dialog :is(.workbench-organization, .workbench-shared-photos) > summary {
+  min-height: 44px;
+  align-content: center;
+}
+.workbench-dialog .workbench-organization-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+.workbench-dialog .workbench-organization-row:has(> details[open]) { grid-template-columns: minmax(0, 1fr); }
+.workbench-dialog .workbench-organization > :not(summary) { margin: 6px 0; }
+.workbench-dialog .workbench-category select { font-weight: 550; }
+.workbench-dialog .workbench-shared-photos[open] > .entry-photo-stack { margin-top: 8px; }
+@media (min-width: 1050px) {
+  @container dialog-workspace (min-width: 1160px) {
+    .shell .workbench-dialog .family-entry-workspace > fieldset {
+      grid-template-columns: minmax(245px, .72fr) minmax(0, 1.28fr);
+      align-items: start;
     }
-    .workbench-dialog .family-entry-workspace > .state-pill { order:1; }
-    .workbench-dialog .family-entry-workspace > footer { order:2; }
-    .workbench-dialog .family-entry-workspace > fieldset { gap:6px; reading-flow:grid-rows; }
-    .shell .workbench-dialog .family-entry-workspace .entry-top,
-    .shell .workbench-dialog .family-entry-workspace .product-details { display:contents; }
-    .workbench-dialog .product-details > .entry-title {
-      margin-top:18px; padding-block:15px 4px; border-top:1px solid var(--studio-border);
-    }
-    .workbench-dialog .workbench-context {
-      display:flex; align-items:center; gap:12px; order:-6;
-      font-size:14px; color:#475569; min-width:0; overflow-wrap:anywhere;
-    }
-    .workbench-dialog .workbench-context span { flex:1; min-width:0; }
-    .workbench-dialog .workbench-context svg { vertical-align:-2px; }
-    .workbench-dialog .workbench-context button { font-size:13px; }
-    .workbench-dialog .workbench-name { order:-5; min-width:0; }
-    .workbench-dialog .workbench-name > span {
-      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
-    }
-    .shell .workbench-dialog .product-details label.workbench-name:has(input[required])::before { content:none; }
-    .shell .workbench-dialog .product-details .workbench-name > input[required] {
-      width:100%; font-size:clamp(22px,2vw,30px); letter-spacing:-.025em; line-height:1.2;
-      font-weight:720; margin:0; padding:4px 8px;
-    }
-    .shell .workbench-dialog .product-details .workbench-name > input[data-field-state="filled"]:not(:disabled):not(:focus):not(:hover) {
-      border-color:transparent; background:transparent;
-    }
-    .workbench-dialog .product-details .name-suggestion { order:-4; }
-    .workbench-dialog .product-details > [aria-label="Product collections"] { order:-3; }
-    .shell .workbench-dialog .product-details .entry-collections:not([open]) {
-      border:0; background:transparent; color:#096557; padding-inline:8px;
-    }
-    .workbench-dialog .entry-photo-stack { margin-top:8px; }
-    .workbench-dialog .family-media:focus-visible { outline:2px solid var(--primary); }
-    .shell .workbench-dialog .family-entry-workspace .family-variants {
-      order:-2; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:end;
-      reading-flow:grid-rows; gap:8px 12px; padding:0; border:0;
-    }
-    .workbench-dialog .family-variants > * { grid-column:1/-1; min-width:0; }
-    .workbench-dialog .family-variants > header {
-      order:-2; grid-column:3; justify-content:end;
-    }
-    .shell .workbench-dialog .family-variants > header h3 {
-      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
-    }
-    .workbench-dialog .family-variants > header + .muted { margin:4px 0; }
-    .shell .workbench-dialog .active-variant-heading {
-      order:-3; grid-column:1/3; padding:0 8px; border:0; background:#f4f5ff; font-size:14px;
-    }
-    .workbench-dialog .family-variants .entry-identity,
-    .workbench-dialog .family-variants .entry-price-fields { display:contents; }
-    .workbench-dialog .family-variants :is(.entry-identity,.entry-price-fields) > label {
-      order:-1; min-width:0; font-size:14px;
-    }
-    .workbench-dialog .family-variants .entry-identity > label:first-child,
-    .workbench-dialog .family-variants .entry-price-fields > label:not(:nth-child(2)) { order:0; }
-
-    /* The existing drop target spans the entire image. Only Browse opens the picker. */
-    .shell .workbench-dialog .active-variant-photo { order:-5; gap:0; position:relative; }
-    .workbench-dialog .active-variant-photo .size-photo-header {
-      border-radius:9px; padding-inline:10px; font-size:14px; color:#27344b;
-    }
-    .workbench-dialog .active-variant-photo:has(.entry-size-photo-control) .size-photo-header {
-      position:absolute; top:5px; left:5px; right:5px; z-index:1; pointer-events:none;
-    }
-    .workbench-dialog .size-photo-header :is(strong,button) { background:white; border-radius:7px; padding:5px 9px; }
-    .workbench-dialog .size-photo-header button { pointer-events:auto; }
-    .shell .workbench-dialog .active-variant-photo .entry-size-photo-control {
-      display:grid; grid-template-columns:1fr; grid-template-rows:var(--hero-height); gap:6px;
-    }
-    .shell .workbench-dialog .active-variant-photo .entry-size-photo-control > * { grid-column:1; }
-    .shell .workbench-dialog .active-variant-photo .entry-size-photo-control > :is(.entry-variant-photo,.size-photo-drop) {
-      grid-row:1; width:100%; height:100%; border-radius:12px;
-    }
-    .workbench-dialog .active-variant-photo .entry-variant-photo {
-      display:grid; grid-template:100% / 100%; place-items:center; background:#f5f6fa;
-    }
-    .shell .workbench-dialog .active-variant-photo .entry-variant-photo img {
-      grid-area:1/1; width:100%; height:100%; object-fit:contain; background:transparent;
-    }
-    .workbench-dialog .active-variant-photo .entry-variant-photo > svg { grid-area:1/1; }
-    .workbench-dialog .active-variant-photo .entry-variant-photo > small {
-      grid-area:1/1; align-self:end; justify-self:start; margin:12px;
-      background:white; padding:6px 9px; font-size:13px; border-radius:6px;
-    }
-    .shell .workbench-dialog .active-variant-photo .entry-size-photo-control .size-photo-drop {
-      display:flex; flex-wrap:nowrap; justify-content:end; align-content:end; align-items:end; padding:10px;
-      background:transparent; border:1px solid #d8dee9; position:relative;
-    }
-    .shell .workbench-dialog .size-photo-drop .photo-drop-heading {
-      background:white; color:#475569; padding:6px; border-radius:6px; font-size:13px; margin-bottom:7px;
-    }
-    .shell .workbench-dialog .active-variant-photo .entry-size-photo-control .size-photo-drop[data-file-hover="true"] {
-      background:#eeedffbb; border:2px dashed var(--primary); justify-content:center; align-items:center;
-    }
-    .shell .workbench-dialog .size-photo-drop .photo-browse-button { font-size:14px; background:white; }
-    .workbench-dialog .size-photo-drop .photo-drop-limit {
-      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
-    }
-    .workbench-dialog .active-variant-photo .size-photo-actions { justify-content:end; }
-    .shell .workbench-dialog .entry-size-photo-control .size-photo-action { font-size:13px; padding:4px 10px; }
-
-    /* Four thumbnail positions across. More sizes scroll without changing the height of the form. */
-    .shell .workbench-dialog .family-variants .variant-picker.pills {
-      order:-4; display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto;
-      padding:3px; overscroll-behavior-x:contain; scrollbar-width:thin;
-    }
-    .shell .workbench-dialog .variant-picker.pills button {
-      position:relative; display:flex; flex-direction:column; justify-content:start; align-items:stretch;
-      flex:0 0 max(126px,calc((100% - 24px)/4)); padding:5px; border-radius:10px;
-      border:2px solid transparent; gap:4px; color:#17233c; text-align:center;
-    }
-    .shell .workbench-dialog .variant-picker.pills button:hover { background:#f5f6fc; }
-    .shell .workbench-dialog .variant-picker.pills button[aria-pressed="true"] {
-      border-color:var(--primary); color:#3730a3; background:#f3f2ff;
-    }
-    .workbench-dialog .variant-picker .entry-variant-photo { background:#f5f6fa; border-radius:7px; }
-    .workbench-dialog .variant-picker .entry-variant-photo :is(img,svg) {
-      width:100%; height:clamp(52px,8dvh,92px); background:transparent;
-    }
-    .workbench-dialog .variant-picker .entry-variant-photo small { display:none; }
-    .workbench-dialog .variant-picker-info { justify-items:center; }
-    .workbench-dialog .variant-picker-info b { font-size:14px; }
-    .workbench-dialog .variant-picker-info small { font-size:12px; }
-    .workbench-dialog .variant-picker-info :is(.size-pending,.variant-status) {
-      position:absolute; top:8px; right:8px; font-size:11px;
-    }
-    .workbench-dialog .variant-picker-info .size-pending + .variant-status { display:none; }
+    .workbench-dialog .family-entry-workspace > fieldset > :not(.entry-top, .family-variants) { grid-column: 1 / -1; }
   }
+}
+@media (max-width: 620px), (pointer: coarse) {
+  .shell .workbench-dialog > header { flex-wrap: nowrap; gap: 6px; }
+  .shell .workbench-dialog > header h2 { font-size: 16px; }
+  .shell .workbench-dialog .dialog-return { padding-inline: 2px 5px; white-space: nowrap; }
+  .shell .workbench-dialog .mobile-section-nav {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-block: 0 4px;
+  }
+  .shell .workbench-dialog .product-details > .entry-title { display: none; }
+  .shell .workbench-dialog .family-variants .variant-picker.pills button { max-width: 150px; }
+  .workbench-dialog .variant-picker-info { gap: 2px; }
+  .workbench-dialog .variant-picker-rate { display: none; }
+  .workbench-dialog .variant-picker-info b { line-height: 1.2; }
+  .shell .workbench-dialog .family-entry-workspace .entry-identity > label:first-child { grid-column: auto; }
+  .shell .workbench-dialog .family-entry-workspace .entry-identity > label:last-child { grid-column: 1 / -1; }
+  .shell .workbench-dialog .family-entry-workspace .entry-price-fields > .variant-rate { grid-column: 1 / -1; }
 }

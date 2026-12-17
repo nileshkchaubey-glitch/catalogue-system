@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
 import {
   X,
+  ArrowLeft,
   Ellipsis,
   Leaf,
   Layers3,
@@ -63,6 +64,7 @@ export function Dialog({
   children,
   close,
   back,
+  backLabel,
   dialogRef,
   restoreFocusTo,
   className,
@@ -72,6 +74,7 @@ export function Dialog({
   children: ReactNode;
   close: () => void;
   back?: () => void;
+  backLabel?: string;
   dialogRef?: React.RefObject<HTMLDialogElement | null>;
   restoreFocusTo?: string;
   className?: string;
@@ -121,6 +124,9 @@ export function Dialog({
       aria-label={title}
     >
       <header>
+        {backLabel && <button type="button" className="dialog-return link" onClick={close}>
+          <ArrowLeft size={17} aria-hidden="true" />{backLabel}
+        </button>}
         <h2>{title}</h2>
         {layoutKey && <DialogLayoutControls key={layoutKey} layoutKey={layoutKey} />}
         <button type="button" className="iconbtn" aria-label="Close dialog" onClick={close}>
