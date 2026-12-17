@@ -198,7 +198,7 @@ export function RateForm({
     <form className="single-rate-editor" data-dirty={clearRate||value!==p.rate||mrp!==(p.mrp??"")} data-working={busy} noValidate onSubmit={submit}>
       <strong>{p.name}</strong>
       <p>
-        {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · {p.rate ? "Current rate "+money(p.rate)+" per "+p.unit.toLowerCase() : "Rate pending"}
+        {[p.brand,p.variant||p.category].filter(Boolean).join(" · ")} · {p.rate ? "Current rate "+money(p.rate)+" per "+p.unit.toLowerCase() : p.askForQuote ? "Ask for quote" : "Rate pending"}
       </p>
       <label>
         New rate per {p.unit.toLowerCase()} (INR) {!p.rate && <small>Optional while the rate is pending</small>}

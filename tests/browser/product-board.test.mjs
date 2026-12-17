@@ -16,7 +16,7 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
     {name:"Board review",id:"board-review",photo:base.photo,rate:"11.00",ready:false}
   ].map(({name,id,photo,rate,ready})=>({...structuredClone(base),id,name,photo,variants:[{...base.variants[0],id:id+"-v",rate,ready,history:[]}]}));
   const current=app.rows.get(owner.id);
-  const branded={...structuredClone(base),variants:[{...base.variants[0],brand:"Brand A"},{...base.variants[0],id:"board-brand-b",brand:"Brand B",rate:"12.00",history:[{at:"2026-01-01",rate:"12.00"}]}]};
+  const branded={...structuredClone(base),variants:[{...base.variants[0],brand:"Brand A",ready:false},{...base.variants[0],id:"board-brand-b",brand:"Brand B",rate:"12.00",history:[{at:"2026-01-01",rate:"12.00"}]}]};
   current.document.families=[branded,...fixtures];
   const page=await browser.newPage(app.origin,mobile?{width:390,height:844,mobile:true}:{width:1366,height:900});
   try{
@@ -26,7 +26,7 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    await page.click(button("Dashboard",".rail"));await waitFor(()=>page.visible(button("Visual product board")),"dashboard board action");
    await page.click(button("Visual product board"));await waitFor(()=>page.visible(el(".production-board")),"board");
    const count=()=>page.evaluate("[...document.querySelectorAll('.production-lane')].map(e=>e.querySelectorAll('.production-card').length)");
-   assert.deepEqual(await count(),[1,1,1,1]);
+   assert.deepEqual(await count(),[1,1,2,0]);
    assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"),true);
    await page.evaluate("document.querySelector('.production-board').scrollIntoView({block:'start',behavior:'instant'})");
    if(process.env.CATALOGUE_SCREENSHOT_DIR) await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"product-board-"+(mobile?"mobile":"desktop")+".png"));
@@ -42,7 +42,7 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    await page.focus(el('[aria-label^="New rate for Board pending rate"]'));await page.type("7.25");
    await page.click(button("Review rates","dialog"));await page.click(button("Confirm rates","dialog"));await waitFor(async()=>!await page.visible(el("dialog[open]")),"saved",10000);
    assert.equal(app.rows.get(owner.id).document.families.find(f=>f.id==="board-rate").variants[0].rate,"7.25");
-   assert.deepEqual(await count(),[1,0,2,1]);
+   assert.deepEqual(await count(),[1,0,3,0]);
    assert.equal(app.rows.get(owner.id).document.families.find(f=>f.id==="board-rate").variants[0].ready,false);
    await page.click(el('[aria-label="Select Board pending rate"]'));await waitFor(()=>page.visible(button("Update selected rates (1)")),"selected");
    await page.click(button("Update selected rates (1)"));await waitFor(()=>page.visible(el("dialog[open]")),"bulk rates");
@@ -50,6 +50,8 @@ test("visual board stages, rate save, selection and quick editor on desktop and 
    await page.key("Escape");await waitFor(async()=>!await page.visible(el("dialog[open]")),"closed");
    await page.evaluate("(()=>{const s=document.querySelector('[aria-label=\"Filter by brand\"]');s.value='brand:brand b';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
    await waitFor(()=>page.evaluate("document.querySelectorAll('.production-card').length===1"),"brand filter");
+   assert.deepEqual(await count(),[0,0,0,1], "Brand A draft does not put ready Brand B in review");
+   assert.equal(await page.evaluate("document.querySelector('.production-card-status').innerText.trim()"), "Complete");
    await page.click(button("Select filtered"));
    await page.click(button("Update selected rates (1)"));await waitFor(()=>page.visible(el("dialog[open]")),"brand rates");
    assert.equal(await page.evaluate("document.querySelectorAll('dialog [aria-label^=\"New rate for\"]').length"),1);

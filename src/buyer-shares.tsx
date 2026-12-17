@@ -1,3 +1,4 @@
+import { useBackLayer } from "./workspace-history";
 import { labels } from "./labels";
 import { Eye, Link2, Info, Image as Photo, IndianRupee, CheckCircle2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -216,6 +217,12 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
   const eligibleCount = recipient?.buyingVariantIds?.filter(id => readyVariants.has(id)).length ?? 0;
   const eligibility = useMemo(() => isQuote || isCustomerList ? null : collectionEligibility(workspace, selectionId), [workspace, isQuote, isCustomerList, selectionId]);
   const viewed = preview?.revision === revision && preview.selection === content.value && preview.withPhotos === withPhotos && preview.withRates === withRates ? preview : undefined;
+  const previewButton = useRef<HTMLButtonElement>(null);
+  function closePreview() {
+    setPreview(undefined);
+    previewButton.current?.focus();
+  }
+  useBackLayer(!!viewed, closePreview);
   const reviewPageSize = 15;
   const reviewPageIndex = Math.min(reviewPage, Math.max(0, Math.ceil((eligibility?.review.length ?? 0) / reviewPageSize) - 1));
   const filteredShares = history.shares.filter(share => {
@@ -512,7 +519,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
         <h3 className="send-step"><span>3</span> Review and share</h3>
         {content.issue && <p role="status" className="status-message" data-tone="missing">{content.issue}</p>}
         <div className="top-actions share-actions">
-          <button type="button" className="secondary" aria-label="Preview buyer view" disabled={busy || !!content.issue} onClick={() => void previewBuyer()}><Eye size={16} aria-hidden="true"/>Preview</button>
+          <button type="button" className="secondary" ref={previewButton} aria-label="Preview buyer view" disabled={busy || !!content.issue} onClick={() => void previewBuyer()}><Eye size={16} aria-hidden="true"/>Preview</button>
           <button ref={prepareButton} type="submit" className={currentLink ? "secondary" : "primary"} disabled={busy || !!content.issue || (isCustomerList && !viewed)}>
             <Link2 size={16} aria-hidden="true"/>{currentLink ? labels.shares.prepareAnother : labels.shares.prepare}
           </button>
@@ -520,6 +527,7 @@ export function BuyerShares({ workspace, revision, businessName, profileId, acti
       </form>
       {viewed && <section className="fields" aria-label="Buyer preview">
         <p>{isQuote ? "Priced quotation preview" : withRates ? "Catalogue preview with approved selling rates" : withPhotos ? "Rate-free catalogue preview with thumbnails" : "Rate-free catalogue preview"}</p>
+        <button type="button" className="secondary" onClick={closePreview}>Close preview</button>
         <ShareView snapshot={viewed.payload} />
       </section>}
       {prepared && !matchingLink && <p className="muted">The earlier prepared snapshot is in Link activity. Prepare a link for this view.</p>}

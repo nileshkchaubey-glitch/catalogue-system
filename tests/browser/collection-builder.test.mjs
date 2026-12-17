@@ -102,7 +102,7 @@ test("private collection copies stay outside buyer views until the owner publish
   assert.equal(await buyerStatus(),404);
   await page.click(button("Publish collection","dialog"));
   await page.click(button("Confirm","dialog[data-confirm]"));
-  await waitFor(()=>page.visible(el("button[aria-label="+JSON.stringify("Open collection "+name)+"]")),"published collection");
+  await waitFor(()=>page.evaluate('[...document.querySelectorAll("button.collection-open b")].some(e=>e.textContent==='+JSON.stringify(name)+')'),"published collection");
   assert.equal(await buyerStatus(),200);
   assert.deepEqual(ownerWorkspace().collectionDrafts,[]);
   assert.deepEqual(ownerWorkspace().families[0].collections,[...before.families[0].collections,name]);

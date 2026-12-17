@@ -1,3 +1,5 @@
+import { RecentProducts } from "./features/catalogue-browser/RecentProducts";
+import { useWorkspaceHistory } from "./workspace-history";
 import { applyCatalogueRules } from "../shared/catalogue-rules.mjs";
 import { labels } from "./labels";
 import { CUSTOMER_STATUSES } from "../shared/customer-business.mjs";
@@ -31,7 +33,7 @@ import {
   CircleHelp,
   Link2,
   LogOut,
-  Settings2, History, BookOpen,
+  Settings2, BookOpen,
 } from "lucide-react";
 import {
   departmentOf,
@@ -205,7 +207,7 @@ function App({ profile, signOut, checkSession }: {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [browseMode, setBrowseMode] = useState<"products" | "collections" | "departments">("products");
   const [browseFilters, setBrowseFilters] = useState<CatalogueFilters>({});
-  const [boardOnOpen,setBoardOnOpen]=useState(false);
+  const [productView, setProductView] = useState<"board" | "grid" | "list">("list");
   const [shareGroup,setShareGroup]=useState("");
   const [shareCustomer,setShareCustomer]=useState("");
   const [customerStatusFilter,setCustomerStatusFilter]=useState("");
@@ -217,6 +219,22 @@ function App({ profile, signOut, checkSession }: {
   const [scope, setScope] = useState<"department" | "category" | "collection">(
     "department",
   );
+  useWorkspaceHistory(JSON.stringify([tab, browseMode, filter]),
+    { tab, browseMode, filter, query, scope, browseFilters, listMode, productView, selected, customerStatusFilter },
+    view => {
+      T(view.tab);
+      setBrowseMode(view.browseMode);
+      F(view.filter);
+      Q(view.query);
+      setScope(view.scope);
+      setBrowseFilters(view.browseFilters);
+      M(view.listMode);
+      setProductView(view.productView);
+      C(view.selected);
+      setCustomerStatusFilter(view.customerStatusFilter);
+      setShareCustomer("");
+      setShareGroup("");
+    });
   const allGroups = [fullCatalog, ...data.collections];
   const { departments } = data;
   const orderedDepartments = departmentNames(departments, data.departmentOrder);
@@ -411,13 +429,21 @@ function App({ profile, signOut, checkSession }: {
     }
   }
   const saveRates = (next: Workspace, msg: string) => save(next, msg, "rates");
+  async function leaveSend(next: () => void) {
+    if (tab === labels.send) {
+      if (document.querySelector('.send-page [data-working="true"]')) return;
+      if (document.querySelector('.buyer-contact-settings[data-dirty="true"]') &&
+          !await confirmAction("Discard unsaved buyer contact changes?")) return;
+    }
+    next();
+  }
   const navigate = (t: (typeof navigation)[number]["name"]) => {
     T(t);
     Q("");
     F("");
     setBrowseMode("products");
     setBrowseFilters({});
-    setBoardOnOpen(false);
+    setProductView("list");
     setShareGroup("");
     setShareCustomer("");
     window.scrollTo(0, 0);
@@ -536,21 +562,7 @@ function App({ profile, signOut, checkSession }: {
     );
   }
   const latestAdditions = !!revision && data.families.length > 0 && (
-    <details className="panel latest-additions" aria-label="Latest product additions"
-      onKeyDown={event => {
-        if (event.key === "Escape" && event.currentTarget.open) {
-          event.currentTarget.open = false;
-          event.currentTarget.querySelector("summary")?.focus();
-        }
-      }}>
-      <summary><History size={16} aria-hidden="true"/>Recent products</summary>
-      <div className="recent-product-list">
-      {data.families.slice(-10).reverse().map(family => <div className="top-actions" key={family.id}>
-        <button type="button" className="secondary" onClick={() => quickEdit(family)}>{family.name} · {family.category} · Edit</button>
-        {family.id === lastAddedId && <small role="status">Just saved</small>}
-      </div>)}
-      </div>
-    </details>
+    <RecentProducts families={data.families} lastAddedId={lastAddedId} edit={quickEdit} />
   );
   const catalogueTools = isLibrary && browseMode !== "collections" && !!revision && (
     <div className="catalogue-utilities" aria-label="Product shortcuts">
@@ -615,7 +627,7 @@ function App({ profile, signOut, checkSession }: {
         <span className="rail-label">WORKSPACE</span>
         <nav aria-label="Workspace">
           {navigation.map(({ name, Icon }) => (
-            <WorkspaceNavButton key={name} name={name} Icon={Icon} active={tab===name} select={()=>navigate(name)}/>
+            <WorkspaceNavButton key={name} name={name} Icon={Icon} active={tab===name} select={()=>{ if (tab !== name || tab !== labels.send) void leaveSend(() => navigate(name)); }}/>
           ))}
         </nav>
         <div className="rail-foot">
@@ -648,7 +660,9 @@ function App({ profile, signOut, checkSession }: {
               <CircleHelp size={17} aria-hidden="true" /> <span className="workspace-action-label">{labels.help.title}</span>
             </button>
             <button type="button" className="secondary" title="Sign out" onClick={async () => {
-              if (!privateNotes.dirty || await confirmAction("Discard unsaved synced note changes and sign out?")) await signOut();
+              if (document.querySelector('.send-page [data-working="true"]')) return;
+              const dirty = privateNotes.dirty || document.querySelector('.buyer-contact-settings[data-dirty="true"]');
+              if (await confirmAction(dirty ? "Discard unsaved changes and sign out?" : "Sign out of Catalogue Studio?")) await signOut();
             }}><LogOut size={17} aria-hidden="true" /> <span className="workspace-action-label">Sign out</span></button>
           </div>
         </header>
@@ -659,7 +673,7 @@ function App({ profile, signOut, checkSession }: {
           photos={()=>open({kind:"tools",initialTool:"Image manager"})} review={()=>open({kind:"tools",initialTool:"Catalogue health"})}
           rates={ids=>open({kind:"rate-grid",variantIds:ids})} edit={quickEdit} productActions={productActions}
           complete={ids=>openQueued(data.families,ids,ids.length)}
-          board={()=>{navigate(labels.products);setBoardOnOpen(true)}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)} builder={()=>open({kind:"collection"})}/>
+          board={()=>{navigate(labels.products);setProductView("board")}} products={()=>navigate(labels.products)} collections={()=>{navigate(labels.products);setBrowseMode("collections")}} customers={()=>navigate(labels.customers)} share={()=>navigate(labels.send)} builder={()=>open({kind:"collection"})}/>
         : tab === labels.send ? (
           <main className="send-page" id="workspace-content" tabIndex={-1}>
             <div className="heading">
@@ -674,7 +688,7 @@ function App({ profile, signOut, checkSession }: {
               {revision && recordTransport.current
                 ? <BuyerShares workspace={data} revision={revision} businessName={profile.business_name} profileId={profile.id} activity={shareActivity} initialCollection={shareGroup} initialCustomer={shareCustomer}
                   saveContact={contact => { formRevision.current = version.current; return save({ ...data, buyerContact: contact }, "Buyer page contact saved."); }}
-                  openList={(issue, collection) => { setBrowseFilters({ ...browseFilters, issue, collection: collection === fullCatalog ? "" : collection }); T(labels.products); }} edit={quickEdit} inline />
+                  openList={(issue, collection) => void leaveSend(() => { navigate(labels.products); setBrowseFilters({ issue, collection: collection === fullCatalog ? "" : collection }); })} edit={quickEdit} inline />
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
@@ -690,16 +704,12 @@ function App({ profile, signOut, checkSession }: {
               {filter && tab === labels.products && (
                 <button
                   className="back"
-                  onClick={() =>
-                    scope === "category"
-                      ? viewFilter(productDepartment(filter), "department")
-                      : viewFilter("")
-                  }
+                  onClick={() => history.back()}
                 >
                   <ArrowLeft size={14} />{" "}
                   {scope === "category"
-                    ? productDepartment(filter) || "Product library"
-                    : "Product library"}
+                    ? productDepartment(filter) || "Departments"
+                    : "Departments"}
                 </button>
               )}
               <h1 ref={workspaceHeading} tabIndex={-1}>
@@ -753,7 +763,7 @@ function App({ profile, signOut, checkSession }: {
           {catalogueTools}
           </div>}
           {(noProducts || showGuide) && setupGuide}
-          {visualProducts && <CatalogueBrowser snapshot={id=>open({kind:"snapshot",id})} workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
+          {visualProducts && <CatalogueBrowser snapshot={id=>open({kind:"snapshot",id})} workspace={data} loaded={!!revision} view={productView} setView={setProductView} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
             edit={quickEdit} productActions={productActions}
             review={(family,readyVariantId) => open({kind:"product",family,readyVariantId,drawer:true})}
@@ -1239,7 +1249,7 @@ function App({ profile, signOut, checkSession }: {
                 ["Dashboard and private notes", "Open Dashboard to find missing photos, rates and sizes awaiting review. Pin notes, link them to tasks and dock them above or below the queue. Device notes stay on this browser. Open Synced notes to copy existing notes or save private notes to your owner account for another device."],
                 ["Visual product board and catalogue builder", "Use Visual product board to review product stages and edit details. Use Catalogue builder to organize a collection and save its own product order without changing the master product order. Only verified Ready sizes are shared."],
                 ["Product photos and WhatsApp", "In Send, optionally include product photos in a collection link. Photos are small snapshots, not original media. Review the link, choose Share on WhatsApp and select your recipient yourself. Mark sent only after sending. Revocation prevents new opens but cannot recall copies already received."],
-                ["AI-assisted import and source evidence", "Use AI-assisted import for editable spreadsheet rows, or Source evidence review for checksum-matched proposals from original files, including manual PDF review. Check every suggestion and approve drafts yourself. Provider settings show configuration status; automatic requests require an enabled, verified provider. Never enter API keys in the catalogue."]
+                ["AI-assisted import and source evidence", "Use AI-assisted import to edit spreadsheet rows. In Source evidence review, choose the original file and prepare a prompt for ChatGPT. Import the proposal with the same file selected. Check each suggestion against the original before approving drafts. Never enter API keys in the catalogue."]
               ].map(([title,detail])=><details key={title}><summary>{title}</summary><p>{detail}</p></details>)}
             </section>
             </>

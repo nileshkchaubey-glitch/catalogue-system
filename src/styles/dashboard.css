@@ -5,8 +5,6 @@
 }
 .smart-dashboard .smart-dashboard-heading { padding: 0; gap: 8px 12px; }
 .smart-dashboard-heading .smart-dashboard-actions { flex-basis: 100%; }
-.main .smart-dashboard-heading .latest-additions { margin: 0; min-width: 0; }
-.smart-dashboard-heading .latest-additions[open] { width: 100%; }
 .smart-dashboard-heading h1 { font-size: clamp(25px, 2.4vw, 32px); margin: 0; letter-spacing: -.035em; }
 .smart-dashboard-heading p { font-size: 13px; margin: 3px 0; }
 .smart-dashboard .smart-stat-grid { gap: 8px; }
@@ -43,12 +41,11 @@
 .smart-dashboard .smart-queue { scroll-margin-top: 12px; }
 .smart-dashboard .smart-queue h2:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
 .smart-dashboard .smart-filter button { min-height: var(--studio-touch-target); }
-.main .latest-additions { margin: 10px clamp(14px, 2.6vw, 36px) 0; padding: 0 12px; border-radius: var(--studio-control-radius); }
-.latest-additions summary { padding: 10px 0; min-height: var(--studio-touch-target); cursor: pointer; color: var(--ink); font-size: 13px; font-weight: 650; }
-.latest-additions[open] { padding-bottom: 10px; }
-.latest-additions .top-actions { flex-wrap: wrap; margin-top: 6px; }
-.latest-additions .top-actions button { white-space: normal; text-align: left; overflow-wrap: anywhere; }
-.latest-additions p { font-size: 12px; }
+.shell .smart-dashboard-actions .dashboard-complete {
+  color: #4338ca;
+  background: #eeedff;
+  border-color: #cac7fa;
+}
 @media (min-width: 1200px) {
   .smart-dashboard .smart-action-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .smart-dashboard .smart-action-grid button:last-child { grid-column: span 2; }
@@ -57,12 +54,49 @@
   .main .smart-dashboard { padding-top: 12px; gap: 10px; }
   .smart-dashboard .smart-dashboard-mid,
   .smart-dashboard .smart-dashboard-mid[data-actions-first="true"]:not([data-stack="true"]) { grid-template-columns: minmax(0,1fr); }
-  .smart-dashboard .smart-dashboard-actions { width: 100%; gap: 6px; }
-  .smart-dashboard .smart-dashboard-actions > button { min-height: var(--studio-touch-target); padding-inline: 10px; }
   .shell .smart-dashboard .smart-stat { padding: 8px; }
   .smart-dashboard .smart-stat strong { font-size: 22px; }
   .smart-dashboard .smart-stat small { font-size: 11px; }
 }
-@media (max-width: 360px) {
-  .smart-dashboard .smart-dashboard-actions { flex-wrap: wrap; }
+@media (max-width: 800px) {
+  .smart-dashboard-heading > div:first-child p { display: none; }
+  .smart-dashboard .smart-dashboard-heading { gap: 6px; }
+  .smart-dashboard-heading .latest-additions summary { padding-inline: 5px; }
+  .smart-dashboard .smart-dashboard-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) var(--studio-touch-target);
+    gap: 6px;
+  }
+  .shell .smart-dashboard-actions > .more-menu > button {
+    width: var(--studio-touch-target);
+    font-size: 0;
+    padding: 0;
+    gap: 0;
+  }
+  .smart-dashboard-actions > :is(.entry-photo-pickers,.dashboard-complete,:only-child) { grid-column: 1/-1; }
+  .shell .smart-dashboard .smart-dashboard-actions > button,
+  .shell .smart-dashboard .photo-drop-buttons button {
+    min-height: var(--studio-touch-target);
+    white-space: normal;
+    padding: 5px 3px;
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@media (max-width: 620px), (max-width: 800px) and (pointer: coarse) {
+  .smart-dashboard-actions :is(.photo-drop-picker,.photo-drop-buttons) { width: 100%; }
+  .smart-dashboard-actions .photo-drop-buttons {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .smart-dashboard-actions .photo-drop-buttons:has(.photo-paste-button) {
+    grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);
+  }
+}
+@media (max-width: 385px) {
+  .smart-dashboard-heading .recent-long-label { display: none; }
+  .shell .smart-dashboard .photo-drop-buttons button { font-size: 12px; }
+  .smart-dashboard-actions .photo-drop-buttons:has(.photo-paste-button) svg { display: none; }
+  .smart-dashboard .status-legend { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); text-align: center; }
+  .shell .smart-dashboard .smart-stat { padding: 6px; gap: 2px 4px; }
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "../src/features/catalogue-browser/view.mjs";
+import { needsRate, hasIssue, catalogueView, collectionTiles, productPhoto, productReadiness, rateSummary } from "../src/features/catalogue-browser/view.mjs";
 const fixture = {
   "departments": {
     "Packaging": [
@@ -111,4 +111,16 @@ test("brand filters use only that brand for issues and readiness and keep the fu
   assert.equal(view({brand:"brand:first",readiness:"ready"})[0], family);
   assert.equal(view({brand:"brand:second",issue:"missing-rate"})[0], family);
   assert.equal(view({readiness:"partial"})[0], family);
+});
+
+test("Ask for quote is an explicit decision, not a missing selling rate", () => {
+  const quoted = {rate:"",askForQuote:true};
+  const family = {variants:[quoted]};
+  assert.equal(needsRate(quoted),false);
+  assert.equal(hasIssue(family,"missing-rate"),false);
+  assert.deepEqual(rateSummary(family),{ranges:[],missing:0});
+  assert.equal(rateSummary(family,"mrp").missing,1);
+  family.variants.push({rate:""});
+  assert.equal(hasIssue(family,"missing-rate"),true);
+  assert.equal(rateSummary(family).missing,1);
 });

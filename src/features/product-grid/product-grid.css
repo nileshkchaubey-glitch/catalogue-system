@@ -165,3 +165,14 @@
  .pg tr[data-drop=true] td[data-size]:before{display:none}
  .pg td .pg-catalogues{border:1px solid #dae1f2;padding:5px}
 }
+
+.pg-editor, .pg-editor label { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .pg-top, .pg-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-top button { min-width: 0; white-space: normal; gap: 5px; }
+  .pg .pg-filter :is(input[type=search],select), .pg-bar select { font-size: 16px; }
+  .pg .pg-bar button, .pg .pg-foot button { min-height: 44px; }
+  .pg .pg-foot button { min-width: 44px; }
+  .pg .pg-scroll { scroll-margin-top: 120px; }
+  .pg .pg-selection ~ .pg-scroll { scroll-margin-top: 300px; }
+}

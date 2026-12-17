@@ -1,3 +1,4 @@
+import { needsRate } from "../catalogue-browser/view.mjs";
 import { useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Search, Tags } from "lucide-react";
@@ -58,7 +59,7 @@ export function RateRegister({
 
     return products.map(product => ({
       product,
-      pending: !validPrice(product.rate),
+      pending: needsRate(product),
       text: [product.name, product.brand, product.variant, product.category, product.sku,
         departmentByCategory.get(product.category), product.unit].join(" ").toLowerCase(),
     }));
@@ -190,7 +191,7 @@ export function RateRegister({
                 </th>
                 <td className="rate-size">{size}</td>
                 <RateAmount title="Cost" value={product.purchase} empty="Pending" />
-                <RateAmount title="Sell rate" value={product.rate} empty="Pending" />
+                <RateAmount title="Sell rate" value={product.rate} empty={product.askForQuote ? "Ask for quote" : "Pending"} />
                 <RateAmount title="MRP" value={product.mrp} empty="Not set" />
                 <td className="rate-status">
                   <span className="readiness" data-ready={product.ready}>{product.ready ? "Buyer ready" : labels.readiness.draft}</span>

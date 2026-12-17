@@ -1,0 +1,52 @@
+.latest-additions { position:relative; min-width:0; }
+.latest-additions summary {
+  display:flex; align-items:center; gap:6px; padding:6px 9px; white-space:nowrap;
+  min-height:var(--studio-touch-target); cursor:pointer; color:#434e65;
+  border:1px solid transparent; border-radius:var(--studio-control-radius);
+  font-size:13px; font-weight:650;
+}
+.latest-additions summary::-webkit-details-marker { display:none; }
+.latest-additions summary svg { color:#5046d9; }
+.latest-additions[open] summary, .latest-additions summary:hover {
+  background:#eeedff; color:#3730a3; border-color:#cac7fa;
+}
+.latest-additions[open] summary svg:last-child { transform:rotate(180deg); }
+.latest-additions summary:focus-visible { outline:3px solid var(--primary); }
+
+/* Only the trigger participates in the toolbar layout. */
+.recent-products-panel {
+  position:absolute; z-index:9; top:calc(100% + 5px); left:0;
+  display:flex; flex-direction:column; width:372px; max-width:calc(100vw - 16px);
+  padding:0 5px 5px; background:#fff; border:1px solid var(--studio-border);
+  border-radius:12px; box-shadow:0 10px 32px #13264a25;
+}
+.smart-dashboard-heading .recent-products-panel { right:0; left:auto; }
+.recent-products-panel[data-placement=above] { top:auto; bottom:calc(100% + 5px); }
+.recent-products-panel > strong {
+  display:flex; align-items:center; min-height:44px; padding:0 43px 0 9px;
+  color:#33435f; font-size:14px; border-bottom:1px solid var(--studio-border);
+}
+.recent-close {
+  display:grid; place-items:center; position:absolute; width:44px; height:44px;
+  top:0; right:3px; border-radius:9px; color:#485770;
+}
+.recent-product-list { max-height:min(385px,55dvh); overflow:auto; overscroll-behavior:contain; }
+.recent-product {
+  width:100%; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  gap:10px; align-items:center; text-align:left; padding:9px; min-height:56px;
+  color:var(--ink); font-size:14px; overflow-wrap:anywhere; border-radius:8px;
+}
+.recent-product img { width:39px; height:39px; border-radius:8px; object-fit:contain; background:#f4f6fb; }
+.recent-product small { display:block; font-size:12px; margin-top:2px; }
+.recent-product .recent-saved { font-weight:650; color:#08695e; }
+.recent-product .recent-edit { display:flex; align-items:center; gap:4px; font-size:12px; font-weight:650; color:#4338ca; }
+.recent-products-panel button:is(:hover,:focus-visible) { background:#efefff; }
+.recent-products-panel button:focus-visible { outline:2px solid #5046d9; outline-offset:-2px; }
+@media (max-width:620px) {
+  .catalogue-utilities .latest-additions summary { padding:4px; font-size:12px; gap:4px; background:white; border-color:#dee4ef; }
+  .catalogue-utilities .latest-additions[open] summary { background:#eeedff; border-color:#cac7fa; }
+  .catalogue-utilities .recent-long-label, .catalogue-utilities .latest-additions summary svg:last-child { display:none; }
+}
+@media (max-width:370px) {
+  .catalogue-utilities .latest-additions summary svg { display:none; }
+}

@@ -1,3 +1,4 @@
+import { useBackLayer } from "../../workspace-history";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Plus, Save, Copy, Trash2, Pencil, Search, Undo2, ChevronRight, ChevronLeft, X, Check, ArrowDownUp, ImageOff, Keyboard, CircleCheck, FilePenLine, ImagePlus } from "lucide-react";
 import { sellingUnits } from "../../../shared/units.mjs";
@@ -115,6 +116,16 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
     catch(e){warn(e instanceof Error?e.message:"Choose one image.");tell("")}
   }
   function jump(n:number){go(n);scroller.current?.scrollTo(0,0)}
+  function turnPage(n:number) {
+    jump(n);
+    // On phones the document scrolls, not the table. Start on the first new card.
+    const list=scroller.current;
+    if(!list || getComputedStyle(list).overflowY!=="visible")return;
+    requestAnimationFrame(()=>{
+      list.querySelector<HTMLInputElement>("thead input")?.focus({preventScroll:true});
+      list.scrollIntoView({block:"start"});
+    });
+  }
   function changeFilter(next:Partial<Filters>){filter({...filters,...next});jump(0);select(new Set())}
   function patch(r:Line,e:Edit){warn("");tell("");set(old=>patchLines(old,new Set([r.id]),e))}
   function file(r:Line,value:File){
@@ -144,6 +155,7 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
     for(const r of batch)if(on)next.add(r.id);else next.delete(r.id);
     select(next);
   }
+  useBackLayer(true, () => void exit(false));
   async function exit(restore:boolean){
     if(busy||dialog)return;
     if(!dirty||await confirmAction("Discard unsaved product sheet changes?"))leave(restore);
@@ -224,13 +236,13 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
           <label><ArrowDownUp size={15}/><select aria-label="Sort products" value={sort} onChange={e=>{order(e.target.value as typeof sort);jump(0)}}>
             <option value="category">Category</option><option value="name">Product name</option><option value="rate">Rate ↑</option><option value="default">Original order</option></select></label>
           <span className="pg-spacer"/>
-          {dirty && <><button className="pg-link" onClick={()=>changeFilter({...clearFilters,status:"Changed"})}>Review {edits.length} changes</button>
+          {dirty && <><button className="pg-link" onClick={()=>changeFilter({...clearFilters,status:"Changed"})}>Review {edits.length} {edits.length===1?"change":"changes"}</button>
             <button className="pg-link" onClick={async()=>{if(await confirmAction("Discard all unsaved changes in this sheet?")){reset();tell("");changeFilter(clearFilters)}}}><Undo2 size={15}/>Discard</button></>}
           <button className="pg-link pg-shortcuts" title="F1" onClick={()=>open({kind:"shortcuts"})}><Keyboard size={17}/>Shortcuts</button>
           {records && <button className="pg-link" onClick={()=>void exit(true)}>Restore</button>}
         </div>
         {!!selected.size && <div className="pg-selection">
-          <strong>{selected.size} sizes · {selectedProducts.size} products{hidden?" · "+hidden+" hidden":""}</strong>
+          <strong>{selected.size} {selected.size===1?"size":"sizes"} · {selectedProducts.size} {selectedProducts.size===1?"product":"products"}{hidden?" · "+hidden+" hidden":""}</strong>
           {shown.length>selected.size && <button className="pg-link" onClick={()=>toggle(shown,true)}>Select all {shown.length} results</button>}
           <button className="secondary" onClick={()=>open({kind:"bulk"})}><Pencil size={15}/>Bulk edit</button>
           <button className="secondary" disabled={dirty||stale} onClick={duplicate}><Copy size={15}/>Duplicate</button>
@@ -270,7 +282,7 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
                 <td data-label="Unit"><select aria-label={"Unit for "+title} value={r.unit} onChange={e=>patch(r,{unit:e.target.value})}>
                   <option value="" disabled>Unit</option>{sellingUnits.map(n=><option key={n}>{n}</option>)}</select></td>
                 <td data-label="Rate ₹"><input data-cell="rate" aria-label={"Rate for "+title} onFocus={e=>e.target.select()} placeholder="—" value={r.rate} inputMode="decimal" onChange={e=>patch(r,{rate:e.target.value})}/></td>
-                <td data-label="Catalogue"><button className="pg-catalogues" aria-label={"Catalogues for "+title} onClick={()=>open({kind:"catalogues",row:r})}>{r.catalogues.length?r.catalogues.map(n=><span key={n} data-tone-id={tone(n)}>{n}</span>):"+ Assign"}</button></td>
+                <td data-label="Catalogue"><button className="pg-catalogues" aria-description={"Catalogues for "+title} onClick={()=>open({kind:"catalogues",row:r})}>{r.catalogues.length?r.catalogues.map(n=><span key={n} data-tone-id={tone(n)}>{n}</span>):"+ Assign"}</button></td>
                 <td><span className="pg-state" data-ready={r.ready&&!editIds.has(r.id)}>{editIds.has(r.id)?<><FilePenLine size={13}/>Edited</>:r.ready?<><CircleCheck size={13}/>Ready</>:"Draft"}</span>
                   {r.added&&<button className="pg-link" onClick={async()=>{if(await confirmAction("Discard this new product and all its sizes?")){
                     set(lines.filter(v=>v.familyId!==r.familyId));setCopies(copies.filter(f=>f.id!==r.familyId));select(new Set());
@@ -282,8 +294,8 @@ export function ProductGrid({workspace,revision,profileId,records,save,leave}:Pr
         </div>
         <div className="pg-foot">
           <small><Check size={14}/> {dirty?"Pending edits · Ctrl+S to review":"Drop a photo anywhere on a row · Ctrl+K search · Ctrl+S save"}</small>
-          <span className="pg-spacer"/><button className="secondary" disabled={current===0} aria-label="Previous page" onClick={()=>jump(current-1)}><ChevronLeft size={16}/></button>
-          <b>{current+1} / {pages}</b><button className="secondary" aria-label="Next page" disabled={current+1>=pages} onClick={()=>jump(current+1)}><ChevronRight size={16}/></button>
+          <span className="pg-spacer"/><button className="secondary" disabled={current===0} aria-label="Previous page" onClick={()=>turnPage(current-1)}><ChevronLeft size={16}/></button>
+          <b>{current+1} / {pages}</b><button className="secondary" aria-label="Next page" disabled={current+1>=pages} onClick={()=>turnPage(current+1)}><ChevronRight size={16}/></button>
         </div>
       </fieldset>
     </main>

@@ -118,6 +118,8 @@ for (const viewport of [{width:1366,height:900},{width:390,height:844,mobile:tru
   assert.ok(await page.evaluate("document.querySelector('.active-variant-heading').innerText.includes('10 L')"));
   assert.ok(await page.evaluate("(()=>{const d=document.querySelector('dialog[open]');return d.scrollWidth<=d.clientWidth+1})()"),"editor has no horizontal overflow");
   await screenshot(page,viewport.mobile?"mobile-edit-workspace":"desktop-edit-workspace");
+  await page.key("Escape");
+  await waitFor(()=>page.evaluate('!!document.querySelector("dialog[open]") && !document.querySelector(".size-photo-header [data-dialog-back]")'),"Escape closes only the selected size photo");
   await page.key("Escape");await closed(page);
   assert.deepEqual(page.errors,[]);
  });

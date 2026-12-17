@@ -144,3 +144,50 @@
 .active-variant-photo .size-photo-drop { background:#f4f6ff; border-color:#827cce; }
 .active-variant-photo .entry-size-photo-control .size-photo-drop button { font-size:14px; color:#4338ca; }
 .active-variant-photo [role="alert"] { display:block; color:#9a3412; margin-block:6px; }
+
+/* Save feedback stays in view even when the fields scroll under the actions. */
+.entry-workspace .entry-savebar { flex-wrap: wrap; }
+.entry-savebar .entry-save-error {
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 6px 10px;
+  max-height: 20dvh;
+  overflow: auto;
+  font-size: 13px;
+}
+.entry-savebar small[role="status"] { color: #115e59; }
+@container dialog-workspace (max-width: 520px) {
+  .entry-savebar .entry-save-error + small { display: none; }
+  .shell .fast-entry-workspace:not(.photo-first-form) .product-details .pair:has(select) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container dialog-workspace (max-width: 699px) {
+  .shell .fast-entry-row .entry-size-photo-control > .entry-variant-photo {
+    display: grid;
+    grid-column: 1;
+    flex: 0 0 60px;
+  }
+}
+@media (min-width: 801px) and (pointer: fine) {
+  .shell .entry-workspace .entry-size-photo-control .photo-drop-picker {
+    display: flex;
+    align-items: center;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+  }
+  .entry-size-photo-control .photo-drop-buttons > button { width: auto; font-size: 13px; }
+  .entry-size-photo-control .photo-drop-heading, .entry-size-photo-control .photo-drop-limit { font-size: 12px; }
+}
+
+.entry-pricing .pricing-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; flex:1; gap:2px 8px; }
+.shell .photo-first-form .entry-pricing > header { display:flex; align-items:center; gap:6px; }
+.shell .photo-first-form .entry-add-row { min-height:44px; padding-inline:10px; }
+@media (max-width: 370px) {
+  .shell .photo-first-form .entry-pricing > header h3 { font-size:14px; }
+  .shell .photo-first-form .entry-add-row { font-size:13px; }
+  .shell .photo-first-form > fieldset.fields,
+  .shell .photo-first-form :is(.product-details,.entry-pricing) { gap:5px; }
+  .shell .photo-first-form .product-details > h3 { display:none; }
+}

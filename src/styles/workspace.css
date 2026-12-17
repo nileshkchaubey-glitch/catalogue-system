@@ -67,12 +67,12 @@
   margin-bottom: 10px;
 }
 .catalogue-utilities > button { min-height: var(--studio-touch-target); }
-.shell .catalogue-utilities :is(.latest-additions, .catalogue-assembly),
+.shell .catalogue-utilities .catalogue-assembly,
 .department-workspace .department-tools {
   margin: 0;
   padding: 0 10px;
 }
-.catalogue-utilities summary, .department-tools summary {
+.department-tools summary {
   align-content: center;
   cursor: pointer;
   min-height: var(--studio-touch-target);
@@ -81,11 +81,9 @@
   font-size: 13px;
   font-weight: 650;
 }
-.catalogue-utilities :is(.latest-additions, .catalogue-assembly)[open],
+.catalogue-utilities .catalogue-assembly[open],
 .department-workspace .department-tools[open] { padding-bottom: 8px; }
 .catalogue-utilities details[open] { max-width: 100%; }
-.recent-product-list { max-height: min(320px, 45vh); overflow: auto; }
-.recent-product-list button { min-height: var(--studio-touch-target); }
 .shell .catalogue-utilities .assembly-actions { justify-content: flex-start; }
 .catalogue-utilities .assembly-actions button { min-height: var(--studio-touch-target); }
 .department-workspace { display: grid; gap: 10px; align-items: start; }
@@ -217,8 +215,7 @@
   .shell .catalogue-switch { margin-bottom: 8px; flex-wrap: nowrap; gap: 2px; }
   .catalogue-utilities { gap: 4px; }
   .shell .catalogue-utilities > button { padding-inline: 7px; font-size: 12px; }
-  .shell .catalogue-utilities :is(.latest-additions, .catalogue-assembly) { padding-inline: 7px; }
-  .shell .catalogue-utilities summary { font-size: 12px; }
+  .shell .catalogue-utilities .catalogue-assembly { padding-inline: 7px; }
   .shell .catalogue-switch button { flex: 1 0 auto; padding-inline: 4px; font-size: 12px; text-align: center; }
   .shell .catalogue-switch .taxonomy-launch { flex: 0 0 44px; min-width: 44px; }
   .shell .catalogue-toolbar .catalogue-toolbar-end > small { flex: 0 1 auto; }

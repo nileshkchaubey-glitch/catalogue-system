@@ -289,7 +289,9 @@ test("Chromium desktop and mobile owner workflows with synthetic Supabase", { ti
       }
       assert.equal(await page.evaluate('document.cookie.includes("catalogue_")'), false);
       await page.click(button("Sign out"));
-      await expectVisible(page, heading("Admin sign in"), "logout hides workspace immediately");
+      await page.click(button("Confirm"));
+      await expectVisible(page, 'document.querySelector(".session-loading[aria-busy=true]")', "logout enters the pending state");
+      assert.equal(await page.visible(button("Customers")), false, "logout hides the workspace immediately");
       assert.equal(await page.visible(button("Sign in")), false, "Sign-in form appeared while delayed sign-out was pending");
       await expectVisible(page, button("Sign in"), "logout returns to completed sign-in");
       assert.equal(await page.visible('document.querySelector("[role=alert]")'), false);
@@ -329,7 +331,7 @@ test("Chromium product editor creates taxonomy inline, confirms draft removal an
       await page.click(button("Add product"));
       await expectVisible(page, dialog, "product dialog");
       await fill(page, "Product name", viewport.label + " tray");
-      await page.click('document.querySelector(".family-entry-workspace .product-details details summary")');
+      await page.click('document.querySelector(".family-entry-workspace .entry-create-master summary")');
       await page.click(button("+ Department"));
       await fill(page, "New department name", viewport.label + " department");
       await fill(page, "First category", viewport.label + " category");
@@ -358,6 +360,8 @@ test("Chromium product editor creates taxonomy inline, confirms draft removal an
       await page.click(button("Confirm"));
       await waitFor(async () => !(await page.visible(confirmation)), "variant confirmation closes");
       assert.equal(await page.visible(temporary), false);
+      await page.key("Escape");
+      await waitFor(()=>page.evaluate('!!document.querySelector("dialog[open]") && !document.querySelector(".size-photo-header [data-dialog-back]") && !document.querySelector("dialog[data-confirm]")'),"Escape closes the photo panel before the form");
       await page.key("Escape");
       await expectVisible(page, confirmation, "discarding dirty product requires confirmation");
       await page.key("Escape");

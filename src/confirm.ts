@@ -1,3 +1,4 @@
+import { registerBackLayer } from "./workspace-history";
 // A native modal keeps focus inside the decision and returns it to the invoking control.
 export function confirmAction(message:string):Promise<boolean>{
  return decide(message,[{label:"Cancel",value:false},{label:"Confirm",value:true}],false);
@@ -16,7 +17,8 @@ function decide<T>(message:string,choices:{label:string;value:T}[],cancelValue:T
  const dlg=document.createElement('dialog');dlg.dataset.confirm='true';dlg.className='decision';dlg.setAttribute('aria-label','Confirm action');
  const title=document.createElement('h2');title.textContent='Confirm action';const p=document.createElement('p');p.textContent=message;
  const footer=document.createElement('footer');
- function finish(value:T){dlg.close();dlg.remove();resolve(value)}
+ const removeLayer = registerBackLayer(() => finish(cancelValue));
+ function finish(value:T){removeLayer();dlg.close();dlg.remove();resolve(value)}
  choices.forEach((choice,index)=>{const button=document.createElement('button');button.type='button';button.textContent=choice.label;button.className=index===choices.length-1?'primary':'secondary';button.autofocus=index===0;button.onclick=()=>finish(choice.value);footer.append(button)});
  dlg.oncancel=e=>{e.preventDefault();finish(cancelValue)};dlg.append(title,p,footer);document.body.append(dlg);dlg.showModal();
  });

@@ -1,3 +1,4 @@
+import { useBackLayer } from "../../workspace-history";
 import { useEffect, useRef, useState } from "react";
 import { Building2, ImagePlus, Save } from "lucide-react";
 import { validBuyerContact, type BuyerContact } from "../../../shared/buyer-projection.mjs";
@@ -42,6 +43,26 @@ export function BuyerContactSettings({ contact, save }: {
       setDraft(contact ?? {});
     }
   }, [stale, dirty, contact]);
+  const panel = useRef<HTMLDetailsElement>(null);
+  useBackLayer(dirty || busy, async () => {
+    if (busy || !await confirmAction("Discard unsaved buyer contact changes?")) return;
+    source.current = JSON.stringify(contact ?? {});
+    setDraft(contact ?? {});
+    setState("");
+    if (panel.current) {
+      panel.current.open = false;
+      panel.current.querySelector("summary")?.focus();
+    }
+  });
+  useEffect(() => {
+    if (!busy && !dirty) return;
+    const protect = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [busy, dirty]);
   function update(key: keyof BuyerContact, value: string) {
     setDraft(previous => ({ ...previous, [key]: value }));
     setState("");
@@ -64,7 +85,7 @@ export function BuyerContactSettings({ contact, save }: {
     } catch (error) { setState((error as Error).message); }
     finally { setBusy(false); }
   }
-  return <details className="fold buyer-contact-settings">
+  return <details ref={panel} className="fold buyer-contact-settings" data-dirty={dirty} data-working={busy}>
     <summary><Building2 size={18} aria-hidden="true"/> Buyer page contact <small>{dirty ? "Not saved" : contact?.whatsapp ? "+" + contact.whatsapp : "Set up"}</small></summary>
     <p className="muted">Only include details buyers may keep. Leave any field blank to hide it.</p>
     <fieldset disabled={busy} className="business-fields">
