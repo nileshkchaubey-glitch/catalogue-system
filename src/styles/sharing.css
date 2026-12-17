@@ -12,7 +12,7 @@
 .send-step:nth-of-type(2) span{background:#e3f4ff;color:#075985}
 .send-step:nth-of-type(3) span{background:#d8f6eb;color:#096349}
 .send-step:not(:first-child){border-top:1px solid var(--line);padding-top:12px}
-.buyer-shares .share-workflow .pair{grid-template-columns:minmax(0,1fr) minmax(104px, .38fr);gap:10px}
+.buyer-shares .share-workflow .pair{grid-template-columns:minmax(0,1fr) minmax(104px, .38fr);gap:10px;align-items:end}
 .buyer-shares .share-selection-summary{padding:0;border:0}
 .buyer-shares .share-inclusions{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
 .shell .share-inclusions label.check{

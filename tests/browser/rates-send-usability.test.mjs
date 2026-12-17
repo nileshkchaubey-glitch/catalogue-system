@@ -48,6 +48,9 @@ test("Rates and Send show clear controls, complete names and compact summaries o
       if(process.env.CATALOGUE_SCREENSHOT_DIR)await page.screenshot(join(process.env.CATALOGUE_SCREENSHOT_DIR,"rates-"+viewport.width+".png"));
       await page.click(button("Send",".rail"));
       await waitFor(()=>page.visible(el(".share-selection-summary")),"send");
+      const selects=await page.evaluate("Array.from(document.querySelectorAll('.share-workflow .pair select')).slice(0,2).map(e=>({top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom}))");
+      assert.equal(selects.length,2);
+      assert.ok(Math.abs(selects[0].bottom-selects[1].bottom)<=1,"content and expiry controls align");
       await page.evaluate("(()=>{const e=document.querySelector('.share-workflow select');e.value="+JSON.stringify("collection:"+collection)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
       await waitFor(()=>page.evaluate(el(".share-collection-name")+".textContent==="+JSON.stringify(collection)),"selected collection");
       assert.match(await page.evaluate(el(".share-counts")+".innerText"),/2 Ready sizes/);

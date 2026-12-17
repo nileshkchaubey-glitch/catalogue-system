@@ -73,7 +73,7 @@ export const labels = {
     updateFailed: "Could not update link.",
     buyerLink: "Buyer link",
     content: "What to share",
-    expires: "Link expires after",
+    expires: "Expires in",
     collections: "Catalogue collections",
     quotations: "Confirmed quotations",
     quoteAccess: "For the quoted customer. Anyone with the active link can open it.",
