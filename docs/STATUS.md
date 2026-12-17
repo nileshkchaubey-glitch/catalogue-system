@@ -1,9 +1,9 @@
 # Status
 
-**Live:** Worker 27 (`c423de0b-36a0-43af-b5af-74607623cfa9`), released 17 Dec 2026 from `53e4d30` (PR #19, same tree as merge `0ca0f21`).
-**Rollback:** Worker 26 (`2661533d-5515-4dc7-8cff-085d296b0d5a`), code only. No database migration.
+**Live:** Worker 28 (0dd12bcb-de46-4959-8d0e-139aa1549efa), released 17 Dec 2026, 21:41 IST from be6d91d (PR #20); 100% traffic.
+**Rollback:** Worker 27 (c423de0b-36a0-43af-b5af-74607623cfa9), code only. No database migration.
 **Task list:** GitHub issue #14.
-**Released code:** GitHub `main`. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
+**Released source:** be6d91d on GitHub main; later documentation-only commits do not change the deployed build. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
 ## Live features
 - Sign-in, private Supabase data and photos, quotations with history.
@@ -48,7 +48,7 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - In New product, Enter after the name moves to Size. Collections apply to all sizes. In More > Review catalogue choose a check, search and review the affected size.
 - Dashboard, Rates, Customers and Send use the updated controls. Send describes whether approved selling rates are included.
 - Dell hosted build and typecheck passed. 26 scoped unit tests and 34 browser scenarios passed across runs with synthetic data. An initial Chromium navigation timeout passed in isolation. The dashboard layout was corrected and retested. Checked 320 to 1500 px, keyboard, accessibility, photo drop, bulk actions and a 10,000-product fixture.
-- Release checks passed on Dell with a clean install, 176 tests, hosted build and three focused browser scenarios. Worker 26 serves 100% of traffic. Live HTML and six JS/CSS assets matched the build by SHA-256. Anonymous workspace access returned 401.
+- Release checks passed on Dell with a clean install, 176 tests, hosted build and three focused browser scenarios. Worker 26 served 100% of traffic at release. Live HTML and six JS/CSS assets matched the build by SHA-256. Anonymous workspace access returned 401.
 
 ## Size photos in Edit product (Worker 26)
 - One size panel switches by variant ID. Drop, Browse photo and cropping stage a local preview. Esc collapses the active panel first. Keep Editing preserves previews. Discard releases them. Save Draft saves edited sizes as Draft, leaving untouched sizes alone.
@@ -64,3 +64,10 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Dell clean install, hosted build, 176 automated tests and 18 focused browser checks passed with synthetic data. The broader browser run had 16 failures that also reproduced on the original main. Native phone sharing, WhatsApp handoff and physical print remain device checks.
 - Live files matched the tested build. Anonymous workspace access returned 401, and the guest page returned 200. Signed-in Products showed 60 of 60 products. Rates displayed Share and Send showed all three steps. Buyer preview opened without preparing a new link.
 - [Buyer image delivery](BUYER-MEDIA.md) records the protected larger-image evaluation. The release uses the existing approved thumbnails.
+
+## Workspace navigation and guided size photos (Worker 28)
+- PR #20: Recent Products, safer Back navigation, grouped product sheet, desktop editing and guided size photos. Existing data, dependencies, migrations and customer messaging are unchanged.
+- Dell clean install, typecheck/hosted build and 177/177 unit tests passed. Six focused Chromium tests passed with synthetic data, covering 320, 390, 768 and 1366 px, Recent layout/focus, navigation, unsaved edits and size photo switching.
+- Cloudflare production deployment confirmed at 100%. Live HTML returned 200; all four HTML-referenced JS/CSS assets matched the tested build by SHA-256. Anonymous workspace returned 401.
+- Pending: signed-in live workspace/product count and physical phone Back/camera/native sharing/WhatsApp/print checks. The browser connection was unavailable. No live customer data was edited.
+- Build warning: some minified JavaScript chunks exceed 500 kB. No build failure. Track optimization separately if needed.
