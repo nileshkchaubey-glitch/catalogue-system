@@ -9,7 +9,7 @@ import "./size-photo-run.css";
 
 export type PhotoTarget = { familyId: string; ids: string[] };
 export type PhotoRun = { targets: PhotoTarget[]; total: number };
-export type AfterSave = { edit: string } | { advance: true };
+export type AfterSave = { edit: string; variantId?: string } | { add: true } | { advance: true };
 
 // Freeze the original search scope. Never add a photo to a new or already filled size on refresh.
 export function nextPhotoTarget(families: Family[], run: PhotoRun) {
