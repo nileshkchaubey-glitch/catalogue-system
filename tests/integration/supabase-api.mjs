@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createBundle, restoreBundle } from "../../scripts/verify-migration-backup.mjs";
 import { stageVerifiedBundle } from "../../scripts/stage-workspace.mjs";
 import { join } from "node:path";
-import { Miniflare, Log, LogLevel } from "miniflare";
+import { Miniflare, Log, LogLevel, convertV4MiniflareOptions } from "miniflare";
 import { launchChromium, waitFor } from "../browser/chromium.mjs";
 import { photo } from "../browser/local-fixture.mjs";
 import { applyBulkMarkup, buildBulkPreview } from "../../shared/quote-pricing.mjs";
@@ -413,7 +413,7 @@ async function integrate(settings) {
       CATALOGUE_WORKSPACE_WRITE_KEY: writeKey,
     },
   };
-  const worker = new Miniflare(workerOptions);
+  const worker = new Miniflare(convertV4MiniflareOptions(workerOptions));
   try {
     checkpoint = "start packaged Worker runtime";
     const origin = (await worker.ready).origin;
@@ -715,7 +715,7 @@ async function integrate(settings) {
       }
     });
 
-    const candidate = new Miniflare({ ...workerOptions, bindings: { ...workerOptions.bindings, CATALOGUE_RELATIONAL_ENABLED: "true" } });
+    const candidate = new Miniflare(convertV4MiniflareOptions({ ...workerOptions, bindings: { ...workerOptions.bindings, CATALOGUE_RELATIONAL_ENABLED: "true" } }));
     try {
       const recordOrigin = (await candidate.ready).origin;
       const recordsApp = (path, options) => call(recordOrigin, path, options);

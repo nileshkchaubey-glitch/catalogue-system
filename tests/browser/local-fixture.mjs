@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import { existsSync } from "node:fs";
 import { access } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { Log, LogLevel, Miniflare } from "miniflare";
+import { Log, LogLevel, Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { applyRecordChanges, workspaceRecords } from "../../shared/workspace-records.mjs";
 import { isCustomerArchived } from "../../shared/customer-archive.mjs";
 import { testHandoffDestination } from "../../shared/buyer-projection.mjs";
@@ -452,7 +452,7 @@ export async function createLocalFixture(t, { logoutDelayMs = 0, relational = fa
   };
   let app;
   if (existsSync(hostedAssets)) {
-    const runtime = new Miniflare({
+    const runtime = new Miniflare(convertV4MiniflareOptions({
       modules: true,
       scriptPath: fileURLToPath(bundle),
       compatibilityDate: "2026-05-01",
@@ -465,7 +465,7 @@ export async function createLocalFixture(t, { logoutDelayMs = 0, relational = fa
         routerConfig: { has_user_worker: true, static_routing: { user_worker: ["/api/*"] } },
         assetConfig: { html_handling: "none", not_found_handling: "none" },
       },
-    });
+    }));
     t.after(() => runtime.dispose());
     app = { origin: (await runtime.ready).origin };
   } else {
