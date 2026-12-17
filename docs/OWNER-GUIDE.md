@@ -44,6 +44,12 @@ shows the latest 100 prepared links.
 - Back between workspace pages restores the previous product search and filters for the current session. From the first page with nothing open, Back follows normal browser navigation.
 - **Ask for quote** counts as an explicit pricing choice. The board shows the remaining work for the filtered brand.
 
+## Three ways to work on products
+
+- **Products > Product sheet**. Sort by Category to fold sections on the current page. Enter and pasted rates skip folded rows. Drop a photo on its row, use F8 to find a missing photo and Ctrl+S to review saving. Folded rows are removed from the current page selection.
+- **Products > Edit**. In a wide desktop editor, search the product list or choose Recent. Pick a size thumbnail to change the photo and fields in place. Use Details for product information and Shared photos for common images. Switching with changes offers Save Draft, Discard or Keep Editing.
+- **Products > Missing photos > Add size photos**. Filter or select products first to narrow the list. Sizes that already have photos are locked here. Choose a missing size and use Take photo, Gallery or drop a file. A preview marked Not saved is local. Undo clears that size. Save draft & next saves all pending photos for this product and moves to the next missing size or product. Use Skip product before adding photos, or after undoing them. Use Edit to replace an existing photo.
+
 ## Existing workspace tools
 
 - **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Use Device notes for notes stored in this browser. Open Synced notes and choose Save to access notes on another signed-in device. Copy existing device notes manually. Dashboard layout preferences stay on the browser where you set them.

@@ -1,3 +1,4 @@
+import type { PhotoTarget } from "../product-entry/SizePhotoRun";
 import { useBackLayer } from "../../workspace-history";
 import { CollectionNames } from "./CollectionNames";
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
@@ -21,6 +22,7 @@ type Props = {
   workspace: Workspace; loaded: boolean; view: "grid" | "list" | "board"; setView: (mode: "grid" | "list" | "board") => void; mode: "products" | "collections";
   filters: CatalogueFilters; changeFilters: (filters: CatalogueFilters) => void;
   query: string; setQuery: (value: string) => void; searchRef: Ref<HTMLInputElement>;
+  addPhotos: (targets:PhotoTarget[]) => void;
   edit: (family: Family, variantId?: string) => void;
   review: (family: Family, readyVariantId: string) => void;
   snapshot: (variantId: string) => void;
@@ -43,7 +45,7 @@ function Rates({family}: {family: Family}) {
     {summary.missing > 0 && summary.ranges.length > 0 && <small data-tone="missing">{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }
-export function CatalogueBrowser({workspace, loaded, view, setView, mode, filters, changeFilters, query, setQuery, searchRef, edit, review, snapshot, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection, duplicateCollection, editCollectionDraft}: Props) {
+export function CatalogueBrowser({workspace, loaded, view, setView, mode, filters, changeFilters, query, setQuery, searchRef, addPhotos, edit, review, snapshot, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection, duplicateCollection, editCollectionDraft}: Props) {
   const [expanded, setExpanded] = useState<string>();
   const cards = useShareCards(workspace);
   const [showFilters, setShowFilters] = useState(false);
@@ -101,6 +103,9 @@ export function CatalogueBrowser({workspace, loaded, view, setView, mode, filter
   const searchSizes = (shown: Family) => searchWords.length
     ? matchingSizes(shown, departmentOf(workspace.departments, shown.category), searchWords)
     : shown.variants;
+  const photoTargets = filters.issue === "missing-photo" ? (active.length ? active : families).map(f => ({
+    familyId:f.id, ids:searchSizes(brandView(f,filters.brand)).filter(v=>!effectiveMedia(f,v).photo).map(v=>v.id)
+  })).filter(target=>target.ids.length) : [];
   const tiles = allTiles.filter(tile => tile.name.toLowerCase().includes(search));
   const draftTiles = workspace.collectionDrafts?.filter(draft => draft.name.toLowerCase().includes(search)) ?? [];
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
@@ -164,6 +169,10 @@ export function CatalogueBrowser({workspace, loaded, view, setView, mode, filter
           {draftTiles.length > 0 && " · " + draftTiles.length + (draftTiles.length === 1 ? " private draft" : " private drafts")}</small><button type="button" className="secondary" disabled={!loaded} onClick={() => createCollection()}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
+      {photoTargets.length>0 && <div className="run-start">
+        <span>{photoTargets.length} {active.length?"selected ":""}{photoTargets.length===1?"product":"products"} · {photoTargets.reduce((count,item)=>count+item.ids.length,0)} missing</span>
+        <button type="button" className="primary" onClick={()=>addPhotos(photoTargets)}><ImageIcon size={16} aria-hidden="true"/>Add size photos</button>
+      </div>}
       {!!active.length&&<section className="catalogue-bulk" data-has-selection={active.length>0} aria-label="Product selection actions">
         <div className="board-bulk">
           <strong aria-live="polite">{active.length} selected</strong>

@@ -28,7 +28,7 @@ export function SizePhotoControl({ product, variant, pending, label, disabled, o
       {edit && <button type="button" className="secondary size-photo-action" disabled={disabled}
         aria-label={"Edit photo for " + label} onClick={edit}><Crop size={15} aria-hidden="true"/>Edit</button>}
       {remove && <button type="button" className="link size-photo-action" disabled={disabled}
-        aria-label={"Reset photo override for " + label} onClick={remove}><Trash2 size={15} aria-hidden="true"/>Remove</button>}
+        aria-label={"Reset photo override for " + label} onClick={remove}><Trash2 size={15} aria-hidden="true"/>Reset photo</button>}
     </div>}
     {children}
   </div>;

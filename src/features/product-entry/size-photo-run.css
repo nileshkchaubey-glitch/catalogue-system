@@ -1,0 +1,42 @@
+.shell dialog.size-run-dialog { width:min(100vw,500px); padding:0; background:white; }
+.shell dialog.size-run-dialog[open] { display:flex; flex-direction:column; }
+.shell .size-run-dialog > header { justify-content:space-between; padding:6px 16px; }
+.shell .size-run-dialog > header h2 {font-size:20px}
+.shell .size-run-dialog > .size-run { padding:0 18px; display:flex; flex-direction:column; flex:1; gap:12px; min-width:0; overflow:auto; }
+.size-run > * { flex:none; min-width:0; }
+.run-progress {display:flex; align-items:center; justify-content:space-between; font-size:14px; margin-bottom:-12px; color:#485572}
+.run-progress .link {min-height:44px;}
+.size-run progress {appearance:none; width:100%; height:6px; border:0; border-radius:8px; overflow:hidden; background:#e5e9f3; color:var(--primary)}
+.size-run progress::-webkit-progress-bar {background:#e5e9f3}
+.size-run progress::-webkit-progress-value {background:var(--primary)}
+.run-context {display:grid; gap:5px; color:#465472; overflow-wrap:anywhere;}
+.run-context h3 {font-size:clamp(21px,6vw,28px); letter-spacing:-.025em; line-height:1.17; color:var(--ink)}
+.run-context strong {display:flex; align-items:center; gap:7px; color:#036153; font-size:15px;}
+.run-context strong svg {flex:none}
+.run-sizes {display:flex; gap:8px; position:relative; overflow:auto; padding:3px; margin-inline:-3px; overscroll-behavior-x:contain;}
+.shell .run-sizes .secondary {display:flex; flex:1 0 auto; gap:6px; max-width:90%; min-width:82px; overflow-wrap:anywhere; white-space:normal; padding:6px 8px; font-size:15px; align-items:center; justify-content:center; min-height:46px;}
+.run-sizes svg {flex:none}
+.shell .run-sizes button[aria-pressed=true] {background:var(--primary); color:white; border-color:var(--primary)}
+.shell .run-sizes button:disabled {color:#10654e; background:#effaf6; opacity:1}
+.run-image {position:relative; display:grid; place-items:center; border-radius:16px; overflow:hidden; background:#f5f6ff; min-height:120px; flex:1 0 22dvh; max-height:40dvh; }
+.run-image > div {display:grid; justify-items:center; text-align:center; gap:6px; padding:12px; color:#4644a6; overflow-wrap:anywhere;}
+.run-image > img {position:absolute; width:100%; height:100%; object-fit:contain;}
+.run-image > strong,.run-image > button {position:absolute; top:10px;}
+.run-image > strong {left:10px; background:#fff3de; color:#784212; padding:5px 9px; border-radius:7px; font-size:14px;}
+.run-image > button {right:10px; min-height:44px;}
+.size-run .photo-drop-buttons button {flex:1; font-size:15px}
+.shell dialog.size-run-dialog .size-run > footer {position:sticky; justify-content:stretch; text-align:center; grid-template-columns:minmax(0,1fr); bottom:0; display:grid; gap:6px; background:white; padding:6px 0 max(10px,env(safe-area-inset-bottom));}
+.shell dialog.size-run-dialog .size-run footer .primary {width:100%; max-width:none; margin:0; min-height:50px; font-size:16px; display:flex; align-items:center; justify-content:center; gap:10px;}
+.size-run footer [role=alert] {font-size:14px; color:#9a3412; overflow-wrap:anywhere; max-height:15dvh; overflow:auto;}
+@media (max-width:620px) {
+  .shell dialog.size-run-dialog {margin:0; inset:0; height:100dvh; max-height:100dvh; width:100vw; max-width:100vw; border:0; border-radius:0}
+}
+@media (max-height:700px) {
+  .shell .size-run-dialog > .size-run {gap:8px; padding-inline:12px;}
+  .run-progress {margin-bottom:-8px}
+  .run-context {gap:2px; font-size:14px}
+  .size-run .photo-drop-limit {display:none}
+}
+.run-start {display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px; color:#343379; background:#eeeeff; border-radius:10px; font-size:14px}
+.shell .run-start button {flex:none; font-size:14px; display:flex; align-items:center; gap:6px; padding-inline:10px; min-height:44px}
+@media(max-width:370px){ .run-start {font-size:12px;} .shell .run-start button {font-size:13px;} }

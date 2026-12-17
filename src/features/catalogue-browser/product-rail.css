@@ -1,0 +1,39 @@
+.product-rail {display:none}
+@media (min-width:1050px) {
+  .shell dialog.workbench-dialog[open] {
+    display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto minmax(0,1fr);
+    overflow:clip; padding:0; max-width:100%;
+  }
+  .shell dialog.workbench-dialog:is([data-layout=default],:not([data-layout])) {width:min(1480px,100%); height:100dvh; max-height:100dvh; border-radius:0}
+  .workbench-dialog > header {grid-column:1/-1;}
+  .workbench-dialog > form {grid-column:2; grid-row:2; overflow:auto; min-height:0; align-content:start; min-width:0; background:white}
+  @container dialog-workspace (min-width:900px) {
+    .product-rail {
+      display:grid; grid-row:2; grid-column:1; width:clamp(276px,29cqw,395px);
+      grid-template-rows:auto auto minmax(0,1fr); gap:10px; padding:14px 16px;
+      border-right:1px solid var(--studio-border); min-height:0; min-width:0;
+    }
+    .product-rail > div:first-child {display:flex; justify-content:space-between; align-items:center}
+    .product-rail h3 {font-size:23px; letter-spacing:-.025em}
+    .product-rail button[aria-pressed=true] {background:#eeedff; color:#3730a3}
+    .product-rail .search input {margin:0; font-size:15px}
+    .product-rail-list {position:relative; overflow:auto; scrollbar-width:thin; padding:2px; overscroll-behavior:contain}
+    .shell .product-rail-list button[data-product] {
+      display:grid; align-items:center; text-align:left; gap:9px;
+      grid-template-columns:clamp(44px,4.8cqw,70px) minmax(0,1fr) auto;
+      padding:12px 6px; width:100%; border-radius:0; border-bottom:1px solid var(--studio-border);
+      color:var(--ink); font-size:15px; white-space:normal; overflow-wrap:anywhere;
+    }
+    .product-rail-list button[data-product]:hover {background:#f6f7fb}
+    .shell .product-rail-list button[aria-current=true] {background:#eeedff; box-shadow:inset 3px 0 #5046db; border-radius:9px}
+    .product-rail-list button:focus-visible {outline-offset:-2px}
+    .product-rail-list img {width:100%; aspect-ratio:1; object-fit:contain; background:white; border-radius:7px}
+    .product-rail-list button > span {display:grid; gap:4px; min-width:0}
+    .product-rail-list small {font-size:13px; color:#475569; font-weight:500}
+    .product-rail-list span small:last-child {display:flex; gap:5px; color:#096557; align-items:center;}
+    .product-rail-list svg {flex:none}
+    .product-rail-list [data-status] {font-size:12px; color:#894100}
+    .product-rail-list [data-status=ready] {color:#096557}
+    .product-rail-list [data-status]::before {content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:currentColor; margin-inline-end:4px}
+  }
+}

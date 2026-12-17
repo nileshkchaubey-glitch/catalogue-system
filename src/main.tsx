@@ -1,3 +1,5 @@
+import { nextPhotoTarget, type PhotoRun, type AfterSave } from "./features/product-entry/SizePhotoRun";
+import { ProductRail } from "./features/catalogue-browser/ProductRail";
 import { RecentProducts } from "./features/catalogue-browser/RecentProducts";
 import { useWorkspaceHistory } from "./workspace-history";
 import { applyCatalogueRules } from "../shared/catalogue-rules.mjs";
@@ -95,7 +97,7 @@ import "./styles/entry-polish.css";
 import "./styles/tools-polish.css";
 import { setTestTools, useTestTools } from "./test-tools";
 type Modal =
-  | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; copy?: boolean; queue?: string[]; queueTotal?: number }
+  | { kind: "product"; family?: Family; variantId?: string; readyVariantId?: string; drawer?: boolean; photoRun?:PhotoRun; copy?: boolean; queue?: string[]; queueTotal?: number }
   | { kind: "archive-products"; ids: string[] }
   | { kind: "collection"; current?: string; copyFrom?: string; draftId?: string; familyIds?: string[] }
   | { kind: "snapshot"; id?: string }
@@ -240,7 +242,7 @@ function App({ profile, signOut, checkSession }: {
   const orderedDepartments = departmentNames(departments, data.departmentOrder);
   const [lastAddedId, setLastAddedId] = useState("");
   const productForm = useRef<HTMLFormElement>(null);
-  const saveProductDraft = useRef<() => void>(null);
+  const saveProductDraft = useRef<(after?:AfterSave) => void>(null);
   const directorySearch = useRef<HTMLInputElement>(null);
   function clearSearch() {
     Q("");
@@ -328,6 +330,11 @@ function App({ profile, signOut, checkSession }: {
   function quickEdit(family: Family, variantId?: string) {
     open({ kind: "product", family, variantId, drawer: true });
   }
+  function openPhotoRun(families: Family[], run: PhotoRun) {
+    const next = nextPhotoTarget(families, run);
+    if (!next) { D(null); A("Photo session finished. Skipped sizes stay in Missing photos."); return; }
+    open({kind:"product", family:next.family, variantId:next.variantId, photoRun:next.run});
+  }
   // Complete one by one: open the next incomplete product, or close when the queue is done.
   function openQueued(families: Family[], queue: string[], total: number) {
     const next = nextInQueue(families, queue);
@@ -351,7 +358,7 @@ function App({ profile, signOut, checkSession }: {
     window.addEventListener("beforeunload", protect);
     return () => window.removeEventListener("beforeunload", protect);
   },[modal]);
-  async function closeDialog(reason:"close"|"escape"="close") {
+  async function closeDialog(reason:"close"|"escape"="close", switchTo?:Family) {
     const dlg = editorDialog.current;
     if (!dlg?.open || writes.current || closePending.current || dlg.querySelector('[data-working="true"], dialog[open]') || document.querySelector("dialog[data-confirm][open]")) return;
     if (reason === "escape") {
@@ -376,7 +383,7 @@ function App({ profile, signOut, checkSession }: {
       if (dirty && modal?.kind === "product") {
         const choice = await chooseProductExit();
         if (choice === "save") {
-          saveProductDraft.current?.();
+          saveProductDraft.current?.(switchTo ? {edit:switchTo.id} : undefined);
           return;
         }
         if (choice !== "discard") return;
@@ -387,7 +394,8 @@ function App({ profile, signOut, checkSession }: {
         if(choice==="keep"){dlg?.querySelector<HTMLButtonElement>("button[data-keep-entry]:enabled")?.click();return;}
         if(choice!=="discard")return;
       }else if(dirty&&!await confirmAction(modal?.kind==="draft"?"Discard the unsaved quotation changes?":modal?.kind==="customer"?"Discard the unsaved customer changes?":"Discard unsaved changes?"))return;
-      D(null);
+      if (switchTo) quickEdit(switchTo);
+      else D(null);
     }finally{closePending.current=false;}
   }
   const selectedTool = modal?.kind === "tools" && (recordTransport.current || isLocalTool(modal.initialTool))
@@ -608,6 +616,7 @@ function App({ profile, signOut, checkSession }: {
           </ol>
         </section>
   );
+  const workbench = modal?.kind==="product" && modal.drawer && !modal.queue && !modal.copy && !modal.readyVariantId && modal.family;
   if (sheetOpen) return <React.Suspense fallback={<p role="status">Opening product sheet…</p>}>
     <ProductGrid workspace={data} revision={revision} records={recordTransport.current} profileId={profile.id}
       leave={restore=>{setSheetOpen(false);if(restore)open({kind:"tools",initialTool:"Archive and restore"})}}
@@ -763,7 +772,7 @@ function App({ profile, signOut, checkSession }: {
           {catalogueTools}
           </div>}
           {(noProducts || showGuide) && setupGuide}
-          {visualProducts && <CatalogueBrowser snapshot={id=>open({kind:"snapshot",id})} workspace={data} loaded={!!revision} view={productView} setView={setProductView} mode={browseMode === "collections" ? "collections" : "products"}
+          {visualProducts && <CatalogueBrowser addPhotos={targets=>openPhotoRun(data.families,{targets,total:targets.length})} snapshot={id=>open({kind:"snapshot",id})} workspace={data} loaded={!!revision} view={productView} setView={setProductView} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
             edit={quickEdit} productActions={productActions}
             review={(family,readyVariantId) => open({kind:"product",family,readyVariantId,drawer:true})}
@@ -1020,7 +1029,7 @@ function App({ profile, signOut, checkSession }: {
           key={modal.kind}
           title={
             modal.kind === "product"
-              ? modal.copy ? "Duplicate product as draft" : modal.family
+              ? modal.photoRun ? "Add size photos" : modal.copy ? "Duplicate product as draft" : modal.family
                 ? modal.readyVariantId ? labels.readiness.title : "Edit product"
                 : labels.addProduct
               : modal.kind === "archive-products" ? "Archive products"
@@ -1053,13 +1062,13 @@ function App({ profile, signOut, checkSession }: {
           }
           dialogRef={editorDialog} close={() => void closeDialog()} back={() => void closeDialog("escape")}
           restoreFocusTo=".catalogue-view-toggle button[aria-pressed=true], .show-guide, .heading-actions .primary:enabled, .smart-dashboard-heading .primary:enabled"
-          layoutKey={modal.kind === "help" || modal.kind === "customer-history" || modal.kind === "customer-archive" ? undefined
+          layoutKey={(modal.kind==="product" && modal.photoRun) || modal.kind === "help" || modal.kind === "customer-history" || modal.kind === "customer-archive" ? undefined
             : modal.kind === "fast-entry" && modal.photoFiles ? "photo-entry"
             : modal.kind === "product" && modal.drawer ? "quick-edit"
             : modal.kind === "tools" ? "tools-" + selectedTool.toLowerCase().replaceAll(" ", "-")
             : modal.kind === "excel" && modal.assisted ? "assisted-import" : modal.kind}
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
-            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"?"workspace-editor wide-entry-editor product-editor-dialog"+(modal.drawer?" smart-edit-drawer":""):
+            ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"?modal.photoRun?"size-run-dialog":"workspace-editor wide-entry-editor product-editor-dialog"+(modal.drawer?" smart-edit-drawer":"")+(workbench?" workbench-dialog":""):
               modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor fast-editor-dialog"
             : modal.kind==="collection"?"workspace-dialog wide-tool-dialog collection-editor-dialog": ["tools", "excel", "taxonomy", "snapshot", "shares", "draft", "bulk", "customer-import", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
@@ -1073,10 +1082,16 @@ function App({ profile, signOut, checkSession }: {
               <button type="button" className="secondary" onClick={() => void closeDialog()}>Stop</button>
             </div>
           )}
+          {workbench && <ProductRail workspace={data} current={workbench} choose={family=>void closeDialog("close",family)}/>}
           {modal.kind === "product" && (
             <FamilyForm
               saveDraft={saveProductDraft}
-              key={modal.family?.id ?? "new"}
+              key={modal.photoRun?JSON.stringify([modal.family?.id,modal.photoRun.targets[0].ids]):modal.family?.id ?? "new"}
+              photoRun={modal.photoRun}
+              skipProduct={()=>{
+                if (modal.photoRun && !writes.current && productForm.current?.dataset.dirty==="false")
+                  openPhotoRun(data.families,{...modal.photoRun,targets:modal.photoRun.targets.slice(1)});
+              }}
               formRef={productForm}
               profileId={profile.id}
               initial={modal.family}
@@ -1090,17 +1105,20 @@ function App({ profile, signOut, checkSession }: {
               groups={data.collections}
               selectedCollection={entryCollection}
               cancel={() => void closeDialog()}
-              onSave={async (family, nextDepartments, collections, departmentOrder) => {
+              onSave={async (family, nextDepartments, collections, departmentOrder, after) => {
                 const conflict = conflictingSku(data.families, [family]);
                 if (conflict) throw Error("The SKU " + conflict.sku + " is already in use.");
                 const families = modal.family && !modal.copy
                   ? data.families.map((f) => f.id === family.id ? family : f)
                   : [...data.families, family];
                 await save(
-                  { ...data, departments: nextDepartments, departmentOrder, collections, families },
+                  modal.photoRun ? { ...data, families } : { ...data, departments: nextDepartments, departmentOrder, collections, families },
                   modal.copy ? "Product draft created." : "Product saved.",
                 );
-                if (modal.queue) openQueued(families, modal.queue, modal.queueTotal ?? 0);
+                const destination = after && "edit" in after ? families.find(item=>item.id===after.edit) : undefined;
+                if (destination) quickEdit(destination);
+                else if (modal.photoRun && after && "advance" in after) openPhotoRun(families,modal.photoRun);
+                else if (modal.queue) openQueued(families, modal.queue, modal.queueTotal ?? 0);
                 else D(null);
               }}
             />

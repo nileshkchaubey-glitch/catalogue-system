@@ -16,7 +16,7 @@ test("keyboard navigation, direct row drops, undo and size-specific photo save",
  const page=await browser.newPage(app.origin,{width:1366,height:900});
  const active=async selector=>page.evaluate("document.activeElement.matches("+JSON.stringify(selector)+")");
  const key=async (value,ctrl=false)=>page.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:"+JSON.stringify(value)+",ctrlKey:"+ctrl+",bubbles:true,cancelable:true}))");
- const first=".pg tbody tr:first-child",second=".pg tbody tr:nth-child(2)";
+ const first=".pg tbody tr:nth-child(1 of [data-selected])",second=".pg tbody tr:nth-child(2 of [data-selected])";
  const staged=()=>page.evaluate("document.querySelectorAll('.pg [data-photo=true]').length");
  const event=(name,selector)=>page.evaluate(el(selector)+".dispatchEvent(new DragEvent('"+name+"',{bubbles:true,cancelable:true,dataTransfer:window.filesForRow}))");
  try{
