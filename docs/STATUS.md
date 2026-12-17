@@ -1,7 +1,7 @@
 # Status
 
-**Live:** Worker 26 (`2661533d-5515-4dc7-8cff-085d296b0d5a`), released 14 Dec 2026 from `6d6d6f7` (PR #18, same tree as merge `7d7a45c`).
-**Rollback:** Worker 25 (`b27db4fc-ca49-4af2-b570-c47e68def816`), code only. No database migration.
+**Live:** Worker 27 (`c423de0b-36a0-43af-b5af-74607623cfa9`), released 17 Dec 2026 from `53e4d30` (PR #19, same tree as merge `0ca0f21`).
+**Rollback:** Worker 26 (`2661533d-5515-4dc7-8cff-085d296b0d5a`), code only. No database migration.
 **Task list:** GitHub issue #14.
 **Released code:** GitHub `main`. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
@@ -56,3 +56,11 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Failed upload receipts and dry-run safeguards are documented in [Size photo cleanup](SIZE-PHOTO-CLEANUP.md). Live inventory and removal were not run. No new dependencies or migration.
 - Dell hosted build, 46 scoped unit and security checks, and 9 browser scenarios passed across runs. At 1366 and 390 px, four same-filename images stayed separate through discard, forced upload and record failures, retry and reopen. A lost upload response also recovered without another Storage write.
 - Signed-in Chrome loaded the released bundle. The product count matched before and after the release check. Repeated size selection and switching kept one photo panel. Escape hid it and kept the editor open. Cancel returned to Products without saving. No production data edits, photo cleanup or catalogue publication.
+
+## Buyer sharing and quotation export (Worker 27)
+
+- Products and Rates offer Share for Ready sizes with a buyer photo. Product cards support product only, approved rates and multiple sizes. Send groups content, options and review, with prepared link actions at the top.
+- Buyer catalogues show the selected size's photo, support search and editable enquiries, and use approved business details. Previously prepared customer snapshots keep their saved details. Confirmed quotations support A4 print and PDF.
+- Dell clean install, hosted build, 176 automated tests and 18 focused browser checks passed with synthetic data. The broader browser run had 16 failures that also reproduced on the original main. Native phone sharing, WhatsApp handoff and physical print remain device checks.
+- Live files matched the tested build. Anonymous workspace access returned 401, and the guest page returned 200. Signed-in Products showed 60 of 60 products. Rates displayed Share and Send showed all three steps. Buyer preview opened without preparing a new link.
+- [Buyer image delivery](BUYER-MEDIA.md) records the protected larger-image evaluation. The release uses the existing approved thumbnails.
