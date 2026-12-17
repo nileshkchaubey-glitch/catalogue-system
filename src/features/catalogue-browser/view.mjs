@@ -43,6 +43,16 @@ export function rateSummary(family, field = "rate") {
   return {ranges: [...groups.values()], missing};
 }
 
+// The action next to a search result must target a size that matched the search.
+export function matchingSizes(family, department, query) {
+  if (!query.length) return family.variants;
+  const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();
+  return family.variants.filter(variant => {
+    const searchable = [base, variant.brand, variant.variant, variant.unit, variant.sku ?? ""].join(" ").toLowerCase();
+    return query.every(token => searchable.includes(token));
+  });
+}
+
 export function catalogueView(workspace, filters = {}) {
   const departments = new Map(Object.entries(workspace.departments)
     .flatMap(([department, categories]) => categories.map(category => [category, department])));
@@ -57,11 +67,7 @@ export function catalogueView(workspace, filters = {}) {
     if (filters.readiness && productReadiness(shown) !== filters.readiness) return false;
     if (filters.issue && !hasIssue(shown, filters.issue)) return false;
     if (!variants.length) return false;
-    const base = [family.name, family.category, department, ...family.collections].join(" ").toLowerCase();
-    return !query.length || variants.some(variant => {
-      const searchable = [base, variant.brand, variant.variant, variant.unit, variant.sku ?? ""].join(" ").toLowerCase();
-      return query.every(token => searchable.includes(token));
-    });
+    return !!matchingSizes(shown, department, query).length;
   });
   const compare = (a, b) => a.localeCompare(b, "en", {numeric: true, sensitivity: "base"});
   return [...matches].sort((a, b) => {

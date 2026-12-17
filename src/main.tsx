@@ -66,6 +66,8 @@ import { BuyerShares, SharedCatalogue, useBuyerShareActivity } from "./buyer-sha
 import { CustomerImport, WorkspaceTools, isLocalTool } from "./workspace-tools";
 import type { WorkspaceTool } from "./workspace-tools";
 import { validPrice } from "./pricing";
+import { ShareProduct } from "./features/catalogue-browser/ProductAccess";
+import { shareCardProducts } from "../shared/buyer-projection.mjs";
 import { CatalogueBrowser } from "./features/catalogue-browser/CatalogueBrowser";
 import type { CatalogueFilters } from "./features/catalogue-browser/view.mjs";
 import { TaxonomyManager } from "./features/taxonomy/TaxonomyManager";
@@ -84,6 +86,7 @@ import "./styles/workspace.css";
 import "./styles/photo-entry.css";
 import "./styles/mobile-workspace.css";
 import "./styles/rates-send.css";
+import "./styles/sharing.css";
 import "./styles/dialog-layout.css";
 import "./styles/library.css";
 import "./styles/entry-polish.css";
@@ -475,6 +478,7 @@ function App({ profile, signOut, checkSession }: {
         [p.name, p.brand, p.variant, p.category, p.sku, productDepartment(p.category)].join(" "),
       ),
   ) : [];
+  const departmentCards = useMemo(() => new Set(visualProducts || tab !== labels.products ? [] : shareCardProducts(data).map(p => p.id)), [data, visualProducts, tab]);
   const familyById = useMemo(() => new Map(data.families.map(family => [family.id, family])), [data.families]);
   const displayedFamilies = new Set<string>();
   const displayProducts = filtered.filter(p => {
@@ -674,7 +678,7 @@ function App({ profile, signOut, checkSession }: {
                 : <p role="status">{issue || (revision ? labels.shares.workspaceUnsupported : labels.shares.workspaceLoading)}</p>}
             </div>
           </main>
-        ) : tab === labels.rates ? <RateRegister products={products} families={familyById} departments={departments}
+        ) : tab === labels.rates ? <RateRegister workspace={data} products={products} families={familyById} departments={departments}
           loaded={!!revision} issue={issue} headingRef={workspaceHeading} refresh={() => void refresh()} newProduct={() => open({ kind: "fast-entry" })}
           editRate={p => open({ kind: "rate", p })} editProduct={quickEdit} snapshot={id => open({ kind: "snapshot", id })}
           reviewRates={variantIds => open({ kind: "rate-grid", variantIds })}
@@ -749,7 +753,7 @@ function App({ profile, signOut, checkSession }: {
           {catalogueTools}
           </div>}
           {(noProducts || showGuide) && setupGuide}
-          {visualProducts && <CatalogueBrowser workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
+          {visualProducts && <CatalogueBrowser snapshot={id=>open({kind:"snapshot",id})} workspace={data} loaded={!!revision} initialBoard={boardOnOpen} mode={browseMode === "collections" ? "collections" : "products"}
             filters={browseFilters} changeFilters={setBrowseFilters} query={query} setQuery={Q} searchRef={directorySearch}
             edit={quickEdit} productActions={productActions}
             review={(family,readyVariantId) => open({kind:"product",family,readyVariantId,drawer:true})}
@@ -886,6 +890,8 @@ function App({ profile, signOut, checkSession }: {
                             onClick={() => quickEdit(family)}>
                             <Pencil size={16} aria-hidden="true" /> Edit
                           </button>
+                          <ShareProduct name={family.name} variant={family.variants.find(v => departmentCards.has(v.id))}
+                            snapshot={id => open({kind:"snapshot", id})} disabled={!revision}/>
                           <ProductMenu {...productActions} family={family} disabled={!revision}
                             rates={() => open({ kind: "rate-grid", variantIds: family.variants.map(v => v.id) })} />
                         </div>
@@ -1045,7 +1051,7 @@ function App({ profile, signOut, checkSession }: {
           className={modal.kind === "fast-entry" || modal.kind === "product" || modal.kind === "rate-grid"
             ? modal.kind==="rate-grid"?"workspace-editor":modal.kind==="product"?"workspace-editor wide-entry-editor product-editor-dialog"+(modal.drawer?" smart-edit-drawer":""):
               modal.kind==="fast-entry"&&modal.photoFiles?"workspace-editor wide-entry-editor photo-first-dialog":"workspace-editor wide-entry-editor fast-editor-dialog"
-            : modal.kind==="collection"?"workspace-dialog wide-tool-dialog collection-editor-dialog": ["tools", "excel", "taxonomy", "shares", "draft", "bulk", "customer-import", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
+            : modal.kind==="collection"?"workspace-dialog wide-tool-dialog collection-editor-dialog": ["tools", "excel", "taxonomy", "snapshot", "shares", "draft", "bulk", "customer-import", "customer-history", "customer-buying-list"].includes(modal.kind) ? "workspace-dialog wide-tool-dialog" : "workspace-dialog"}
         >
           {modal.kind === "product" && modal.queue && (
             <div className="complete-bar" role="status">
@@ -1122,7 +1128,7 @@ function App({ profile, signOut, checkSession }: {
           )}
           {modal.kind === "snapshot" && (
             <Snapshot
-              products={products}
+              workspace={data} profileId={profile.id}
               businessName={profile.business_name}
               initialProduct={modal.id}
             />
@@ -1192,7 +1198,7 @@ function App({ profile, signOut, checkSession }: {
           {modal.kind === "customer-buying-list" && <CustomerBuyingList key={modal.customerId} workspace={data} customerId={modal.customerId} save={save} close={()=>void closeDialog()} onPrepare={recordTransport.current?()=>{shareActivity.setPrepared(null);D(null);navigate(labels.send);setShareCustomer(modal.customerId)}:undefined}/>}
           {modal.kind === "customer-history" && <CustomerProductHistory key={modal.customerId} workspace={data} customerId={modal.customerId} close={()=>void closeDialog()}/>}
           {modal.kind === "draft" && (
-            <QuotationForm key={modal.customerId} workspace={data} customerId={modal.customerId} formRef={productForm} save={save} />
+            <QuotationForm businessName={profile.business_name} key={modal.customerId} workspace={data} customerId={modal.customerId} formRef={productForm} save={save} />
           )}
           {modal.kind === "bulk" && (
             <BulkPricingForm workspace={data} variantIds={modal.variantIds} search={modal.search} save={saveRates} close={() => D(null)} cancel={() => void closeDialog()} />

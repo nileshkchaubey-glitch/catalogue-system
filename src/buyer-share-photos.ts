@@ -1,10 +1,11 @@
 import type { Workspace } from "./model";
-import { buyerProducts } from "../shared/buyer-projection.mjs";
+import { buyerProducts, customerProducts } from "../shared/buyer-projection.mjs";
 import { buyerPhotoLimit, buyerPhotoPrefix, buyerPhotoRefs, maxBuyerPhotoChars, sanitizeBuyerJpeg } from "../shared/buyer-photos.mjs";
 
 const thumbnailSizes = [[320, 0.72], [224, 0.62], [144, 0.52], [80, 0.42]] as const;
 
-async function thumbnailCandidates(ref: string, profileId: string, targetChars: number) {
+export async function loadBuyerPhoto(ref: string, profileId: string): Promise<ImageBitmap> {
+  buyerPhotoRefs([ref]);
   const response = await fetch(ref, {
     headers: { "X-Owner-Profile": profileId }, cache: "no-store", redirect: "error",
   });
@@ -15,7 +16,11 @@ async function thumbnailCandidates(ref: string, profileId: string, targetChars: 
   const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
   if (digest !== ref.slice(-64)) throw Error();
 
-  const bitmap = await createImageBitmap(blob);
+  return createImageBitmap(blob);
+}
+
+async function thumbnailCandidates(ref: string, profileId: string, targetChars: number) {
+  const bitmap = await loadBuyerPhoto(ref, profileId);
   try {
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
@@ -43,8 +48,9 @@ async function thumbnailCandidates(ref: string, profileId: string, targetChars: 
   }
 }
 
-export async function prepareBuyerPhotos(workspace: Workspace, collection: string, profileId: string) {
-  const refs = buyerPhotoRefs(buyerProducts(workspace, collection).map(variant => variant.photo));
+export async function prepareBuyerPhotos(workspace: Workspace, collection: string, profileId: string, customerId?: string) {
+  const products = customerId === undefined ? buyerProducts(workspace, collection) : customerProducts(workspace, customerId);
+  const refs = buyerPhotoRefs(products.map(variant => variant.photo));
   const targetChars = Math.floor(maxBuyerPhotoChars / refs.length);
   const photos: Awaited<ReturnType<typeof thumbnailCandidates>>[] = [];
   try {

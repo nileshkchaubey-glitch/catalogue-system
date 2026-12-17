@@ -13,13 +13,15 @@ import { money } from "./model";
 import type { Workspace } from "./model";
 import { confirmAction } from "./confirm";
 import { isCustomerArchived } from "../shared/customer-archive.mjs";
+import { ConfirmedDocument, PrintQuotation } from "./features/sharing/QuoteDocument";
 import { MoreMenu } from "./ui";
 
 function newDraft(customerId: string): QuoteDraft {
   return { id: crypto.randomUUID(), customerId, lines: [] };
 }
 
-export function QuotationForm({ workspace, customerId, save, formRef }: {
+export function QuotationForm({ workspace, businessName, customerId, save, formRef }: {
+  businessName: string;
   formRef?: Ref<HTMLFormElement>;
   workspace: Workspace;
   customerId: string;
@@ -54,7 +56,7 @@ export function QuotationForm({ workspace, customerId, save, formRef }: {
   const openedQuote = history.find((quote) => quote.id === openedQuoteId);
   const review = preview ?? openedQuote;
   const isPreview = preview !== null;
-  const canExport = !!openedQuote && quoteRecipientAllowed(workspace, openedQuote);
+  const canExport = !isPreview && !!openedQuote && quoteRecipientAllowed(workspace, openedQuote);
 
   useEffect(() => {
     if (review?.id && !busy) {
@@ -245,10 +247,10 @@ export function QuotationForm({ workspace, customerId, save, formRef }: {
   if (!customer) return <div className="draft"><p role="alert">This customer is unavailable.</p></div>;
 
   if (review) return (
-    <form ref={formRef} data-working={busy} data-dirty={dirty} onSubmit={confirmQuotation}>
+    <form className="quote-review" ref={formRef} data-working={busy} data-dirty={dirty} onSubmit={confirmQuotation}>
       <h3 ref={reviewHeading} tabIndex={-1}>{preview ? "Quotation preview" : "Confirmed quotation"}</h3>
       <p>Recipient {review.customerName} · +{review.customerPhone}</p>
-      <div className="draft quote-text"><pre>{quoteText(review)}</pre></div>
+      {!canExport && <div className="draft quote-text"><pre>{quoteText(review)}</pre></div>}
       {preview && (
         <label className="check">
           <input
@@ -266,10 +268,15 @@ export function QuotationForm({ workspace, customerId, save, formRef }: {
       {issue && <p role="alert">{issue}</p>}
       {notice && <p role="status">{notice}</p>}
       {canExport && (
-        <div className="card-actions">
-          <button type="button" className="secondary" onClick={() => void copyQuotation()}>Copy quotation</button>
-          <button type="button" className="secondary" onClick={downloadQuotation}>Download quotation</button>
-        </div>
+        <>
+          <div className="card-actions">
+            <PrintQuotation onError={() => setIssue("Printing is unavailable. Download the quotation as text.")} />
+            <button type="button" className="secondary" onClick={() => void copyQuotation()}>Copy quotation</button>
+            <button type="button" className="secondary" onClick={downloadQuotation}>Download quotation</button>
+          </div>
+          <small>To create a PDF, select Save as PDF in the print window.</small>
+          <ConfirmedDocument quote={review} businessName={businessName} contact={workspace.buyerContact} />
+        </>
       )}
       <footer>
         <button type="button" className="secondary" disabled={busy} onClick={backToDraft}>Back to draft</button>

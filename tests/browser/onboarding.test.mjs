@@ -191,7 +191,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Send", ".rail"));
   assert.equal(await page.evaluate("document.querySelectorAll('.share-workflow form select').length"), 2, "no collection recipient field");
   await select(page, ".send-page .pair label:nth-child(2) select", "3");
-  await page.click(element(".share-photo-option input:checked"));
+  assert.equal(await page.evaluate(element(".share-photo-option input") + ".checked"), false, "private photos require opt-in");
   await page.click(button("Prepare link", ".send-page"));
   await waitFor(() => page.visible(button("Copy link", ".send-page")), "copy action available");
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "Copy link");
@@ -201,10 +201,11 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   const share = app.shares.get(fixtureOwner.id)[0];
   assert.equal(share.customerId, undefined);
   assert.equal(share.recipientDigest, undefined);
+  assert.equal(share.payload.items[0].group, share.payload.items[1].group);
   assert.equal(createHash("sha256").update(hash).digest("hex"), share.digest);
   assert.ok(Math.abs(Date.parse(share.expiresAt) - Date.now() - 3 * 86_400_000) < 15_000);
   assert.deepEqual(share.payload.items.map(item => Object.keys(item).sort()), [
-    ["category", "name", "unit", "variant"], ["category", "name", "unit", "variant"],
+    ["category", "group", "name", "unit", "variant"], ["category", "group", "name", "unit", "variant"],
   ]);
   await page.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { " +
     "writeText: async value => { window.fixtureClipboard = value; } } })");
@@ -231,6 +232,8 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   assert.equal(await page.evaluate("document.activeElement.textContent.trim()"), "More");
   assert.equal(await page.visible(element(guide)), false);
   await page.click(button("Share links", ".top"));
+  assert.equal(await page.visible(link), true, "matching prepared link stays accessible");
+  await page.click(element("dialog .share-photo-option input"));
   assert.equal(await page.visible(link), false, "photo settings must match before copying");
   await page.click(element("dialog .share-photo-option input:checked"));
   await waitFor(() => page.visible(link), "earlier snapshot with matching options");
@@ -338,6 +341,7 @@ test("customer archive and draft copies preserve history, suspend sharing and su
   await page.click(button("Confirm", "dialog[data-confirm]"));
   await waitFor(() => savedWorkspace().quoteDrafts[0].id === draftCopy.id, "draft copy became active");
   assert.equal(savedWorkspace().quoteDraftCopies[0].id, originalDraft.id);
+  await waitFor(() => page.visible(element('dialog form[data-working="false"][data-dirty="false"]')), "draft copy UI settled");
   await page.key("Escape");
   await closed(page);
 

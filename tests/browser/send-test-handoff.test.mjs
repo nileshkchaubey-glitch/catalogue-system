@@ -30,11 +30,14 @@ test("zero Ready membership and synthetic TEST handoff on desktop and 390px touc
       await page.focus(el("input[name=password]")); await page.type(owner.password);
       await page.click(button("Sign in"));
       await waitFor(() => page.visible(button("New product")), "workspace");
+      await page.click(button("Help"));
+      await page.click(el(".test-tools-switch input"));
+      await page.key("Escape");
       await page.click(button("Send"));
       const eligibility = el('[aria-label="Selected collection eligibility"]');
       await waitFor(() => page.visible(eligibility), "eligibility summary");
       assert.match(await page.evaluate(eligibility + ".innerText"), /0 Ready sizes/);
-      assert.match(await page.evaluate(eligibility + ".innerText"), /1 missing a photo/);
+      assert.match(await page.evaluate(eligibility + ".innerText"), /1 size without photo/);
       const content = ".share-workflow form select";
       await select(content, "collection:Catering & Events");
       await waitFor(() => page.evaluate(eligibility + '.innerText.includes("No products in this collection")'), "empty collection");
@@ -51,7 +54,7 @@ test("zero Ready membership and synthetic TEST handoff on desktop and 390px touc
       assert.equal(await page.evaluate(exactMessage + ".value"), testCatalogueMessage);
       assert.doesNotMatch(await page.evaluate(el('[aria-label="TEST sample handoff"]') + ".innerText"), /Desktop fixture tray|₹/);
       await page.click(button("Simulate WhatsApp handoff"));
-      assert.match(await page.evaluate(el('[aria-label="TEST sample handoff"] [role=status]') + ".innerText"), /handoff simulated/);
+      assert.match(await page.evaluate(el('[aria-label="TEST sample handoff"] > p[role=status]') + ".innerText"), /handoff simulated/);
       assert.equal(app.shares.get(owner.id)?.length ?? 0, 0);
       assert.equal(await page.evaluate("document.documentElement.scrollWidth<=innerWidth"), true);
       await page.click(button("Customers"));
@@ -126,6 +129,9 @@ test("designated TEST confirmation, stale navigation and link recovery on deskto
     try {
       await signIn(page, owner);
       await interceptTabs(page);
+      await page.click(button("Help"));
+      await page.click(el(".test-tools-switch input"));
+      await page.key("Escape");
       await page.click(button("Send"));
       const eligibility = el('[aria-label="Selected collection eligibility"]');
       await waitFor(() => page.visible(eligibility), "eligibility summary");

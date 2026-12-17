@@ -1,222 +1,179 @@
-import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
-import { money } from "./model";
-import type { Product } from "./model";
-function image(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () =>
-      reject(Error("The photo could not load. Reopen the snapshot to retry."));
-    img.src = src;
-  });
+import { useEffect, useMemo, useState } from "react";
+import { Copy, Download, Image as Photo, Layers, MessageCircle, Share2, Tags } from "lucide-react";
+import { brandKey } from "../shared/brands.mjs";
+import { shareCardProducts, validBuyerContact } from "../shared/buyer-projection.mjs";
+import { cardMessage, renderSnapshot } from "./features/sharing/product-card";
+import type { Card, CardSize } from "./features/sharing/product-card";
+import type { Workspace } from "./model";
+import "./styles/product-card.css";
+
+const templates = [
+  { id: "product", label: "Product only", Icon: Photo },
+  { id: "price", label: "With price", Icon: Tags },
+  { id: "sizes", label: "Multiple sizes", Icon: Layers },
+] as const;
+type Template = typeof templates[number]["id"];
+type Media = { file: File; url: string };
+const sizeLimit = 6;
+
+function supportsImageSharing(file: File) {
+  try { return Boolean(typeof navigator.share === "function" && navigator.canShare?.({ files: [file] })); }
+  catch { return false; }
 }
-function lines(ctx: CanvasRenderingContext2D, value: string, width: number) {
-  const rows: string[] = [];
-  let row = "";
-  for (const word of value.split(/\s+/)) {
-    const candidate = row ? row + " " + word : word;
-    if (ctx.measureText(candidate).width <= width) {
-      row = candidate;
-      continue;
-    }
-    if (row) {
-      rows.push(row);
-      row = "";
-    }
-    for (const ch of word) {
-      if (row && ctx.measureText(row + ch).width > width) {
-        rows.push(row);
-        row = "";
-      }
-      row += ch;
-    }
-  }
-  if (row) rows.push(row);
-  return rows;
-}
-export async function renderSnapshot(p: Product, date: string, businessName: string): Promise<File> {
-  const [photo, logo] = await Promise.all([image(p.photo), image("/logo.png")]);
-  const c = document.createElement("canvas");
-  c.width = 1000;
-  const ctx = c.getContext("2d");
-  if (!ctx) throw Error("Snapshot creation is unavailable.");
-  ctx.font = "bold 48px Arial";
-  const name = lines(ctx, p.name, 870);
-  ctx.font = "32px Arial";
-  const details = lines(
-    ctx,
-    [p.brand, p.variant, p.category].filter(Boolean).join("  ·  "),
-    870,
-  );
-  c.height = 960 + name.length * 56 + details.length * 42;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, c.width, c.height);
-  function contain(
-    img: HTMLImageElement,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-  ) {
-    const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
-    const iw = img.naturalWidth * scale,
-      ih = img.naturalHeight * scale;
-    ctx!.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
-  }
-  contain(logo, 55, 28, 143, 82);
-  ctx.fillStyle = "#526164";
-  ctx.font = "27px Arial";
-  ctx.textAlign = "right";
-  ctx.fillText(date, 940, 77);
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#b63832";
-  ctx.fillRect(0, 133, 1000, 7);
-  contain(photo, 55, 165, 890, 510);
-  let y = 754;
-  ctx.fillStyle = "#253137";
-  ctx.font = "bold 48px Arial";
-  for (const line of name) {
-    ctx.fillText(line, 60, y);
-    y += 56;
-  }
-  ctx.font = "32px Arial";
-  ctx.fillStyle = "#556266";
-  for (const line of details) {
-    ctx.fillText(line, 60, y);
-    y += 42;
-  }
-  ctx.fillStyle = "#253137";
-  ctx.font = "bold 47px Arial";
-  ctx.fillText(money(p.rate) + " / " + p.unit.toLowerCase(), 60, y + 41);
-  ctx.fillStyle = "#eff3f1";
-  ctx.fillRect(0, c.height - 87, 1000, 87);
-  ctx.fillStyle = "#253137";
-  ctx.font = "27px Arial";
-  ctx.fillText(businessName, 60, c.height - 34, 880);
-  const blob = await new Promise<Blob>((ok, no) =>
-    c.toBlob(
-      (b) => (b ? ok(b) : no(Error("Could not create the snapshot."))),
-      "image/png",
-    ),
-  );
-  return new File(
-    [blob],
-    (businessName + "-" + p.name + "-" + ([p.brand,p.variant||p.unit].filter(Boolean).join("-")))
-      .replace(/[^a-z0-9-]+/gi, "-")
-      .slice(0, 110) + ".png",
-    { type: "image/png" },
-  );
-}
-type Media = { file: File; url: string; key: string };
-export function Snapshot({
-  products,
-  businessName,
-  initialProduct,
-}: {
-  products: Product[];
-  businessName: string;
-  initialProduct?: string;
-}) {
-  const eligible = products.filter((p) => p.ready && p.photo && p.rate);
-  const [id, P] = useState(initialProduct || eligible[0]?.id || ""),
-    [media, M] = useState<Media | null>(null),
-    [error, E] = useState(""),
-    [retry, R] = useState(0);
-  const product = eligible.find((p) => p.id === id);
-  const date = new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date());
-  const key = product
-    ? JSON.stringify([
-        product.id,
-        product.photo,
-        product.rate,
-        product.name,
-        product.variant,
-        product.brand,
-        product.category,
-        product.unit,
-        date,
-        businessName,
-      ])
-    : "";
+
+function CardPreview({ card, profileId }: { card: Card; profileId: string }) {
+  const [media, setMedia] = useState<Media | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const message = cardMessage(card);
   useEffect(() => {
-    let cancelled = false;
+    const job = new AbortController();
     let url = "";
-    M(null);
-    E("");
-    if (product)
-      renderSnapshot(product, date, businessName)
-        .then((file) => {
-          if (cancelled) return;
-          url = URL.createObjectURL(file);
-          M({ file, url, key });
-        })
-        .catch((e) => {
-          if (!cancelled) E((e as Error).message);
-        });
+    setFailed(false);
+    setMedia(null);
+    renderSnapshot(card, profileId, job.signal).then(file => {
+      if (job.signal.aborted) return;
+      url = URL.createObjectURL(file);
+      setMedia({ file, url });
+    }).catch(() => { if (!job.signal.aborted) setFailed(true); });
     return () => {
-      cancelled = true;
+      job.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [key, retry]);
-  const ready = media?.key === key ? media : null;
-  return (
-    <div className="draft snapshot">
-      <label>
-        Product and size
-        <select value={id} data-field-state={id?"filled":"missing"} onChange={(e) => P(e.target.value)}>
-          <option value="">Select a verified size</option>
-          {eligible.map((p) => (
-            <option value={p.id} key={p.id}>
-              {p.name}
-              {p.brand ? " · " + p.brand : ""}{p.variant ? " · " + p.variant : ""} · {money(p.rate)} /{" "}
-              {p.unit.toLowerCase()}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!eligible.length && (
-        <p>
-          Add a verified product photo and a selling rate to prepare a snapshot.
-        </p>
-      )}
-      {product && (
-        <>
-          {ready ? (
-            <img
-              className="card-preview"
-              alt={
-                "Snapshot of " + product.name + " with its price and details"
-              }
-              src={ready.url}
-            />
-          ) : (
-            !error && <p role="status">Preparing image…</p>
-          )}
-          {ready && (
-            <div className="card-actions">
-              <a className="secondary" href={ready.url} download={ready.file.name}>
-                <Download size={16} /> Download image
-              </a>
-            </div>
-          )}
-        </>
-      )}
-      {error && (
-        <p role="alert">
-          {error}{" "}
-          {!ready && (
-            <button className="link" onClick={() => R(retry + 1)}>
-              Retry
-            </button>
-          )}
-        </p>
-      )}
+  }, [card, profileId, retry]);
+
+  async function shareImage(file: File) {
+    setBusy(true);
+    setStatus("");
+    try {
+      await navigator.share({ files: [file] });
+      setStatus("Share menu closed. Check the receiving app for delivery.");
+    } catch (error) {
+      setStatus(error instanceof Error && error.name === "AbortError"
+        ? "Sharing cancelled." : "Could not share the image. Download it to attach it manually.");
+    } finally { setBusy(false); }
+  }
+  async function copyText() {
+    try { await navigator.clipboard.writeText(message); setStatus("Text copied."); }
+    catch { setStatus("Select the draft text and copy it manually."); }
+  }
+  const native = media && supportsImageSharing(media.file);
+  return <>
+    <div className="pc-image">
+      {media ? <img className="card-preview" src={media.url}
+        alt={"Snapshot of " + card.sizes[0].name + (card.prices ? " with selling prices" : " without prices")} />
+        : failed ? <p role="alert">Could not prepare the image. Check the saved photos and try again.{" "}
+          <button type="button" className="link" onClick={() => setRetry(n => n + 1)}>Retry</button></p>
+          : <p role="status">Preparing image…</p>}
     </div>
-  );
+    {media && <div className="pc-send">
+      <div className="pc-actions">
+        {native && <button type="button" className="primary" disabled={busy} onClick={() => void shareImage(media.file)}>
+          <Share2 size={16} aria-hidden="true" /> Share image</button>}
+        <a className={native ? "secondary" : "primary"} href={media.url} download={media.file.name}>
+          <Download size={16} aria-hidden="true" /> Download image</a>
+      </div>
+      <label>WhatsApp text draft
+        <textarea readOnly rows={Math.min(6, message.split("\n").length)} value={message} onFocus={event => event.target.select()} />
+      </label>
+      <div className="pc-actions">
+        <button type="button" className="secondary" onClick={() => void copyText()}>
+          <Copy size={16} aria-hidden="true" /> Copy text</button>
+        {message.length <= 1200 && <a className="pc-whatsapp" target="_blank" rel="noopener noreferrer"
+          href={"https://wa.me/?text=" + encodeURIComponent(message)}>
+          <MessageCircle size={16} aria-hidden="true" /> Open WhatsApp</a>}
+      </div>
+      <small>{message.length > 1200 ? "Copy this long draft into WhatsApp." : "WhatsApp opens with text only."} Attach the image separately. Choose a recipient who agreed to receive it.</small>
+      {status && <p role="status">{status}</p>}
+    </div>}
+  </>;
+}
+
+function optionLabel(p: CardSize) {
+  return [p.name, p.brand, p.variant, p.unit, p.category].filter(Boolean).join(" · ");
+}
+
+export function Snapshot({ workspace, businessName, profileId, initialProduct }: {
+  workspace: Workspace; businessName: string; profileId: string; initialProduct?: string;
+}) {
+  const eligible = useMemo(() => shareCardProducts(workspace), [workspace]);
+  const options = useMemo(() => {
+    const seen = new Map<string, number>();
+    return eligible.map(p => {
+      const label = optionLabel(p);
+      const count = (seen.get(label) ?? 0) + 1;
+      seen.set(label, count);
+      return <option value={p.id} key={p.id}>{label}{count > 1 ? " (" + count + ")" : ""}</option>;
+    });
+  }, [eligible]);
+  const [id, setId] = useState(initialProduct ?? eligible[0]?.id ?? "");
+  const [template, setTemplate] = useState<Template>("product");
+  const [extras, setExtras] = useState<string[]>([]);
+  const [includePrices, setIncludePrices] = useState(false);
+  const product = eligible.find(p => p.id === id);
+  const others = useMemo(() => !product ? [] : eligible.filter(p =>
+    p.id !== product.id && p.familyId === product.familyId && brandKey(p.brand) === brandKey(product.brand)
+  ), [eligible, product]);
+  const multi = template === "sizes";
+  const prices = template === "price" || (multi && includePrices);
+  const date = new Intl.DateTimeFormat("en-IN", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata",
+  }).format(new Date());
+  const card = useMemo<Card | undefined>(() => {
+    if (!product) return;
+    const sizes = [product, ...(multi ? others.filter(p => extras.includes(p.id)) : [])];
+    if (multi && (sizes.length < 2 || sizes.length !== extras.length + 1)) return;
+    return { sizes, prices, businessName, contact: validBuyerContact(workspace.buyerContact) ? workspace.buyerContact : undefined, date };
+  }, [product, multi, others, extras, prices, businessName, workspace.buyerContact, date]);
+
+  // Reset downloaded bytes, sharing and copy feedback on every content change.
+  const key = card && JSON.stringify([profileId, card]);
+  return <div className="snapshot pc-editor" data-variant-id={product?.id}>
+    <div className="pc-panel">
+      <div className="pc-settings">
+        <label>Product and size
+          <select value={product?.id ?? ""} onChange={e => {
+            setId(e.target.value); setTemplate("product"); setExtras([]); setIncludePrices(false);
+          }}>
+            <option value="">Select a Ready size</option>
+            {options}
+          </select>
+        </label>
+        {!product && <p role="status">{!eligible.length ? "A Ready size needs a buyer photo to make a card."
+          : "Choose a Ready size with a buyer photo."}</p>}
+        {product && <>
+          <div className="pc-templates" role="group" aria-label="Card template">
+            {templates.map(({ id: value, label, Icon }) => <button key={value} type="button"
+              aria-pressed={template === value} disabled={value === "sizes" && !others.length}
+              onClick={() => { if (template !== value) { setTemplate(value); setIncludePrices(false); } }}>
+              <Icon size={20} aria-hidden="true" />{label}
+            </button>)}
+          </div>
+          {multi && <>
+            <div role="group" aria-label="Choose sizes" className="pc-sizes">
+              <strong>{product.brand || product.name} · {1 + extras.length} of {sizeLimit} slots</strong>
+              <div>
+                <span>{product.variant || product.unit}</span>
+                {others.map(p => <button type="button" key={p.id}
+                  aria-pressed={extras.includes(p.id)} disabled={!extras.includes(p.id) && extras.length >= sizeLimit - 1}
+                  onClick={() => setExtras(prev => prev.includes(p.id) ? prev.filter(other => other !== p.id) : [...prev, p.id])}>
+                  {p.variant || p.unit}
+                </button>)}
+              </div>
+            </div>
+            <label className="pc-prices"><input type="checkbox" checked={includePrices}
+              onChange={e => setIncludePrices(e.target.checked)} /> Show approved selling rates</label>
+          </>}
+          <small className="pc-note" data-priced={prices}>
+            {prices ? "Approved selling rates only. Other sizes show “Ask for quote”." : "No prices on the image or in the text."}
+            {!others.length && " Multiple sizes need another Ready size of this product and brand with a buyer photo."}
+          </small>
+        </>}
+      </div>
+      {card ? <CardPreview key={key} card={card} profileId={profileId} />
+        : multi && product && <div className="pc-image"><p role="status">Choose another size to preview the card.</p></div>}
+    </div>
+  </div>;
 }
