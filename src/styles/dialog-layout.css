@@ -67,11 +67,11 @@
     position: absolute;
     opacity: .58;
   }
-  .dialog-resize-width { inset: 22px 0 9px auto; width: 10px; cursor: ew-resize; }
+  .dialog-resize-width { inset: 26px 0 9px auto; width: 10px; cursor: ew-resize; }
   .dialog-resize-width::before { inset: 2px 3px; border-inline-end: 2px solid; }
   .dialog-resize-height { inset: 0 auto auto calc(50% - 24px); width: 48px; height: 10px; cursor: ns-resize; }
   .dialog-resize-height::before { inset: 3px 2px; border-top: 2px solid; }
-  .dialog-resize-corner { inset: 0 0 auto auto; width: 20px; height: 20px; cursor: nesw-resize; }
+  .dialog-resize-corner { inset: 0 0 auto auto; width: 24px; height: 24px; cursor: nesw-resize; }
   .dialog-resize-corner::before { inset: 4px; border-top: 2px solid; border-inline-end: 2px solid; border-start-end-radius: 3px; }
   .dialog-resize-corner:focus-visible { outline-offset: -2px; }
   :is(.dialog-resize-width, .dialog-resize-height, .dialog-resize-corner):is(:hover, :active, :focus-visible)::before { opacity: 1; }

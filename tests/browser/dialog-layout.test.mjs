@@ -90,6 +90,7 @@ test("Desktop dialog presets and drag/keyboard resizing preserve input, modal ne
   assert.equal(await page.evaluate(`${name}.selectionStart`), cursorBeforeDrag);
 
   const corner = element("dialog[open] .dialog-resize-corner");
+  assert.ok(await page.evaluate(corner + ".getBoundingClientRect().width >= 24 && " + corner + ".getBoundingClientRect().height >= 24"), "resize handle is at least 24 CSS pixels");
   await page.drag(corner, `(() => { const bounds = ${corner}.getBoundingClientRect(); return {
     getBoundingClientRect: () => ({ x: bounds.x - 20, y: bounds.y + 40, width: bounds.width, height: bounds.height })
   }; })()`);
