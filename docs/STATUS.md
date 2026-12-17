@@ -1,9 +1,9 @@
 # Status
 
-**Live:** Worker 28 (0dd12bcb-de46-4959-8d0e-139aa1549efa), released 17 Dec 2026, 21:41 IST from be6d91d (PR #20); 100% traffic.
-**Rollback:** Worker 27 (c423de0b-36a0-43af-b5af-74607623cfa9), code only. No database migration.
+**Live:** Worker 29 (ba71d709-13b9-45f6-9c3a-45a4426a4143), released 17 Dec 2026, 22:12 IST from 4b164c0 (PR #21); 100% traffic.
+**Rollback:** Worker 28 (0dd12bcb-de46-4959-8d0e-139aa1549efa), code only. No database migration.
 **Task list:** GitHub issue #14.
-**Released source:** be6d91d on GitHub main; later documentation-only commits do not change the deployed build. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
+**Released source:** 4b164c0 on GitHub main; later documentation-only commits do not change the deployed build. Dell primary checkout `C:\dev\Catalogue-Studio\catalogue-system`; old unsaved Dell work is in `C:\dev\Catalogue-Studio\backup-2026-12-12.zip`.
 
 ## Live features
 - Sign-in, private Supabase data and photos, quotations with history.
@@ -72,10 +72,13 @@ Optional AI provider extraction (AWS Bedrock, Gemini, OpenAI APIs) — never con
 - Pending: signed-in live workspace/product count and physical phone Back/camera/native sharing/WhatsApp/print checks. The browser connection was unavailable. No live customer data was edited.
 - Build warning: some minified JavaScript chunks exceed 500 kB. No build failure. Track optimization separately if needed.
 
-## Security dependency candidate (17 Dec 2026; not released)
+## Security dependency release (Worker 29, 17 Dec 2026)
 - Branch fix/security-dependencies-20261217, based on 07b0de5. Vite 8.4.4 and Wrangler 4.175.0 replace the vulnerable development toolchain; no application runtime dependency or database change.
 - All 35 open Dependabot alert ranges checked against the candidate lockfile; none matched. Clean install and both full and production-only npm audits reported zero known vulnerabilities.
 - Dell: 177/177 unit tests, hosted build/typecheck, 14/14 focused browser and packaged Worker checks, configured local dev smoke (root 200, anonymous workspace 401), and Wrangler production dry-run passed.
 - Miniflare 5 compatibility required the supported v4 options converter in the browser and real database test harnesses. Initial browser failures resolved; real database integration suite not rerun (test harness syntax checked).
 - Local dev without synthetic bindings returned 503 for the protected API as expected for missing configuration; configured retry passed. npm reported deprecated transitive node-domexception. No production changes or alert dismissals.
-- Next: owner review and approval for merge/release; verify default-branch alert closure after merge. Existing Worker 28 remains live.
+- Owner approved PR #21 merge and deployment. GitHub merged 0bce8b8 as 4b164c0; Dell main synchronized and the merged tree matched the tested candidate.
+- Final main clean install, 177/177 unit tests, hosted build/typecheck, 14/14 focused Chromium/packaged Worker checks and full/production npm audits passed. GitHub CodeQL passed (CodeRabbit skipped). Actual Dependabot API: 0 open, all 35 original alert IDs fixed, not dismissed.
+- Cloudflare confirmed Worker 29 at 100% traffic; root HTTP 200, four HTML-referenced JS/CSS SHA-256 hashes match the Dell build, anonymous workspace HTTP 401. No production data writes or database changes.
+- Existing signed-in app tab showed Products/Recent without a load error, but its bundle version was not verifiable without a refresh; signed-in Worker 29 product-count smoke and physical device checks remain pending. Full real Supabase integration suite was not rerun. npm emitted a transitive deprecation/install-script approval warning and the bundler emitted nonfatal module-directive warnings; tested build and runtime passed.
