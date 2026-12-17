@@ -1,3 +1,4 @@
+import { SizePhotoRun, type PhotoRun, type AfterSave } from "./features/product-entry/SizePhotoRun";
 import { labels } from "./labels";
 import { aboveMrp } from "../shared/mrp.mjs";
 import { Gallery } from "./gallery";
@@ -8,7 +9,6 @@ import { EntryPreview, VariantImage } from "./features/product-entry/EntryPrevie
 import { SizePhotoControl } from "./features/product-entry/SizePhotoControl";
 import { isPrivatePhoto, SavedPhotoEdit } from "./features/product-entry/SavedPhotoEdit";
 import { usePendingSizePhotos } from "./features/product-entry/pending-size-photos";
-import { useEditorBack } from "./features/product-entry/use-editor-back";
 import { BrandGallery } from "./features/product-entry/BrandGallery";
 import { effectiveMedia } from "../shared/brands.mjs";
 import { confirmAction } from "./confirm";
@@ -26,6 +26,7 @@ import type { Family, Variant, Workspace } from "./model";
 import { sellingUnits } from "../shared/units.mjs";
 import { firstPickableCategory, legacyCategoryHint, pickableCategories } from "./features/taxonomy/master-labels";
 import { needsReadyReview, readyMissing } from "../shared/ready-gate.mjs";
+import { WorkbenchContext, useVariantStrip } from "./features/product-entry/WorkbenchContext";
 
 function newVariant(unit = "Piece"): Variant {
   return {
@@ -53,7 +54,7 @@ export function FamilyForm({
   selectedCollection,
   profileId,
   cancel,
-  saveDraft,
+  saveDraft, photoRun, skipProduct,
   onSave,
 }: {
   formRef: Ref<HTMLFormElement>;
@@ -69,8 +70,9 @@ export function FamilyForm({
   selectedCollection?: string;
   profileId: string;
   cancel: () => void;
-  saveDraft: Ref<() => void>;
-  onSave: (f: Family, tree: Workspace["departments"], groups: string[], order: string[]) => Promise<void>;
+  photoRun?: PhotoRun; skipProduct?: () => void;
+  saveDraft: Ref<(after?:AfterSave) => void>;
+  onSave: (f: Family, tree: Workspace["departments"], groups: string[], order: string[], after?:AfterSave) => Promise<void>;
 }) {
   const [original] = useState(() => ({ family: copy ? undefined : initial, tree, groups: initialGroups }));
   const [f, set] = useState<Family>(
@@ -102,6 +104,7 @@ export function FamilyForm({
   const v = f.variants.find((x) => x.id === active) || f.variants[0];
   const [copiedVariantIds, setCopiedVariantIds] = useState<string[]>([]);
   const variantIndex = f.variants.findIndex(item => item.id === v.id);
+  const strip = useVariantStrip(v.id, variantIndex);
   const copiedVariant = copy || copiedVariantIds.includes(v.id);
   const savedVariant = original.family?.variants.some(item => item.id === v.id);
   const photos = usePendingSizePhotos(profileId);
@@ -122,7 +125,6 @@ export function FamilyForm({
     (!!adding && !!(newName || firstCategory)) ||
     JSON.stringify(f) !== JSON.stringify(original.family);
 
-  useEditorBack(dirty, cancel);
 
   function create() {
     taxonomyFeedback.revealAll();
@@ -196,8 +198,9 @@ export function FamilyForm({
   }
   const setBrandPhotos = (brandImages: Family["brandImages"]) => set(old => updateFamilyPhotos(old, { ...old, brandImages }));
   const saving = useRef(false);
-  useImperativeHandle(saveDraft, () => () => void submit(true));
-  async function submit(asDraft = false) {
+  useImperativeHandle(saveDraft, () => after => void submit(true, after));
+  async function submit(asDraft = false, after?:AfterSave) {
+    if (photoRun && !photos.files.size) return E("Choose a photo first.");
     if (busy || saving.current) return;
     if (photos.checks.size) return E("Wait for the photo check to finish, then save.");
     feedback.revealAll();
@@ -212,8 +215,8 @@ export function FamilyForm({
     if (blocked) { select(blocked.id); return E("Before marking " + (blocked.variant || "this size") + " Ready, add: " + readyMissing(next, blocked).join(", ") + "."); }
     const result = prepareFamily(next, original.family, new Date().toISOString());
     if ("error" in result) {
-      if (result.variantId) select(result.variantId);
-      return E(result.error);
+      if (!photoRun && result.variantId) select(result.variantId);
+      return E(photoRun ? result.error + " Review this product in Edit product." : result.error);
     }
     E("");
     saving.current = true;
@@ -222,9 +225,14 @@ export function FamilyForm({
       // dialog focus restoration can return keyboard users to the editor.
       if (!asDraft && !await confirmAction("Save product \"" + result.family.name + "\"?")) return;
       B(true);
-      await photos.upload(result.family);
-      await onSave(result.family, departments, groups, departmentOrder);
-      photos.committed(result.family);
+      // A photo-only pass must never normalize prices, history or unrelated sizes.
+      const saved = photoRun ? {...f, variants:f.variants.map(item => {
+        const staged = photos.files.get(item.id);
+        return staged ? {...item, overridePhoto:staged.photo, ready:false} : item;
+      })} : result.family;
+      await photos.upload(saved);
+      await onSave(saved, departments, groups, departmentOrder, after);
+      photos.committed(saved);
       setSavedHere(true);
     } catch (e) {
       E((e as Error).message + (photos.files.size ? " Photos not saved. Review and retry Save." : ""));
@@ -233,6 +241,9 @@ export function FamilyForm({
       B(false);
     }
   }
+  if (photoRun && skipProduct) return <SizePhotoRun run={photoRun} family={f} variant={v} department={department}
+    formRef={formRef} select={select} photos={photos} busy={busy} error={error} skip={skipProduct}
+    save={()=>void submit(true,{advance:true})}/>;
   return (
     <form className="entry-workspace family-entry-workspace" ref={formRef} noValidate onSubmit={event => event.preventDefault()} data-dirty={dirty} data-working={busy}
       onKeyDown={(event) => {
@@ -248,8 +259,9 @@ export function FamilyForm({
       <fieldset disabled={busy} className="fields">
         <div className="entry-top"><section className="sizebox product-details" tabIndex={-1} aria-label="Basic product information">
           <h3 className="entry-title"><Package size={18} aria-hidden="true" />Product details</h3>
-          <label>
-            Product name
+          <WorkbenchContext department={department} category={f.category} />
+          <label className="workbench-name">
+            <span>Product name</span>
             <input
               maxLength={100}
               data-dialog-focus={readyVariantId || variantId ? undefined : ""}
@@ -353,7 +365,7 @@ export function FamilyForm({
           </header>
           {!readyVariantId && <p className="muted">{labels.readiness.visibility}</p>}
           {f.variants.length > 1 && (
-            <div className="variant-picker pills" aria-label="Choose variant to edit">
+            <div className="variant-picker pills" aria-label="Choose variant to edit" {...strip}>
               {f.variants.map((item, i) => (
                 <button
                   type="button"
@@ -361,7 +373,7 @@ export function FamilyForm({
                   key={item.id}
                   onClick={() => chooseVariant(item.id)}
                 >
-                  <VariantImage product={f} variant={item} pending={photos.files.get(item.id)?.url}/><span className="variant-picker-info"><b>{[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small>{item.unit} · {item.rate?money(item.rate):"Rate pending"}</small>{photos.files.has(item.id) && <small className="size-pending">Not saved</small>}<small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
+                  <VariantImage product={f} variant={item} pending={photos.files.get(item.id)?.url}/><span className="variant-picker-info"><b>{[item.brand,item.variant || "Size " + (i + 1)].filter(Boolean).join(" · ")}</b><small>{item.unit} · {item.rate?money(item.rate):item.askForQuote?"Ask for quote":"Rate pending"}</small>{photos.files.has(item.id) && <small className="size-pending">Not saved</small>}<small className="variant-status" data-ready={item.ready}>{item.ready?"Ready":"Draft"}</small></span>
                 </button>
               ))}
             </div>
@@ -509,8 +521,8 @@ export function FamilyForm({
       </fieldset>
       {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
         stage={image => photos.stage(editingPhoto.id, new File([image], "adjusted.jpg", {type:"image/jpeg"}), true)}/>}
-      {error && <p role="alert">{error}</p>}
       <footer className="entry-savebar">
+        {error && <p className="entry-save-error" role="alert">{error}</p>}
         <small>{f.variants.length} {f.variants.length===1?"variant":"variants"} · {f.variants.filter(item=>item.ready).length} ready</small>
         <button
           type="button"

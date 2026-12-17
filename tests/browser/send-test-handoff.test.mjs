@@ -174,6 +174,7 @@ test("designated TEST confirmation, stale navigation and link recovery on deskto
         revision: app.testLinks.get(owner.id).revision, ...localReview };
       assert.equal(await requestTest(guest, otherOwnerAction), 404);
       await guest.click(button("Sign out"));
+      await guest.click(button("Confirm"));
       await waitFor(() => guest.visible(button("Sign in")), "guest context signed out again");
 
       await page.click(whatsapp);

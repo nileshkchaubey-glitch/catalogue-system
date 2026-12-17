@@ -241,6 +241,7 @@ test("desktop onboarding derives all four steps and prepares a valid unsent cust
   await page.click(button("Revoke link", "dialog"));
   await page.click(button("Confirm", "dialog"));
   await waitFor(() => page.visible(text("Link revoked.")), "revocation acknowledged");
+  await waitFor(() => page.visible(element("dialog .buyer-shares[data-working=false]")), "revocation refresh finished");
   await page.key("Escape");
   await closed(page);
   assert.equal(await page.visible(element(guide)), false, "revocation keeps the guide complete");
@@ -431,6 +432,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
 
   // Use the other synthetic owner, whose fixture already contains a Ready size.
   await page.click(button("Sign out", ".top"));
+  await page.click(button("Confirm"));
   await waitFor(() => page.visible(button("Sign in")), "sign-out response and sign-in form");
   await signIn(page, owners.desktop);
   const workspace = app.rows.get(owners.desktop.id).document;
@@ -500,6 +502,7 @@ test("touch layout, unavailable share history, More, Help, and manual clipboard 
   await waitFor(() => page.visible(text("Link marked as sent")), "explicit send event acknowledged");
   assert.ok(replacement.sentAt);
   await page.click(button("Sign out", ".top"));
+  await page.click(button("Confirm"));
   await waitFor(() => page.visible(button("Sign in")), "sign-out response and sign-in form");
   await signIn(page, fixtureOwner);
   await page.click(button("Send", ".rail"));

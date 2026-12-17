@@ -1,3 +1,4 @@
+import { validPrice } from "../../../shared/quote-pricing.mjs";
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 import { needsReadyReview } from "../../../shared/ready-gate.mjs";
 
@@ -9,9 +10,13 @@ export function brandView(family, brand) {
   return {...family, variants};
 }
 
+export function needsRate(variant) {
+  return !variant.askForQuote && !validPrice(variant.rate);
+}
+
 export function hasIssue(family, issue) {
   if (issue === "draft") return family.variants.some(v => !v.ready);
-  if (issue === "missing-rate") return family.variants.some(v => !v.rate);
+  if (issue === "missing-rate") return family.variants.some(needsRate);
   if (issue === "missing-photo") return family.variants.some(v => !effectiveMedia(family, v).photo);
   if (issue === "review") return family.variants.some(v => needsReadyReview(family, v) || !v.ready && !!effectiveMedia(family, v).photo);
   return true;
@@ -32,7 +37,8 @@ export function rateSummary(family, field = "rate") {
   for (const variant of family.variants) {
     const price = variant[field];
     if (typeof price !== "string" || !/^\d{1,8}(?:\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
-      missing++; continue;
+      if (field !== "rate" || !variant.askForQuote) missing++;
+      continue;
     }
     const range = groups.get(variant.unit);
     if (range) {

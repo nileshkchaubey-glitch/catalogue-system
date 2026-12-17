@@ -1,3 +1,4 @@
+import { useBackLayer } from "./workspace-history";
 import { labels } from "./labels";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
@@ -78,6 +79,7 @@ export function Dialog({
 }) {
   const localRef = useRef<HTMLDialogElement>(null);
   const ref = dialogRef ?? localRef;
+  useBackLayer(true, back ?? close);
   const cancelRef = useRef(back ?? close);
   useLayoutEffect(() => { cancelRef.current = back ?? close; });
   useLayoutEffect(() => {
@@ -131,11 +133,37 @@ export function Dialog({
 }
 type MenuAction = { group?: string; label: string; run: () => void; disabled?: boolean; danger?: boolean };
 
+export function placeMenu(button: HTMLElement, panel: HTMLElement) {
+  // Always measure from the trigger again when the viewport changes.
+  panel.style.translate = "";
+  panel.style.maxHeight = "";
+  const bounds = button.getBoundingClientRect();
+  const dialog = button.closest("dialog")?.getBoundingClientRect();
+  const navigation = document.querySelector<HTMLElement>(".rail nav");
+  const railTop = !dialog && navigation && getComputedStyle(navigation).position === "fixed"
+    ? navigation.getBoundingClientRect().top : Infinity;
+  const viewportTop = window.visualViewport?.offsetTop ?? 0;
+  const viewportBottom = viewportTop + (window.visualViewport?.height ?? innerHeight);
+  const below = Math.min(viewportBottom, dialog?.bottom ?? Infinity, railTop) - bounds.bottom - 8;
+  const above = bounds.top - Math.max(viewportTop, dialog?.top ?? 0) - 8;
+  const upwards = below < panel.offsetHeight && above > below;
+  const viewportLeft = window.visualViewport?.offsetLeft ?? 0;
+  const left = Math.max(viewportLeft, dialog?.left ?? 0) + 8;
+  const right = Math.min(viewportLeft + (window.visualViewport?.width ?? innerWidth), dialog?.right ?? Infinity) - 8;
+  panel.style.maxWidth = `${Math.max(44, right - left)}px`;
+  const menuBounds = panel.getBoundingClientRect();
+  const offset = menuBounds.left < left ? left - menuBounds.left : Math.min(0, right - menuBounds.right);
+  panel.style.translate = `${offset}px`;
+  panel.dataset.placement = upwards ? "above" : "below";
+  panel.style.maxHeight = `${Math.max(44, upwards ? above : below)}px`;
+}
+
 export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; name?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  useBackLayer(open, () => close(true));
   const initialItem = useRef(0);
   const menuId = useId();
   const items = () => Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:enabled") ?? []);
@@ -149,28 +177,17 @@ export function MoreMenu({ actions, name, compact }: { actions: MenuAction[]; na
     const panel = menu.current;
     const button = trigger.current;
     if (!open || !panel || !button) return;
-    const bounds = button.getBoundingClientRect();
-    const dialog = button.closest("dialog")?.getBoundingClientRect();
-    const navigation = document.querySelector<HTMLElement>(".rail nav");
-    const railTop = !dialog && navigation && getComputedStyle(navigation).position === "fixed"
-      ? navigation.getBoundingClientRect().top : Infinity;
-    const viewportTop = window.visualViewport?.offsetTop ?? 0;
-    const viewportBottom = viewportTop + (window.visualViewport?.height ?? innerHeight);
-    const below = Math.min(viewportBottom, dialog?.bottom ?? Infinity, railTop) - bounds.bottom - 8;
-    const above = bounds.top - Math.max(viewportTop, dialog?.top ?? 0) - 8;
-    const upwards = below < panel.offsetHeight && above > below;
-    const viewportLeft = window.visualViewport?.offsetLeft ?? 0;
-    const left = Math.max(viewportLeft, dialog?.left ?? 0) + 8;
-    const right = Math.min(viewportLeft + (window.visualViewport?.width ?? innerWidth), dialog?.right ?? Infinity) - 8;
-    panel.style.maxWidth = `${Math.max(44, right - left)}px`;
-    const menuBounds = panel.getBoundingClientRect();
-    const offset = menuBounds.left < left ? left - menuBounds.left : Math.min(0, right - menuBounds.right);
-    panel.style.translate = `${offset}px`;
-    panel.dataset.placement = upwards ? "above" : "below";
-    panel.style.maxHeight = `${Math.max(44, upwards ? above : below)}px`;
+    const place = () => placeMenu(button, panel);
+    place();
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
     const first = items().at(initialItem.current);
     first?.focus({ preventScroll: true });
     if (first && initialItem.current === -1) panel.scrollTop = panel.scrollHeight;
+    return () => {
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+    };
   }, [open]);
 
   useEffect(() => {

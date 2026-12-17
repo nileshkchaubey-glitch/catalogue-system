@@ -14,7 +14,7 @@ for (const width of [1366,390,320]) test("all product sheet at "+width,{timeout:
  doc().families.push({...structuredClone(f),id:"tissue",name:"Tissue",photo:"",variants:[{...f.variants[0],id:"var-three",variant:"Small",ready:false}]});
  const page=await browser.newPage(app.origin,{width,height:width>800?900:820,mobile:width<=800});
  const click=name=>page.click(button(name));
- const count=n=>waitFor(()=>page.evaluate("document.querySelectorAll('.pg tbody tr').length==="+n),"rows "+n);
+ const count=n=>waitFor(()=>page.evaluate("document.querySelectorAll('.pg tbody tr[data-selected]').length==="+n),"rows "+n);
  const fill=async(selector,value)=>{await page.focus(el(selector));await page.key("KeyA",2);await page.type(value)};
  const save=async()=>{await page.key("KeyS",2);await click("Confirm");await waitFor(()=>page.evaluate("!document.querySelector('.pg [data-edited=true]')"),"saved sheet")};
  try{
@@ -63,7 +63,7 @@ for (const width of [1366,390,320]) test("all product sheet at "+width,{timeout:
   }
   await click("Add product");await count(4);
   await fill(".pg tbody input[data-name]","New cup");
-  await page.evaluate(`[...document.querySelectorAll(".pg tbody tr:first-child select")].forEach(s=>{s.selectedIndex=1;s.dispatchEvent(new Event("change",{bubbles:true}))})`);
+  await page.evaluate(`[...document.querySelector(".pg tbody tr[data-selected]").querySelectorAll("select")].forEach(s=>{s.selectedIndex=1;s.dispatchEvent(new Event("change",{bubbles:true}))})`);
   await save();assert.ok(doc().families.some(p=>p.name==="New cup"&&!p.variants[0].ready));
   assert.deepEqual(page.errors,[]);assert.deepEqual(page.outside,[]);
  }finally{await page.close()}

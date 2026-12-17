@@ -1,3 +1,5 @@
+import type { PhotoTarget } from "../product-entry/SizePhotoRun";
+import { useBackLayer } from "../../workspace-history";
 import { CollectionNames } from "./CollectionNames";
 import { brandKey, effectiveMedia } from "../../../shared/brands.mjs";
 import { useState, useRef, useLayoutEffect, useMemo, useEffect, useId } from "react";
@@ -17,9 +19,10 @@ import { brandView, hasIssue, matchingSizes, catalogueView, collectionTiles, pro
 import type { CatalogueFilters, CatalogueReadiness } from "./view.mjs";
 
 type Props = {
-  workspace: Workspace; loaded: boolean; initialBoard?:boolean; mode: "products" | "collections";
+  workspace: Workspace; loaded: boolean; view: "grid" | "list" | "board"; setView: (mode: "grid" | "list" | "board") => void; mode: "products" | "collections";
   filters: CatalogueFilters; changeFilters: (filters: CatalogueFilters) => void;
   query: string; setQuery: (value: string) => void; searchRef: Ref<HTMLInputElement>;
+  addPhotos: (targets:PhotoTarget[]) => void;
   edit: (family: Family, variantId?: string) => void;
   review: (family: Family, readyVariantId: string) => void;
   snapshot: (variantId: string) => void;
@@ -37,23 +40,35 @@ function Rates({family}: {family: Family}) {
     {summary.ranges.length ? summary.ranges.map(range => <div key={range.unit}>
       <strong>{money(range.low)}{Number(range.low) !== Number(range.high) ? " – " + money(range.high) : ""}</strong>
       <small> / {range.unit}</small>
-    </div>) : <small data-tone="missing">Rate pending</small>}
+    </div>) : summary.missing || !family.variants.length ? <small data-tone="missing">Rate pending</small> : <small>Ask for quote</small>}
     {mrp.ranges.map(range=><small key={"mrp-"+range.unit}>MRP {money(range.low)}{Number(range.low)!==Number(range.high)?" – "+money(range.high):""} / {range.unit}</small>)}
     {summary.missing > 0 && summary.ranges.length > 0 && <small data-tone="missing">{summary.missing} {summary.missing === 1 ? "rate" : "rates"} pending</small>}
   </div>;
 }
-export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters, changeFilters, query, setQuery, searchRef, edit, review, snapshot, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection, duplicateCollection, editCollectionDraft}: Props) {
-  const [view, setView] = useState<"grid" | "list" | "board">(initialBoard ? "board" : "list");
+export function CatalogueBrowser({workspace, loaded, view, setView, mode, filters, changeFilters, query, setQuery, searchRef, addPhotos, edit, review, snapshot, productActions, rates, bulkRates, newProduct, createCollection, manageCollection, openCollection, duplicateCollection, editCollectionDraft}: Props) {
   const [expanded, setExpanded] = useState<string>();
   const cards = useShareCards(workspace);
   const [showFilters, setShowFilters] = useState(false);
   const filterPanel = useId();
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  function hideFilters() {
+    setShowFilters(false);
+    filterTrigger.current?.focus();
+  }
+  useBackLayer(showFilters && mode === "products", hideFilters);
+  useEffect(() => {
+    if (mode !== "products") setShowFilters(false);
+  }, [mode]);
   const boardRef=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{if(view==="board"&&loaded&&mode==="products") boardRef.current?.scrollIntoView({block:"start",behavior:"instant"})},[view,loaded,mode]);
   const items = useMemo(() => mode === "products" ? catalogueView(workspace, {...filters, query, issue:""}) : [], [mode, workspace, filters, query]);
   const issue = filters.issue;
   const visible = useMemo(() => filters.brand ? items.map(f => brandView(f, filters.brand)) : items, [items, filters.brand]);
   const families = useMemo(() => issue ? items.filter((_, i) => hasIssue(visible[i], issue)) : items, [items, visible, issue]);
+  useBackLayer(mode === "products" && view !== "board" && !!expanded && families.some(f => f.id === expanded), () => {
+    boardRef.current?.querySelector<HTMLButtonElement>('.size-disclosure[aria-expanded=true]')?.focus();
+    setExpanded(undefined);
+  });
   const [page, setPage] = useState({ key: "", limit: 48 });
   const filterKey = JSON.stringify({...filters, query});
   const limit = page.key === filterKey ? page.limit : 48;
@@ -88,6 +103,9 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
   const searchSizes = (shown: Family) => searchWords.length
     ? matchingSizes(shown, departmentOf(workspace.departments, shown.category), searchWords)
     : shown.variants;
+  const photoTargets = filters.issue === "missing-photo" ? (active.length ? active : families).map(f => ({
+    familyId:f.id, ids:searchSizes(brandView(f,filters.brand)).filter(v=>!effectiveMedia(f,v).photo).map(v=>v.id)
+  })).filter(target=>target.ids.length) : [];
   const tiles = allTiles.filter(tile => tile.name.toLowerCase().includes(search));
   const draftTiles = workspace.collectionDrafts?.filter(draft => draft.name.toLowerCase().includes(search)) ?? [];
   const departments = departmentNames(workspace.departments, workspace.departmentOrder);
@@ -114,11 +132,12 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
         <div className="searchpad">
           <div className="search"><Search size={17} aria-hidden="true" /><input type="search" ref={searchRef} aria-label={mode === "products" ? "Search products" : "Search collections"} placeholder={mode === "products" ? "Name, brand, size or SKU" : "Search collections"} value={query} onChange={event => setQuery(event.target.value)} /></div>
         </div>
-        {mode === "products" && <button type="button" className="secondary" aria-expanded={showFilters} aria-controls={filterPanel}
+        {mode === "products" && <button type="button" className="secondary" ref={filterTrigger} aria-expanded={showFilters} aria-controls={filterPanel}
           onClick={() => setShowFilters(open => !open)}><SlidersHorizontal size={16} aria-hidden="true" /> Filters{filterCount ? " (" + filterCount + ")" : ""}</button>}
       </div>
       {mode === "products" ? <>
-        <div className="catalogue-filters" id={filterPanel} hidden={!showFilters}>
+        <div className="catalogue-filters" id={filterPanel} hidden={!showFilters}
+          onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) hideFilters(); }}>
           <label>Department<select aria-label="Filter by department" value={filters.department ?? ""} onChange={event => changeFilters({...filters, department:event.target.value, category:""})}><option value="">All departments</option>{departments.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Category<select aria-label="Filter by category" value={filters.category ?? ""} onChange={event => changeFilters({...filters,category:event.target.value})}><option value="">All categories</option>{categories.map(name => <option key={name}>{name}</option>)}</select></label>
           <label>Brand<select aria-label="Filter by brand" value={filters.brand??""} onChange={event=>changeFilters({...filters,brand:event.target.value})}><option value="">All brands</option><option value=":unbranded">Unbranded</option>{[...brands].sort((a,b)=>a[1].localeCompare(b[1])).map(([key,name])=><option key={key} value={"brand:"+key}>{name}</option>)}</select></label>
@@ -150,6 +169,10 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
           {draftTiles.length > 0 && " · " + draftTiles.length + (draftTiles.length === 1 ? " private draft" : " private drafts")}</small><button type="button" className="secondary" disabled={!loaded} onClick={() => createCollection()}>Create collection</button></div>}
     </div>
     {!loaded ? <p className="catalogue-loading" role="status">Loading catalogue…</p> : mode === "products" ? <>
+      {photoTargets.length>0 && <div className="run-start">
+        <span>{photoTargets.length} {active.length?"selected ":""}{photoTargets.length===1?"product":"products"} · {photoTargets.reduce((count,item)=>count+item.ids.length,0)} missing</span>
+        <button type="button" className="primary" onClick={()=>addPhotos(photoTargets)}><ImageIcon size={16} aria-hidden="true"/>Add size photos</button>
+      </div>}
       {!!active.length&&<section className="catalogue-bulk" data-has-selection={active.length>0} aria-label="Product selection actions">
         <div className="board-bulk">
           <strong aria-live="polite">{active.length} selected</strong>
@@ -206,17 +229,17 @@ export function CatalogueBrowser({workspace, loaded, initialBoard, mode, filters
         })}
       </div>{families.length > limit && <button type="button" className="secondary catalogue-more-products" onClick={() => { nextProductIndex.current = limit; setPage({ key: filterKey, limit: limit + 48 }); }}>Show more products</button>}</> : <div className="empty panel"><Package size={36} aria-hidden="true" /><p>{workspace.families.length ? "No products match these filters." : labels.empty.products}</p>
         <button type="button" className="secondary" onClick={workspace.families.length ? clear : newProduct}>{workspace.families.length ? "Clear filters" : labels.empty.addProduct}</button></div>}
-    </> : tiles.length || draftTiles.length ? <div className="catalogue-collections">{tiles.map((tile, index) => {
-      const description = `${filterPanel}-collection-${index}`;
+    </> : tiles.length || draftTiles.length ? <div className="catalogue-collections">{tiles.map(tile => {
+
       const status = masterEntryStatus(workspace.departments, "collection", tile.name);
       return <article key={tile.name} className="collection-tile panel">
-      <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-label={"Open collection " + tile.name} aria-describedby={description}>
+      <button type="button" className="collection-open" onClick={() => openCollection(tile.name)} aria-description="Open collection">
         <span className="collection-thumb" aria-hidden="true">
           {tile.photo ? <img src={tile.photo} alt="" loading="lazy"/> : <ImageIcon size={18}/>}
         </span>
         <span>
           <b>{tile.name}</b>
-          <small id={description}>{tile.count ? `${tile.count} ${tile.count === 1 ? "product" : "products"} · ${tile.ready} Ready ${tile.ready === 1 ? "size" : "sizes"}` : "Empty"}
+          <small>{tile.count ? `${tile.count} ${tile.count === 1 ? "product" : "products"} · ${tile.ready} Ready ${tile.ready === 1 ? "size" : "sizes"}` : "Empty"}
             {status && ` · ${status}`}
           </small>
         </span>

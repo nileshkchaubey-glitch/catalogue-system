@@ -19,7 +19,7 @@ test("paste multiple products then review and confirm a bulk price change", {tim
  await page.click(button("Catalogue Excel"));
  await waitFor(()=>page.visible(dialog),"excel dialog");
  await page.click('[...document.querySelectorAll("dialog summary")].find(e=>e.textContent.includes("Paste multiple products"))');
- await page.focus('document.querySelector("dialog textarea")');
+ await page.focus(`document.querySelector('dialog textarea[placeholder="Paste product rows here"]')`);
  await page.type("Synthetic bulk tray\tPlastic containers\tSmall\tPack\t4.25\t5.50\nSynthetic bulk box\tPlastic containers\tLarge\tPack\t6\t8");
  await page.click(button("Review pasted products"));
  await waitFor(()=>page.visible(button("Confirm import")),"paste review");

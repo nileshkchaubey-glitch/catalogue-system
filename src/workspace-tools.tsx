@@ -1,3 +1,4 @@
+import { needsRate } from "./features/catalogue-browser/view.mjs";
 import { privatePhotoPage } from "./private-photo-page";
 import { effectiveMedia, restoreArchivedVariant } from "../shared/brands.mjs";
 import { useEffect, useState, useRef, useMemo, useId } from "react";
@@ -79,7 +80,7 @@ const checks = [
   { title: "Unverified sizes", Icon: ClipboardCheck, help: "Check these draft sizes before marking them Ready.",
     match: (_: Family, variant: Variant) => !variant.ready },
   { title: "Missing rates", Icon: IndianRupee, help: "Add a selling rate or keep Ask for quote where appropriate.",
-    match: (_: Family, variant: Variant) => !variant.rate },
+    match: (_: Family, variant: Variant) => needsRate(variant) },
 ];
 const countLabel = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s");
 function sizeLabel(v: Variant, family: Family) {

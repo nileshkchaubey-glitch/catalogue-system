@@ -92,7 +92,7 @@ test("Rear-camera handoff and single-photo draft on 390px touch", { timeout: 600
     await page.type("500 ml");
     await setSelect(page, row(1, "unit"), "Pack");
     await fill(page, row(1, "rate"), "45.50");
-    await page.click(button("Packing quantities", editor));
+    await page.click(button("Packing and stock", editor));
     await fill(page, '[aria-label="Items per Pack for variant 1"]', "12");
     await fill(page, '[aria-label="Packs per Carton for variant 1"]', "4");
     await page.evaluate(el(name) + ".focus()");
@@ -585,9 +585,10 @@ test("Web image paste uses the private queue and carries the chosen category thr
     await page.click(button("Add size", editor));
     await fill(page, row(2, "size"), "500 ml");
     await waitFor(() => page.evaluate("document.querySelectorAll('.entry-variant-photo img').length === 2"), "both size rows show the shared photo");
-    const collections = "[...document.querySelectorAll('.photo-first-form summary')].find(s=>s.textContent === 'Collections (0)')";
+    const collections = el(editor + " .entry-collections > summary");
+    assert.match(await page.evaluate(collections + ".innerText"), /Collections \(0\)/);
     await page.click(collections);
-    const suggestion = "(" + collections + ").parentElement.querySelector('label:has(.muted)')";
+    const suggestion = el(editor + " .entry-collections .checks label:has(small)");
     await waitFor(() => page.visible(suggestion), "collection suggestion shown");
     assert.match(await page.evaluate(suggestion + ".textContent"), /Restaurant & Takeaway.*Suggested/);
     assert.equal(await page.evaluate(suggestion + ".querySelector('input').checked"), false);

@@ -169,6 +169,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     ? "This product name already exists in this category. Edit the existing product."
     : otherCategories.length ? "This name also appears in " + otherCategories.join(", ") + ". Check the product and category." : "";
   const preview = photo?.preview(draft) ?? draft;
+  const addSize = <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>;
   return <form className={"entry-workspace fast-entry-workspace" + (photo ? " photo-first-form" : "")} ref={formRef} noValidate
     data-dirty={photo ? photo.checkpointBlocked : dirty || !!paste.trim()} data-working={busy || !!photo?.busy || !!photo?.checkpointPending}
     onSubmit={e => e.preventDefault()}
@@ -211,7 +212,10 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
       </div>}</div>
       {photoPanel}
       <section className="sizebox entry-pricing">
-        <header><h3 className="entry-title"><Tags size={18} aria-hidden="true" />Sizes & pricing</h3><small>INR per selling unit</small></header>
+        <header>
+          <div className="pricing-heading"><h3 className="entry-title"><Tags size={18} aria-hidden="true" />Sizes & pricing</h3><small>INR per selling unit</small></div>
+          {photo && addSize}
+        </header>
         {preset && <datalist id="entry-size-presets">{preset.sizes.map(size => <option value={size} key={size} />)}</datalist>}
         <div ref={gridRef} className="fast-entry-grid" role="group" aria-label="Variant rows" onKeyDown={event=>{
           if(event.key!=="Enter"||event.ctrlKey||event.metaKey||event.altKey||event.shiftKey||event.nativeEvent.isComposing||!(event.target instanceof HTMLInputElement))return;
@@ -267,7 +271,7 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
           </div>;
           })}
         </div>
-        <button ref={addRef} type="button" className="secondary entry-add-row" disabled={draft.rows.length>=200} onClick={() => appendRow()}><Plus size={17} aria-hidden="true"/>Add size</button>
+        {!photo && addSize}
       </section>
       <details className="fold entry-extra-tools"><summary>Entry tools <small>{photo ? "Defaults & Excel" : "Defaults, templates & Excel"}</small></summary>
         {preset && <button type="button" className="secondary" onClick={applyPreset}>Use saved default unit ({preset.unit})</button>}
@@ -301,10 +305,11 @@ export function FastEntryForm({ formRef, workspace, profileId, initialCategory, 
     </fieldset>
     {editingPhoto && <SavedPhotoEdit photo={editingPhoto.ref} profileId={profileId} close={() => setEditingPhoto(undefined)}
       apply={ref => rowPatch(editingPhoto.id, { overridePhoto: ref })}/>}
-    {!photo && issue && <p role="alert">{issue}</p>}{notice && <p role="status">{notice}</p>}
     <footer className="entry-savebar">
-      {photo && issue && <p className="photo-save-error" role="alert">{issue}</p>}
-      <small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Private draft</small>
+      {issue && <p className={photo ? "photo-save-error" : "entry-save-error"} role="alert">{issue}</p>}
+      {notice && !dirty && !paste.trim() && !issue
+        ? <small role="status">{notice}</small>
+        : <small>{draft.rows.length} {draft.rows.length===1?"variant":"variants"} · Private draft</small>}
       {photo ? <>
         <button type="button" className="link" data-keep-entry disabled={busy || photo.busy} onClick={() => void keepForLater()}>Pause photo entry</button>
         {skipPhoto && <button type="button" className="link" disabled={busy || photo.busy || photo.checkpointBlocked} onClick={skipPhoto}>Skip for now</button>}

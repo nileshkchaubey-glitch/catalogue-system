@@ -12,11 +12,11 @@ export function GridPhoto({row,onFile,preview,undo}:{row:Line;undo:()=>void;onFi
     const url=URL.createObjectURL(row.file);show(url);
     return ()=>URL.revokeObjectURL(url);
   },[row.file]);
-  const url=src||row.photo, title=[row.name,row.size].join(" ");
+  const url=src||row.photo, title=[row.name,row.brand,row.size].filter(Boolean).join(" · ") || "new product";
   return <div className="pg-photo">
     <input ref={input} type="file" hidden accept="image/jpeg,image/webp,image/png"
       onChange={e=>{if(e.target.files?.[0])onFile(e.target.files[0]);e.target.value=""}}/>
-    <button className="pg-shot" data-empty={!url} title={url?"Preview photo":"Drop image here or choose a file"} aria-label={(url?"Preview ":"Add photo for ")+title}
+    <button className="pg-shot" data-empty={!url} title={url?"Preview photo":"Drop image here or choose a file"} aria-label={(url?"Preview photo for ":"Drop or add photo for ")+title}
       onClick={()=>url?preview(url):input.current?.click()}>
       {url?<img src={url} draggable={false} loading="lazy" alt=""/>:<><ImageUp size={17}/><span>Drop</span></>}
     </button>
@@ -29,11 +29,13 @@ export function GridPhoto({row,onFile,preview,undo}:{row:Line;undo:()=>void;onFi
 export function Membership({line,options,close,apply}:{line:Line;options:string[];close:()=>void;apply:(names:string[])=>void}){
   const [value,set]=useState(line.catalogues);
   const [q,find]=useState("");
+  const matches=options.filter(n=>n.toLowerCase().includes(q.trim().toLowerCase()));
   return <Dialog title="Choose catalogues" close={close}>
     <div className="pg-editor">
       <b>{line.name || "New product"} · All sizes</b>
       {options.length?<><input type="search" placeholder="Search catalogues" aria-label="Search catalogues" value={q} onChange={e=>find(e.target.value)}/>
-        <div className="pg-checks">{options.filter(n=>n.toLowerCase().includes(q.toLowerCase())).map(n=>
+        <div className="pg-checks">{!matches.length && <p role="status">No matching catalogues. Try another name.</p>}
+          {matches.map(n=>
           <label key={n}><input type="checkbox" checked={value.includes(n)} onChange={e=>set(e.target.checked?[...value,n]:value.filter(v=>v!==n))}/>{n}</label>)}</div></>:
         <p>Create a catalogue in Catalogue builder first.</p>}
       <footer><button className="secondary" onClick={close}>Cancel</button><button className="primary" onClick={()=>apply(value)}>Apply selection</button></footer>
@@ -50,7 +52,7 @@ export function BulkEditor({count,products,categories,options,close,apply}:{
   const price=cleanPriceInput(rate);
   return <Dialog title="Bulk edit" close={close}>
     <div className="pg-editor">
-      <b>{count} selected sizes · {products} products</b>
+      <b>{count} selected {count===1?"size":"sizes"} · {products} {products===1?"product":"products"}</b>
       <p>Category and catalogue changes apply to every size of these products.</p>
       <label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>
         <option value="">Keep current categories</option>{categories.map(n=><option key={n}>{n}</option>)}</select></label>

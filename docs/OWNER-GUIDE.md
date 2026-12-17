@@ -37,14 +37,26 @@ shows the latest 100 prepared links.
 4. Enter the product name, confirmed sizes and selling unit. Leave unconfirmed size, brand, packing and rates blank. If several sizes are planned, add each row as its size is confirmed. Use one shared cover across sizes when the photo is accurate for all of them. Open **Size photo** on the size row for a different appearance. When an existing name or SKU is flagged, check the current record and edit it when it is the same product. Open **Collections** to choose membership. Suggestions come from Ready products in that category and are optional.
 5. Review the selected photo and fields, then choose **Save & Next** or **Save Draft** and confirm. Use **Photo queue** to stage another product while the current entry is open. Choose **Photo queue → Shared photos** to add another view of the current product. Use **Pause photo entry** and **More → Resume photo entry** to resume a batch. Review drafts and obtain owner approval of the photo rights, product facts and customer-facing selection before marking sizes Ready and preparing a buyer link. Only Ready sizes can be shared.
 
+## Return to your work
+
+- Open **Recent products** on Products or Dashboard. The last ten additions appear above the list. Use the arrow keys and Enter to open an item. Escape or Back closes the list.
+- Back closes the top panel first, including a selected size photo. In a changed product, choose **Save Draft**, **Discard** or **Keep Editing**. Back from this choice keeps your edits.
+- Back between workspace pages restores the previous product search and filters for the current session. From the first page with nothing open, Back follows normal browser navigation.
+- **Ask for quote** counts as an explicit pricing choice. The board shows the remaining work for the filtered brand.
+
+## Three ways to work on products
+
+- **Products > Product sheet**. Sort by Category to fold sections on the current page. Enter and pasted rates skip folded rows. Drop a photo on its row, use F8 to find a missing photo and Ctrl+S to review saving. Folded rows are removed from the current page selection.
+- **Products > Edit**. In a wide desktop editor, search the product list or choose Recent. Pick a size thumbnail to change the photo and fields in place. Use Details for product information and Shared photos for common images. Switching with changes offers Save Draft, Discard or Keep Editing.
+- **Products > Missing photos > Add size photos**. Filter or select products first to narrow the list. Sizes that already have photos are locked here. Choose a missing size and use Take photo, Gallery or drop a file. A preview marked Not saved is local. Undo clears that size. Save draft & next saves all pending photos for this product and moves to the next missing size or product. Use Skip product before adding photos, or after undoing them. Use Edit to replace an existing photo.
+
 ## Existing workspace tools
 
 - **Dashboard:** open the work queue, filter missing photos, rates or review, and use the quick actions. Private notes can be pinned, linked to an existing task and docked above or below the queue. Use Device notes for notes stored in this browser. Open Synced notes and choose Save to access notes on another signed-in device. Copy existing device notes manually. Dashboard layout preferences stay on the browser where you set them.
 - **Visual product board:** derived readiness stages reflect actual product records. Use Quick Edit or the product editor to complete missing details; moving a card cannot make a size Ready.
 - **Catalogue builder:** choose a collection, add or remove products, reorder its products, save and preview. Collection order is independent of master product order.
-- **Buyer photos:** collection links can optionally include small saved-photo snapshots, subject to the displayed limits. Review the intended collection and expiry before preparing. Share on WhatsApp opens the messaging app; you choose the recipient and send. Mark sent only after sending. Revocation prevents new opens, not recall of copies. Collection links still exclude rates.
+- **Buyer photos:** collection links can optionally include small saved-photo snapshots, subject to the displayed limits. Review the intended collection and expiry before preparing. Share on WhatsApp opens the messaging app; you choose the recipient and send. Mark sent only after sending. Revocation prevents new opens, not recall of copies. Choose whether to include approved rates when preparing a new link. Previously prepared snapshots retain their original content.
 - **AI-assisted import:** guided TSV supports reviewed product rows, including brand and MRP. Source evidence review uses the original file checksum and a matching JSON proposal. For PDF files the manual prompt asks for actual page references. Review every locator and unknown field; the checksum is file identity, not accuracy. Approve private drafts explicitly.
-- **AI Provider Manager:** select a preferred profile and inspect configuration/usage status. A preference is not activation. The AWS synthetic-image pilot is disabled by default and requires verified temporary credentials, an approved synthetic source, an active Free Plan and a quota reservation. Gemini and OpenAI are not activated. No API keys belong in the browser. Automatic PDF extraction is not implemented.
 
 ## Development candidate
 

@@ -6,6 +6,7 @@ export function productPhoto(family: Family): string;
 export function rateSummary(family: Family, field?: "rate" | "mrp"): {ranges: {unit: string; low: string; high: string}[]; missing: number};
 export function catalogueView(workspace: Workspace, filters?: CatalogueFilters): Family[];
 export function collectionTiles(workspace: Workspace): {name: string; count: number; ready: number; photo: string}[];
+export function needsRate(variant: { rate?: string; askForQuote?: boolean }): boolean;
 export function hasIssue(family: Family, issue: "draft" | "missing-photo" | "missing-rate" | "review"): boolean;
 export function brandView(family: Family, brand?: string): Family;
 export function matchingSizes(family: Family, department: string, query: string[]): Family["variants"];
